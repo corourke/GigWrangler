@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../lib/queryKeys';
+import { toast } from 'sonner';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   forgetDayOfShowSheet,
@@ -17,6 +18,9 @@ import {
   saveDayOfShowDocument,
   saveGigDocumentsAhead,
 } from '../../services/mobile/dayOfShowFiles.service';
+import { OUTBOX_SYNCED_EVENT } from '../../services/mobile/offlineSync.service';
+import { clearCrewArrival, recordMyArrival, setCrewArrival, undoMyArrival } from '../../services/mobile/crewArrival.service';
+import { canCheckInOwn, canManageArrival, type CrewArrival, type MyArrival } from '../../utils/crewArrival';
 import type { UserRole } from '../../utils/supabase/types';
 
 import { hasTodayTab } from './todayTab';
@@ -44,6 +48,13 @@ export function useTodayGigs({ userId, orgId, role }: { userId?: string; orgId?:
 export function useDayOfShowSheet(gigId: string | null | undefined) {
   const queryClient = useQueryClient();
   const key = queryKeys.dayOfShow(gigId ?? '');
+  // Something the phone had queued has just been sent (an arrival "waiting to send"): read the sheet again.
+  useEffect(() => {
+    if (!gigId) return;
+    const refresh = () => void queryClient.invalidateQueries({ queryKey: key });
+    window.addEventListener(OUTBOX_SYNCED_EVENT, refresh);
+    return () => window.removeEventListener(OUTBOX_SYNCED_EVENT, refresh);
+  }, [gigId, queryClient]); // eslint-disable-line react-hooks/exhaustive-deps -- key follows gigId
   return useQuery<DayOfShowSheet | null>({
     queryKey: key,
     queryFn: () => loadDayOfShowSheet(gigId as string, (cached) => queryClient.setQueryData(key, cached)),
@@ -134,4 +145,77 @@ export function useKeepDayOfShowSheet(gigId: string) {
     },
   });
   return { keep, forget };
+}
+
+/**
+ * The signed-in person's own arrival at this gig (#458): whether they may record one, and record
+ * or take it back. The sheet in the cache is updated at once; offline, a change shows as waiting to send.
+ */
+export function useMyArrival(sheet: DayOfShowSheet) {
+  const queryClient = useQueryClient();
+  const userId = useAuth().user?.id;
+  const sheetKey = queryKeys.dayOfShow(sheet.gig_id);
+  const setArrival = (arrival: MyArrival | null) => {
+    const current = queryClient.getQueryData<DayOfShowSheet | null>(sheetKey);
+    if (current) queryClient.setQueryData(sheetKey, { ...current, my_arrival: arrival });
+  };
+
+  const record = useMutation({
+    mutationFn: () => recordMyArrival(sheet.gig_id),
+    networkMode: 'always',
+    onSuccess: (r) => setArrival({ arrived_at: r.arrived_at, by_manager: false, pending: r.outcome === 'queued' }),
+    onError: () => toast.error("Couldn't save the arrival. Try again."),
+  });
+  const undo = useMutation({
+    mutationFn: () => undoMyArrival(sheet.gig_id),
+    networkMode: 'always',
+    onSuccess: (outcome) => {
+      if (outcome === 'locked') {
+        toast.error('A manager set your arrival time.');
+        return queryClient.invalidateQueries({ queryKey: sheetKey }); // shows the server's time
+      }
+      setArrival(null);
+    },
+    onError: () => toast.error("Couldn't undo the arrival. Try again."),
+  });
+
+  return { canCheckIn: canCheckInOwn(sheet.crew, userId), arrival: sheet.my_arrival ?? null, record, undo };
+}
+
+/**
+ * Crew arrival times for an Admin or Manager of the gig's owner organization, or of the
+ * organization staffing a person (#458): who they may manage, and record, correct and clear a time.
+ * The sheet in the cache is updated at once.
+ */
+export function useCrewArrivals(sheet: DayOfShowSheet) {
+  const queryClient = useQueryClient();
+  const { user, userRole, selectedOrganization } = useAuth();
+  const sheetKey = queryKeys.dayOfShow(sheet.gig_id);
+  const change = (fn: (list: CrewArrival[]) => CrewArrival[]) => {
+    const current = queryClient.getQueryData<DayOfShowSheet | null>(sheetKey);
+    if (current) queryClient.setQueryData(sheetKey, { ...current, crew_arrivals: fn(current.crew_arrivals ?? []) });
+  };
+
+  const set = useMutation({
+    mutationFn: ({ userId, at }: { userId: string; at: Date }) => setCrewArrival(sheet.gig_id, userId, at),
+    networkMode: 'always',
+    onSuccess: (_r, { userId, at }) =>
+      change((list) => [...list.filter((a) => a.user_id !== userId), { user_id: userId, arrived_at: at.toISOString() }]),
+    onError: () => toast.error("Couldn't save the arrival. Try again."),
+  });
+  const clear = useMutation({
+    mutationFn: ({ userId }: { userId: string }) => clearCrewArrival(sheet.gig_id, userId),
+    networkMode: 'always',
+    onSuccess: (_r, { userId }) => change((list) => list.filter((a) => a.user_id !== userId)),
+    onError: () => toast.error("Couldn't clear the arrival. Try again."),
+  });
+
+  return {
+    isOwn: (userId?: string | null) => !!userId && userId === user?.id,
+    canManage: (person: { user_id?: string | null; organization_id?: string | null }) =>
+      canManageArrival({ role: userRole, orgId: selectedOrganization?.id }, person, sheet.gig, user?.id),
+    arrivalOf: (userId?: string | null) => (sheet.crew_arrivals ?? []).find((a) => a.user_id === userId) ?? null,
+    set,
+    clear,
+  };
 }

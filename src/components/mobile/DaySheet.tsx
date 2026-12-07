@@ -11,24 +11,27 @@ import {
   Navigation,
   Phone,
   Share2,
+  Star,
   Users,
   X,
 } from 'lucide-react';
+import MarkdownContent from '../MarkdownContent';
 import { Card, CardContent } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { cn } from '../ui/utils';
 import { toast } from 'sonner';
-import { useDayOfShowDocuments, useKeepDayOfShowSheet } from './useDayOfShowData';
+import { useCrewArrivals, useDayOfShowDocuments, useKeepDayOfShowSheet, useMyArrival } from './useDayOfShowData';
 import { getSavedDocument, SAVE_REFUSAL } from '../../services/mobile/dayOfShowFiles.service';
 import type { DayOfShowFile } from '../../utils/idb/store';
 import { addressLines, mapsHref, smsHref, telHref } from '../../utils/contactLinks';
 import { formatFileSize } from '../../utils/fileSize';
-import { formatDateTimeDisplay, formatInTimeZone, formatTimeDisplay, isGigAllDay } from '../../utils/dateUtils';
-import { GIG_STATUS_CONFIG, SCHEDULE_ACTIVITY_CONFIG } from '../../utils/supabase/constants';
+import { formatDateTimeDisplay, formatForDateTimeInput, formatInTimeZone, formatTimeDisplay, isGigAllDay, parseLocalToUTC } from '../../utils/dateUtils';
+import { arrivalTimeLabel, arrivalWindowOpen } from '../../utils/crewArrival';
+import { GIG_STATUS_CONFIG, ORG_ROLE_CONFIG, SCHEDULE_ACTIVITY_CONFIG } from '../../utils/supabase/constants';
 import { getAttachmentUrl } from '../../services/attachment.service';
-import type { DayOfShowDocument, DayOfShowPerson, DayOfShowSheet } from '../../services/mobile/dayOfShow.service';
-import type { GigStatus } from '../../utils/supabase/types';
+import type { DayOfShowDocument, DayOfShowParticipant, DayOfShowPerson, DayOfShowSheet } from '../../services/mobile/dayOfShow.service';
+import type { GigStatus, OrganizationRole } from '../../utils/supabase/types';
 
 
 const SECTION_TITLE = 'text-[11px] font-semibold flex items-center gap-1.5 text-muted-foreground mb-2 uppercase tracking-wide';
@@ -60,6 +63,7 @@ export default function DaySheet({ sheet, isOffline, onViewGigDetail }: { sheet:
             )}
           </div>
           <KeepRow sheet={sheet} isOffline={isOffline} />
+          <ArrivalRow sheet={sheet} />
           <div className="flex items-center justify-between mt-2">
             <span className="text-[10px] text-muted-foreground">{sheet.kept ? `Saved on this phone · ${savedAt}` : `Updated ${savedAt}`}</span>
             {!isOffline && (
@@ -73,10 +77,51 @@ export default function DaySheet({ sheet, isOffline, onViewGigDetail }: { sheet:
 
       <ScheduleSection sheet={sheet} />
       <VenueSection sheet={sheet} />
-      <PeopleSection title="Contacts" people={sheet.contacts} />
-      <PeopleSection title="Crew" people={sheet.crew} />
+      <NotesSection sheet={sheet} />
+      {sheet.participants ? (
+        <ParticipantsSection participants={sheet.participants} />
+      ) : (
+        // A sheet saved before Participants existed keeps its Contacts until it refreshes.
+        <PeopleSection title="Contacts" people={sheet.contacts} />
+      )}
+      <CrewSection sheet={sheet} isOffline={isOffline} />
       <DocumentsSection sheet={sheet} isOffline={isOffline} />
     </>
+  );
+}
+
+/**
+ * "I've arrived" for a crew member with a Confirmed or Invited assignment, from 12 hours before the
+ * gig starts to 12 hours after it ends (#458). Once recorded: the time, with Undo, unless a Manager
+ * or Admin set it. Offline, a change says it will send when the phone is online.
+ */
+function ArrivalRow({ sheet }: { sheet: DayOfShowSheet }) {
+  const { canCheckIn, arrival, record, undo } = useMyArrival(sheet);
+  if (!canCheckIn) return null;
+  if (!arrival) {
+    if (!arrivalWindowOpen(sheet.gig)) return null;
+    return (
+      <div className="mt-2">
+        <Button className="w-full" disabled={record.isPending} onClick={() => record.mutate()}>
+          {record.isPending ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : null}
+          I've arrived
+        </Button>
+      </div>
+    );
+  }
+  const time = arrivalTimeLabel(arrival.arrived_at, sheet.gig.timezone);
+  return (
+    <div className="mt-2 rounded-md border px-2 py-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium">{arrival.pending ? `Arrived ${time} · will send when you're online` : `Arrived ${time}`}</span>
+        {!arrival.by_manager && (
+          <button type="button" className="text-xs font-medium underline disabled:opacity-50" disabled={undo.isPending} onClick={() => undo.mutate()}>
+            Undo
+          </button>
+        )}
+      </div>
+      {arrival.by_manager && <p className="text-[10px] text-muted-foreground mt-0.5">A manager set your arrival time.</p>}
+    </div>
   );
 }
 
@@ -149,6 +194,11 @@ function ScheduleSection({ sheet }: { sheet: DayOfShowSheet }) {
                     {e.act_name && <span className="text-xs text-muted-foreground truncate">{e.act_name}</span>}
                     {e.end_time && <span className="ml-auto text-[10px] text-muted-foreground tabular-nums">to {formatTimeDisplay(e.end_time, tz)}</span>}
                   </div>
+                  {e.notes && (
+                    <p className="text-xs text-muted-foreground pb-2 pl-[92px] whitespace-pre-wrap break-words">
+                      {e.notes}{e.notes_truncated ? ' Shortened on this phone.' : ''}
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -204,10 +254,76 @@ function PeopleSection({ title, people }: { title: string; people: DayOfShowPers
   );
 }
 
-function PersonRow({ person }: { person: DayOfShowPerson }) {
+/** The gig's notes, as Markdown, collapsed when long (#470). */
+const NOTES_COLLAPSE_CHARS = 600;
+const NOTES_COLLAPSE_LINES = 8;
+function NotesSection({ sheet }: { sheet: DayOfShowSheet }) {
+  const notes = sheet.gig.notes;
+  const [open, setOpen] = React.useState(false);
+  if (!notes) return null;
+  const long = notes.length > NOTES_COLLAPSE_CHARS || notes.split('\n').length > NOTES_COLLAPSE_LINES;
+  return (
+    <Card style={{ gap: 0 }}>
+      <CardContent className="p-3">
+        <p className={SECTION_TITLE}><FileText className="w-3.5 h-3.5" />Notes</p>
+        <div
+          className={cn('text-sm break-words [&_p:last-child]:mb-0', long && !open && 'max-h-44 overflow-hidden')}
+        >
+          <MarkdownContent>{notes}</MarkdownContent>
+        </div>
+        {long && (
+          <button type="button" className="text-xs font-medium underline mt-1" onClick={() => setOpen((v) => !v)}>
+            {open ? 'Show less' : 'Show more'}
+          </button>
+        )}
+        {sheet.gig.notes_truncated && (
+          <p className="text-[10px] text-muted-foreground mt-1">Shortened on this phone. Open the full gig page online for the rest.</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Every organization on the gig with its role and contacts, the client starred (#470). */
+function ParticipantsSection({ participants }: { participants: DayOfShowParticipant[] }) {
+  if (participants.length === 0) return null;
+  return (
+    <Card style={{ gap: 0 }}>
+      <CardContent className="p-3">
+        <p className={SECTION_TITLE}><Users className="w-3.5 h-3.5" />Participants</p>
+        <div className="divide-y divide-border/50">
+          {participants.map((p) => {
+            const roleColor = ORG_ROLE_CONFIG[p.role as OrganizationRole]?.color ?? 'bg-gray-100 text-gray-700';
+            const orgCall = !p.contacts[0]?.phone ? telHref(p.org_phone) : null;
+            const orgText = !p.contacts[0]?.phone ? smsHref(p.org_phone) : null;
+            return (
+              <div key={p.key} className="py-2">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold">{p.org_name}</p>
+                  {p.is_client && <Star aria-label="Client" className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />}
+                  <Badge className={cn('text-[10px] border-0', roleColor)}>{p.role}</Badge>
+                </div>
+                {orgCall && (
+                  <div className="flex gap-2 mt-1.5">
+                    <a className={ACTION} href={orgCall} aria-label={`Call ${p.org_name}`}><Phone className="w-4 h-4" />Call</a>
+                    {orgText && <a className={ACTION} href={orgText} aria-label={`Text ${p.org_name}`}><MessageSquare className="w-4 h-4" />Text</a>}
+                    <span className="self-center text-xs text-muted-foreground tabular-nums">{p.org_phone}</span>
+                  </div>
+                )}
+                {p.contacts.map((c) => <PersonRow key={c.key} person={c} />)}
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PersonRow({ person, children }: { person: DayOfShowPerson; children?: React.ReactNode }) {
   const call = telHref(person.phone);
   const text = smsHref(person.phone);
-  const detail = [person.title, person.org_name && `${person.org_name}${person.org_role ? ` (${person.org_role})` : ''}`]
+  const detail = [person.title, person.is_primary ? 'Primary' : null, person.org_name && `${person.org_name}${person.org_role ? ` (${person.org_role})` : ''}`]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -224,6 +340,121 @@ function PersonRow({ person }: { person: DayOfShowPerson }) {
             <a className={ACTION} href={`mailto:${person.email}`} aria-label={`Email ${person.name}`}><Mail className="w-4 h-4" />Email</a>
           )}
         </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** The crew list; for Admins and Managers who manage a person, with their arrival time (#458). */
+function CrewSection({ sheet, isOffline }: { sheet: DayOfShowSheet; isOffline: boolean }) {
+  const crew = useCrewArrivals(sheet);
+  const all = [...sheet.crew, ...(sheet.crew_others ?? [])];
+  if (all.length === 0) return null;
+  // A person on two slots is two lines; their arrival (and its controls) shows once, on the first.
+  const linesOf = new Map<string, DayOfShowSheet['crew']>();
+  for (const p of all) if (p.user_id) linesOf.set(p.user_id, [...(linesOf.get(p.user_id) ?? []), p]);
+  // Admins and Managers of any organization on the gig get other organizations' crew from the server (#466): they see times.
+  const viewsRoster = (sheet.crew_others ?? []).length > 0;
+  const shown = new Set<string>();
+  return (
+    <Card style={{ gap: 0 }}>
+      <CardContent className="p-3">
+        <p className={SECTION_TITLE}><Users className="w-3.5 h-3.5" />Crew</p>
+        <div className="divide-y divide-border/50">
+          {all.map((p) => {
+            const lines = p.user_id ? (linesOf.get(p.user_id) ?? [p]) : [p];
+            const first = !p.user_id || !shown.has(p.user_id);
+            if (p.user_id) shown.add(p.user_id);
+            const manages = lines.some((l) => crew.canManage(l));
+            return (
+              <PersonRow key={p.key} person={p}>
+                {first && p.user_id && (manages || (viewsRoster && !crew.isOwn(p.user_id))) && (
+                  <CrewArrivalLine
+                    sheet={sheet}
+                    person={p}
+                    mayCheckIn={lines.some((l) => l.status === 'Confirmed' || l.status === 'Invited')}
+                    mayChange={manages}
+                    crew={crew}
+                    isOffline={isOffline}
+                  />
+                )}
+              </PersonRow>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CrewArrivalLine({ sheet, person, mayCheckIn, mayChange, crew, isOffline }: {
+  sheet: DayOfShowSheet;
+  person: DayOfShowSheet['crew'][number];
+  mayCheckIn: boolean;
+  /** False: the time is shown read-only (an Admin or Manager of another organization). */
+  mayChange: boolean;
+  crew: ReturnType<typeof useCrewArrivals>;
+  isOffline: boolean;
+}) {
+  const tz = sheet.gig.timezone;
+  const userId = person.user_id as string;
+  const arrival = crew.arrivalOf(userId);
+  const [editing, setEditing] = React.useState<string | null>(null);
+  const busy = crew.set.isPending || crew.clear.isPending;
+  const smallButton = 'text-xs font-medium underline disabled:opacity-50';
+
+  return (
+    <div className="mt-1.5">
+      <p className="text-xs font-medium">{arrival ? `Arrived ${arrivalTimeLabel(arrival.arrived_at, tz)}` : 'Not arrived yet'}</p>
+      {editing !== null ? (
+        <div className="flex items-center gap-2 mt-1">
+          <input
+            type="datetime-local"
+            aria-label={`Arrival time for ${person.name}`}
+            className="text-xs border rounded px-1 py-0.5"
+            value={editing}
+            onChange={(e) => setEditing(e.target.value)}
+          />
+          <button
+            type="button"
+            className={smallButton}
+            disabled={busy || !editing}
+            onClick={() =>
+              crew.set.mutate(
+                { userId, at: new Date(parseLocalToUTC(editing, tz || undefined)) },
+                { onSuccess: () => setEditing(null) },
+              )
+            }
+          >
+            Save
+          </button>
+          <button type="button" className={smallButton} onClick={() => setEditing(null)}>Cancel</button>
+        </div>
+      ) : (
+        mayChange && !isOffline && (
+          <div className="flex items-center gap-3 mt-1">
+            {arrival ? (
+              <>
+                <button type="button" className={smallButton} aria-label={`Edit time for ${person.name}`} disabled={busy}
+                  onClick={() => setEditing(formatForDateTimeInput(arrival.arrived_at, tz || undefined))}>
+                  Edit time
+                </button>
+                <button type="button" className={smallButton} aria-label={`Clear ${person.name}`} disabled={busy}
+                  onClick={() => crew.clear.mutate({ userId })}>
+                  Clear
+                </button>
+              </>
+            ) : (
+              mayCheckIn && (
+                <button type="button" className={smallButton} aria-label={`Check in ${person.name}`} disabled={busy}
+                  onClick={() => crew.set.mutate({ userId, at: new Date() })}>
+                  Check in
+                </button>
+              )
+            )}
+          </div>
+        )
       )}
     </div>
   );

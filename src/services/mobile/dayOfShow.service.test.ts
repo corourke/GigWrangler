@@ -13,6 +13,8 @@ vi.mock('../gig.service', () => ({ getGig: vi.fn() }));
 vi.mock('../gigParticipantContacts.service', () => ({ getAllGigContacts: vi.fn() }));
 vi.mock('../attachment.service', () => ({ getEntityAttachments: vi.fn() }));
 vi.mock('./myAssignments.service', () => ({ loadMyUpcomingAssignments: vi.fn() }));
+vi.mock('./crewArrival.service', () => ({ fetchMyArrival: vi.fn(async () => null), fetchCrewArrivals: vi.fn(async () => []) }));
+vi.mock('./crewRoster.service', () => ({ fetchGigCrewRoster: vi.fn(async () => []), rosterToCrew: vi.fn((rows: any[]) => rows.map((r) => ({ key: `roster-${r.assignment_id}`, name: r.first_name, role: r.role_name, user_id: r.user_id, organization_id: r.organization_id }))) }));
 vi.mock('./dayOfShowFiles.service', () => ({
   removeSavedDocumentsForGig: vi.fn(async () => {}),
   saveDayOfShowDocument: vi.fn(async () => ({ saved: true })),
@@ -25,6 +27,8 @@ import { getGig } from '../gig.service';
 import { getAllGigContacts } from '../gigParticipantContacts.service';
 import { getEntityAttachments } from '../attachment.service';
 import { loadMyUpcomingAssignments } from './myAssignments.service';
+import { fetchMyArrival, fetchCrewArrivals } from './crewArrival.service';
+import { fetchGigCrewRoster } from './crewRoster.service';
 import { packingListService } from './packingList.service';
 import { removeSavedDocumentsForGig, saveDayOfShowDocument } from './dayOfShowFiles.service';
 import {
@@ -45,21 +49,22 @@ const GIG = {
   timezone: 'America/Los_Angeles',
   all_day: false,
   status: 'Booked',
-  notes: 'private notes',
+  owner_organization_id: 'org-owner',
+  notes: 'Load in at the dock.',
   financials: [{ amount: 1000 }],
   participants: [
     { id: 'p-venue', role: 'Venue', organization_id: 'org-v', organization: { id: 'org-v', name: 'Test Hall', address_line1: '1 Main St', city: 'Town', state: 'CA', postal_code: '90000', phone_number: '555-0100', notes: 'internal' } },
-    { id: 'p-act', role: 'Act', organization_id: 'org-a', organization: { id: 'org-a', name: 'Test Band' } },
+    { id: 'p-act', role: 'Act', organization_id: 'org-a', is_client: true, organization: { id: 'org-a', name: 'Test Band', phone_number: '555-0200' } },
   ],
   schedule_entries: [
     { id: 's2', activity_type: 'Doors', start_time: '2026-11-11T03:00:00Z', end_time: null, label: null, act_participant: null },
-    { id: 's1', activity_type: 'LoadIn', start_time: '2026-11-10T22:00:00Z', end_time: '2026-11-10T23:00:00Z', label: 'Load in', act_participant: null },
+    { id: 's1', activity_type: 'LoadIn', start_time: '2026-11-10T22:00:00Z', end_time: '2026-11-10T23:00:00Z', label: 'Load in', notes: 'Dock B', act_participant: null },
   ],
   staff_slots: [
     {
-      id: 'slot-1', role: 'FOH Engineer',
+      id: 'slot-1', role: 'FOH Engineer', organization_id: 'org-staff', notes: 'slot secret',
       staff_assignments: [
-        { id: 'as-1', user_id: 'u1', status: 'Confirmed', rate: 50, fee: 300, user: { id: 'u1', first_name: 'Sam', last_name: 'Crew', phone: '555-0101', email: 's@example.com' } },
+        { id: 'as-1', user_id: 'u1', status: 'Confirmed', rate: 50, fee: 300, notes: 'assignment secret', user: { id: 'u1', first_name: 'Sam', last_name: 'Crew', phone: '555-0101', email: 's@example.com' } },
         { id: 'as-2', user_id: 'u2', status: 'Declined', fee: 200, user: { id: 'u2', first_name: 'No', last_name: 'Show', phone: '555-0102' } },
       ],
     },
@@ -82,13 +87,74 @@ describe('buildDayOfShowSheet', () => {
     expect(sheet.contacts).toEqual([
       expect.objectContaining({ name: 'Pat Venue', title: 'Production manager', org_name: 'Test Hall', org_role: 'Venue', phone: '555-0109' }),
     ]);
-    expect(sheet.crew).toEqual([expect.objectContaining({ name: 'Sam Crew', role: 'FOH Engineer', phone: '555-0101' })]);
+    expect(sheet.crew).toEqual([expect.objectContaining({ name: 'Sam Crew', role: 'FOH Engineer', phone: '555-0101', user_id: 'u1', status: 'Confirmed', organization_id: 'org-staff' })]);
+    // #458 part 3: who owns the gig, so the sheet knows who may manage arrivals.
+    expect(sheet.gig.owner_organization_id).toBe('org-owner');
     expect(sheet.documents).toEqual([{ id: 'att-1', file_name: 'stage-plot.pdf', file_path: 'org/att-1.pdf' }]);
   });
 
   it('saves no money, rates, fees or internal notes', () => {
     const text = JSON.stringify(buildDayOfShowSheet(GIG, CONTACTS as any, DOCS, 1000));
-    expect(text).not.toMatch(/financials|"rate"|"fee"|"amount"|private notes|internal/);
+    expect(text).not.toMatch(/financials|"rate"|"fee"|"amount"|slot secret|assignment secret|internal/);
+  });
+
+  // Plan #470 (Cameron 11-24): the gig's notes and each schedule entry's note, as the web sheet shows them.
+  describe('notes (#470)', () => {
+    it("keeps the gig's notes and each schedule entry's note", () => {
+      const sheet = buildDayOfShowSheet(GIG, CONTACTS as any, DOCS, 1000);
+      expect(sheet.gig.notes).toBe('Load in at the dock.');
+      expect(sheet.gig.notes_truncated).toBeFalsy();
+      expect(sheet.schedule.find((e) => e.id === 's1')?.notes).toBe('Dock B');
+      expect(sheet.schedule.find((e) => e.id === 's2')?.notes ?? null).toBeNull();
+    });
+    it('stores up to 10,000 characters of the gig notes, and says when it cut', () => {
+      const exact = buildDayOfShowSheet({ ...GIG, notes: 'a'.repeat(10000) }, [], [], 1);
+      expect(exact.gig.notes).toHaveLength(10000);
+      expect(exact.gig.notes_truncated).toBeFalsy();
+      const cut = buildDayOfShowSheet({ ...GIG, notes: 'a'.repeat(10001) }, [], [], 1);
+      expect(cut.gig.notes).toHaveLength(10000);
+      expect(cut.gig.notes_truncated).toBe(true);
+    });
+    it('stores up to 500 characters of a schedule note, and says when it cut', () => {
+      const entries = [
+        { id: 'x1', activity_type: 'Doors', start_time: '2026-11-10T22:00:00Z', notes: 'b'.repeat(500) },
+        { id: 'x2', activity_type: 'Set', start_time: '2026-11-10T23:00:00Z', notes: 'c'.repeat(501) },
+      ];
+      const sheet = buildDayOfShowSheet({ ...GIG, schedule_entries: entries }, [], [], 1);
+      expect(sheet.schedule[0].notes).toHaveLength(500);
+      expect(sheet.schedule[0].notes_truncated).toBeFalsy();
+      expect(sheet.schedule[1].notes).toHaveLength(500);
+      expect(sheet.schedule[1].notes_truncated).toBe(true);
+    });
+    it('has no notes when there are none', () => {
+      const sheet = buildDayOfShowSheet({ ...GIG, notes: null }, [], [], 1);
+      expect(sheet.gig.notes ?? null).toBeNull();
+    });
+  });
+
+  // Plan #470: every organization on the gig, its role, the client, and its contacts with the primary first.
+  describe('participants (#470)', () => {
+    const more = [
+      { id: 'c2', gig_id: 'gig-1', organization_id: 'org-v', user_id: 'u8', is_primary_contact: false, title: 'Stage manager', created_at: '', user: { id: 'u8', first_name: 'Lee', last_name: 'Stage', email: null, phone: null } },
+      { id: 'c3', gig_id: 'gig-1', organization_id: 'org-v', user_id: null, is_primary_contact: false, title: null, created_at: '', user: null },
+    ];
+    it('lists each organization with its role, client mark and own phone', () => {
+      const sheet = buildDayOfShowSheet(GIG, CONTACTS as any, DOCS, 1);
+      expect(sheet.participants).toEqual([
+        expect.objectContaining({ org_name: 'Test Hall', role: 'Venue', is_client: false, org_phone: '555-0100' }),
+        expect.objectContaining({ org_name: 'Test Band', role: 'Act', is_client: true, org_phone: '555-0200', contacts: [] }),
+      ]);
+    });
+    it("lists an organization's contacts, primary first and marked, leaving out rows with no person", () => {
+      const sheet = buildDayOfShowSheet(GIG, [...more, ...CONTACTS] as any, DOCS, 1);
+      const venue = sheet.participants?.find((p) => p.role === 'Venue');
+      expect(venue?.contacts.map((c) => [c.name, c.is_primary])).toEqual([['Pat Venue', true], ['Lee Stage', false]]);
+      expect(venue?.contacts[0]).toMatchObject({ title: 'Production manager', phone: '555-0109', email: 'p@example.com' });
+    });
+    it('saves no organization notes or other private fields', () => {
+      const text = JSON.stringify(buildDayOfShowSheet(GIG, CONTACTS as any, DOCS, 1).participants);
+      expect(text).not.toMatch(/internal|notes/);
+    });
   });
 });
 
@@ -110,6 +176,74 @@ describe('loadDayOfShowSheet', () => {
     expect(onCached).toHaveBeenCalledWith(saved);
     expect(sheet?.venue?.name).toBe('Test Hall');
     expect(idbStore.putDayOfShow).toHaveBeenCalledWith(expect.objectContaining({ gig_id: 'gig-1' }));
+  });
+
+  // #458: the person's own arrival time rides on the sheet, so it shows offline too.
+  it('adds the signed-in person\'s own arrival to the fresh sheet', async () => {
+    setOnline(true);
+    (idbStore.getDayOfShow as any).mockResolvedValue(undefined);
+    vi.mocked(fetchMyArrival).mockResolvedValueOnce({ arrived_at: '2026-11-10T22:00:00Z', by_manager: false });
+    const sheet = await loadDayOfShowSheet('gig-1', vi.fn());
+    expect(fetchMyArrival).toHaveBeenCalledWith('gig-1');
+    expect(sheet?.my_arrival).toEqual({ arrived_at: '2026-11-10T22:00:00Z', by_manager: false });
+    expect(idbStore.putDayOfShow).toHaveBeenCalledWith(expect.objectContaining({ my_arrival: { arrived_at: '2026-11-10T22:00:00Z', by_manager: false } }));
+  });
+
+  it('keeps an arrival still waiting to be sent over what the server has', async () => {
+    setOnline(true);
+    const waiting = { arrived_at: '2026-11-10T22:42:00Z', by_manager: false, pending: true };
+    (idbStore.getDayOfShow as any).mockResolvedValue({ gig_id: 'gig-1', saved_at: 1, my_arrival: waiting });
+    expect((await loadDayOfShowSheet('gig-1', vi.fn()))?.my_arrival).toEqual(waiting);
+    expect(fetchMyArrival).not.toHaveBeenCalled();
+  });
+
+  it('a sheet still loads when the arrival cannot be read, keeping what the phone had', async () => {
+    setOnline(true);
+    const had = { arrived_at: '2026-11-10T22:00:00Z', by_manager: false };
+    (idbStore.getDayOfShow as any).mockResolvedValue({ gig_id: 'gig-1', saved_at: 1, my_arrival: had });
+    vi.mocked(fetchMyArrival).mockRejectedValueOnce(new Error('network'));
+    const sheet = await loadDayOfShowSheet('gig-1', vi.fn());
+    expect(sheet?.venue?.name).toBe('Test Hall');
+    expect(sheet?.my_arrival).toEqual(had);
+  });
+
+  // #458 part 3: Admins and Managers see their crew's arrival times, kept on the phone's copy.
+  it("adds the crew's arrival times the signed-in person can see", async () => {
+    setOnline(true);
+    (idbStore.getDayOfShow as any).mockResolvedValue(undefined);
+    vi.mocked(fetchCrewArrivals).mockResolvedValueOnce([{ user_id: 'u1', arrived_at: '2026-11-10T22:00:00Z' }]);
+    const sheet = await loadDayOfShowSheet('gig-1', vi.fn());
+    expect(sheet?.crew_arrivals).toEqual([{ user_id: 'u1', arrived_at: '2026-11-10T22:00:00Z' }]);
+    expect(idbStore.putDayOfShow).toHaveBeenCalledWith(expect.objectContaining({ crew_arrivals: [{ user_id: 'u1', arrived_at: '2026-11-10T22:00:00Z' }] }));
+  });
+
+  it('keeps the last crew times the phone had when they cannot be read', async () => {
+    setOnline(true);
+    const had = [{ user_id: 'u1', arrived_at: '2026-11-10T22:00:00Z' }];
+    (idbStore.getDayOfShow as any).mockResolvedValue({ gig_id: 'gig-1', saved_at: 1, crew_arrivals: had });
+    vi.mocked(fetchCrewArrivals).mockRejectedValueOnce(new Error('network'));
+    expect((await loadDayOfShowSheet('gig-1', vi.fn()))?.crew_arrivals).toEqual(had);
+  });
+
+  // #466: other organizations' crew, for Admins and Managers of any organization on the gig.
+  it("adds other organizations' crew to the fresh sheet as crew_others", async () => {
+    setOnline(true);
+    (idbStore.getDayOfShow as any).mockResolvedValue(undefined);
+    vi.mocked(fetchGigCrewRoster).mockResolvedValueOnce([{ assignment_id: 'zz', first_name: 'Sam', role_name: 'Tech', user_id: 'u9', organization_id: 'org-b' } as any]);
+    const sheet = await loadDayOfShowSheet('gig-1', vi.fn());
+    expect(fetchGigCrewRoster).toHaveBeenCalledWith('gig-1');
+    expect(sheet?.crew_others?.map((c) => c.key)).toEqual(['roster-zz']);
+    expect(idbStore.putDayOfShow).toHaveBeenCalledWith(expect.objectContaining({ crew_others: expect.any(Array) }));
+  });
+
+  it("keeps the last other-organization crew the phone had when they cannot be read", async () => {
+    setOnline(true);
+    const had = [{ key: 'roster-old', name: 'Sam', role: 'Tech' }];
+    (idbStore.getDayOfShow as any).mockResolvedValue({ gig_id: 'gig-1', saved_at: 1, crew_others: had });
+    vi.mocked(fetchGigCrewRoster).mockRejectedValueOnce(new Error('network'));
+    const sheet = await loadDayOfShowSheet('gig-1', vi.fn());
+    expect(sheet?.venue?.name).toBe('Test Hall');
+    expect(sheet?.crew_others).toEqual(had);
   });
 
   it('offline, returns the saved copy without asking the server', async () => {
