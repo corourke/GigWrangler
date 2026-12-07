@@ -5,6 +5,8 @@ Append new entries at the top of each section; never edit an old entry to descri
 
 ## Shipped (newest first)
 
+- **Prod deploy, 12-07** (Cameron): everything since 11-11 went live in one deploy (main 5d01772, migrations `20261120100000`, `20261120110000` and `20261120120000`). Day sheet for any gig and the Today home (#446–#451, #456); gig list loads first and checks conflicts after (#454, #455); Accept and Decline on invites from the bell, and an invite alert opens a reply sheet (#459–#461); crew check-in on the day sheet with a server-side time bound (#462–#465); Admins and Managers of any organization on a gig see every organization's crew, with phone and email, on the phone, the desktop Staffing card and the printed Crew table (#466–#469); the day sheet's gig notes, schedule notes and a Participants list (#470, #471). Guide pages published (#472, #473).
+- **CI trimmed, 11-10** (#441): jobs run only for the files a change touches; merges of reviewed PRs and board-only commits run nothing.
 - **iPhone keyboard fixes in prod, 11-10** (#442; #443, #444; Cameron's OK): the app frame and the New Gig sheet stay pinned to the area above the keyboard, the tab bar hides while typing, the sheet clears the status bar, and date and time fields fit. Website c3ad9ac; Cameron's phone tests pass.
 - **CI trimmed, 11-10** (#441; Cameron's choice): a `changes` job runs only the jobs a change needs; pushes that merge a PR, and board-only commits, run nothing.
 - **Mobile guide pages published, 11-10** (#440): receipt capture, the Today sheet and phone notifications.
