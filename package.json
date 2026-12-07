@@ -106,10 +106,10 @@
                   "eslint": "$eslint"
             },
             "workbox-build": {
-                  "glob": "^13.0.6"
+                  "glob": "^14.0.8"
             },
             "@sentry/bundler-plugin-core": {
-                  "glob": "^13.0.6"
+                  "glob": "^14.0.8"
             }
       },
       "allowScripts": {
