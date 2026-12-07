@@ -1,6 +1,6 @@
 ---
 title: The day sheet
-description: "One phone screen for the day of a show: the schedule, the venue and directions, the crew and contacts, and the gig's documents. For any gig, and offline."
+description: "One phone screen for the day of a show: the schedule, the venue and directions, the gig's notes, who's taking part, the crew, and the gig's documents. For any gig, and offline."
 sidebar:
   order: 7
 ---
@@ -27,21 +27,35 @@ The day sheet's top bar has **Back**, which returns to where you opened it, and 
 
 ### Schedule
 
-The gig's [schedule](/gigs/schedule/), in the gig's time zone: load-in, soundcheck, doors, sets and the rest. An item with an end time reads "to 6:00 PM". With nothing scheduled you see "No schedule yet."
+The gig's [schedule](/gigs/schedule/), in the gig's time zone: load-in, soundcheck, doors, sets and the rest. An item with an end time reads "to 6:00 PM", and an item's note shows under its line. With nothing scheduled you see "No schedule yet."
+
+A note longer than 500 characters is shortened on the phone and ends "Shortened on this phone."
 
 ### Venue
 
 The venue's name, address and phone number, shown as text you can select and copy. **Directions** opens Apple Maps on an iPhone, iPad or Mac, and Google Maps elsewhere. **Call** rings the venue.
 
-### Contacts and Crew
+### Notes
 
-**Contacts** lists the contacts of the venue, act and other organizations on the gig. **Crew** lists the people staffing it, with their positions. Each person has **Call**, **Text** and **Email** buttons where they have a number or email, and the number is also shown as text.
+The gig's [notes](/gigs/documents-and-notes/), with their formatting, such as headings, bold and lists. Long notes are folded: tap **Show more** to read them all, and **Show less** to fold them again. Notes longer than 10,000 characters are shortened on the phone, with "Shortened on this phone. Open the full gig page online for the rest." With no notes there's no Notes section.
+
+You see the same notes as on the gig's page. An organization's own notes about its part in the gig aren't on the sheet.
+
+### Participants
+
+Every organization on the gig, with its role, such as Venue, Act or Sound. The client is starred. Under each organization are its contacts, the primary contact first and marked **Primary**, with their title, phone number and email. Each has **Call**, **Text** and **Email** buttons where they have a number or email, and the number is also shown as text. When an organization has no contacts, or its first contact has no phone number, it gets **Call** and **Text** for the organization's own number, if it has one. An organization marked Inactive on the gig is still listed.
+
+A sheet saved on the phone before Participants were added shows the older **Contacts** list until it's refreshed.
+
+### Crew
+
+**Crew** lists the people staffing the gig, with their positions, and the same **Call**, **Text** and **Email** buttons.
 
 If you're an Admin or Manager of any organization on the gig, **Crew** also lists the crew of the other organizations on it, with their organization and status (Requested or Confirmed; people who declined aren't listed). An organization marked Inactive on the gig sees only its own crew, and its crew aren't listed to the others.
 
 **If you work a gig that other organizations take part in, their Admins and Managers can see your name, position, status, phone number and email on that gig, on screen and on the printed gig sheet.** They never see your rate or fee.
 
-There's no money on the sheet: no rates, fees or payments, and no gig notes.
+There's no money on the sheet: no rates, fees or payments.
 
 ### Documents
 
