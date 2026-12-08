@@ -85,6 +85,7 @@ The `ai-scan` Edge Function requires an Anthropic API key to process PDFs.
   | `vera.holm@cedar-hall.example` | Vera Holm | none here: a Viewer at Cedar Hall who has asked to claim it |
 
   The `.test` addresses receive no mail, so flows that send email (invitations, sign-up confirmation, password reset) can't be completed with them yet. Screenshotting those needs a way to simulate email delivery (noted in WORK_PLAN.md §5).
+- **Two-factor grace.** A reseed gives the demo Admin a fresh 14-day grace period before two-factor sign-in is required (its old date is deleted with the demo user and a new one is created). The grace lapses 14 days after a seed run, so reseed before a smoke round if the last run was longer ago than that.
 - **Run:** `./scripts/seed-demo.sh` (prints per-table row counts on success).
 - The SQL targets the live dev schema. If dev gains new required columns or constraints (for example migration `20261012000000` renaming `purchases.row_type` `item`/`asset` to `line`), update `seed-demo.sql` to match.
 
