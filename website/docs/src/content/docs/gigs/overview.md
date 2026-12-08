@@ -54,6 +54,32 @@ select it to see why. See [The gig's owner](/gigs/participating-organizations/#t
 
 **Duplicate** makes a new gig named "{title} (Copy)" at **Proposed**, with the same dates and times, tags, notes, active participants and schedule, and your staff slots and kits. The slots come without the people in them. No money comes with it: bookings, payments, expenses, staff pay, purchases and mileage are entered afresh on the copy.
 
+## Moving between gigs
+
+**Previous gig** and **Next gig**, the arrows in the page header (on a phone, under the
+title), open the gig before or after this one without going back to the list. Everyone
+who can open the gig has them. Hover over an arrow to see which gig it opens, such as
+"Next gig: Harvest Gala".
+
+- **From the list,** they follow the list as you last saw it: the same tab (**Upcoming**
+  or **Past**), sort order, filters and column searches. "3 of 27" between the arrows
+  shows where you are. The first gig has no **Previous gig** and the last no **Next
+  gig**; there's no wrapping round. When the list holds only one gig, there are no
+  arrows. On a phone, the order is the list's: Upcoming (soonest first), then Past
+  (most recent first), as narrowed by the search and filters.
+- **Otherwise,** for a gig that isn't in the list you last saw, or after you've opened
+  a gig from the calendar or haven't used the list this session, they go through all your organization's
+  gigs by start date, past and upcoming together: **Previous gig** is earlier, **Next
+  gig** later. There's no "3 of 27" then.
+
+However many gigs you step through, one **Back** returns you to the list or calendar
+you came from. The arrows keep the tab you have open.
+
+In edit mode on a computer, the arrows first finish saving your changes, then open the
+next gig in edit mode too. If a change can't be saved, you stay on the gig and see
+"Couldn't save your changes. Stay on this gig and try again." On a phone, the arrows
+are turned off while you edit, with "Save or cancel your changes first".
+
 ## Editing a gig
 
 Admins and Managers choose **Edit**. The whole page switches to edit mode: the
