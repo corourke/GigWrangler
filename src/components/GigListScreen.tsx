@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useGigListFilters } from '../hooks/useGigListFilters';
 import { Calendar as BigCalendar, dateFnsLocalizer } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, addDays } from 'date-fns';
@@ -53,6 +53,7 @@ import {
 import { toast } from 'sonner';
 import { Organization, User, UserRole, GigStatus, Gig } from '../utils/supabase/types';
 import { isGigPast } from '../utils/gigTimeframe';
+import { clearListViewStateExcept, readListViewState, saveListViewState, type GigListViewState } from '../utils/listViewState';
 import { GIG_STATUS_CONFIG, TAG_CONFIG } from '../utils/supabase/constants';
 import { formatDateTimeDisplay, formatTimeDisplay, isGigAllDay } from '../utils/dateUtils';
 import { canDeleteGig, canManage } from '../utils/permissions';
@@ -132,7 +133,18 @@ export default function GigListScreen({
   const [localViewMode, setLocalViewMode] = useState<ViewMode>(initialViewMode);
   const viewMode = viewModeProp ?? localViewMode;
   const setViewMode = (m: ViewMode) => (onViewModeChange ? onViewModeChange(m) : setLocalViewMode(m));
-  const [gigTimeframe, setGigTimeframe] = useState<'upcoming' | 'past'>('upcoming');
+  // What the list remembers while the person is in the app (#477): the tab, the scroll position and
+  // the calendar's date and view, for this user and organization only.
+  const [remembered] = useState(() => {
+    clearListViewStateExcept(user.id, organization.id);
+    return readListViewState(user.id, organization.id);
+  });
+  const remember = useCallback(
+    (patch: Partial<GigListViewState>) => saveListViewState(user.id, organization.id, patch),
+    [user.id, organization.id],
+  );
+  const [gigTimeframe, setGigTimeframeRaw] = useState<'upcoming' | 'past'>(remembered.timeframe ?? 'upcoming');
+  const setGigTimeframe = (t: 'upcoming' | 'past') => { setGigTimeframeRaw(t); remember({ timeframe: t }); };
   const [showExportConfirm, setShowExportConfirm] = useState(false);
   // Rows the list table is actually showing (date/status filters + per-column
   // filters + sort applied). Fed by SmartDataTable's onFilteredDataChange; drives
@@ -147,8 +159,10 @@ export default function GigListScreen({
   // list so toggling those columns on is instant.
   const { futureDateFilter, setFutureDateFilter, pastDateFilter, setPastDateFilter, activeStatuses, setActiveStatuses } = useGigListFilters();
 
-  const [calendarDate, setCalendarDate] = useState(new Date());
-  const [calendarView, setCalendarView] = useState<CalendarViewType>('month');
+  const [calendarDate, setCalendarDateRaw] = useState(() => (remembered.calendarDate ? new Date(remembered.calendarDate) : new Date()));
+  const [calendarView, setCalendarViewRaw] = useState<CalendarViewType>(remembered.calendarView ?? 'month');
+  const setCalendarDate = (d: Date) => { setCalendarDateRaw(d); remember({ calendarDate: d.toISOString(), calendarView }); };
+  const setCalendarView = (v: CalendarViewType) => { setCalendarViewRaw(v); remember({ calendarView: v }); };
 
 
   const canEdit = canManage(userRole);
@@ -179,6 +193,28 @@ export default function GigListScreen({
   }, [filteredGigs]);
 
   const timeframeGigs = gigTimeframe === 'upcoming' ? upcomingGigs : pastGigs;
+
+  // Scroll: remembered as the list is scrolled, and put back once, when the list first has rows.
+  useEffect(() => {
+    if (viewMode !== 'list') return undefined;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => remember({ scrollTop: window.scrollY }));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [viewMode, remember]);
+  const scrollRestored = useRef(false);
+  const scrollRows = timeframeGigs.length;
+  useEffect(() => {
+    if (viewMode !== 'list' || isLoading || scrollRestored.current || scrollRows === 0) return;
+    scrollRestored.current = true;
+    if (remembered.scrollTop) window.scrollTo(0, remembered.scrollTop);
+  }, [viewMode, isLoading, scrollRows, remembered.scrollTop]);
 
   const handleGigDuplicate = useCallback(async (gigId: string) => {
     try {

@@ -28,6 +28,7 @@ import type { OrganizationRole } from '../../utils/supabase/types';
 import { getAllTimezones } from '../../utils/timezones';
 import { formatGigCardWhen, parseGigDateTimeFromInput } from '../../utils/dateUtils';
 import { isGigPast } from '../../utils/gigTimeframe';
+import { clearListViewStateExcept, readListViewState, saveListViewState } from '../../utils/listViewState';
 import { managesGigOwner } from '../../utils/gigOwnership';
 import { toast } from 'sonner';
 import { GigDateFilterDropdown } from '../gigs/GigDateFilterDropdown';
@@ -53,9 +54,20 @@ const _GIG_STATUSES: { key: GigStatus; label: string }[] = [
 ];
 
 export default function MobileGigList({ onViewGig, initialScrollTop, onScrollPositionChange }: MobileGigListProps) {
-  const { selectedOrganization, userRole } = useAuth();
+  const { selectedOrganization, user, userRole } = useAuth();
   const isOffline = useIsOffline();
-  const [searchQuery, setSearchQuery] = useState('');
+  // The search is still there after opening a gig and coming back (#477).
+  const viewUserId = user?.id;
+  const viewOrgId = selectedOrganization?.id;
+  const [searchQuery, setSearchQueryRaw] = useState(() => {
+    if (!viewUserId || !viewOrgId) return '';
+    clearListViewStateExcept(viewUserId, viewOrgId);
+    return readListViewState(viewUserId, viewOrgId).search ?? '';
+  });
+  const setSearchQuery = (value: string) => {
+    setSearchQueryRaw(value);
+    if (viewUserId && viewOrgId) saveListViewState(viewUserId, viewOrgId, { search: value });
+  };
   const { futureDateFilter, setFutureDateFilter, pastDateFilter, setPastDateFilter, activeStatuses, setActiveStatuses } = useGigListFilters();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [statusMenuGigId, setStatusMenuGigId] = useState<string | null>(null);
