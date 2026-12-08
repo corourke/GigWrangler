@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { AppRoutes } from './screens';
 
 const mockUseAuth = vi.fn();
@@ -25,6 +25,13 @@ vi.mock('../components/OrganizationSelectionScreen', () => ({
 }));
 vi.mock('../components/Dashboard', () => ({
   default: () => <div>Dashboard stub</div>,
+}));
+// Stands in for the gig page: its Next button reports the mode the page is really in (#477).
+const stepMode = vi.hoisted(() => ({ editing: false }));
+vi.mock('../components/gig/GigPage', () => ({
+  default: ({ gigId, onOpenGig }: { gigId: string; onOpenGig?: (id: string, editing: boolean) => void }) => (
+    <button onClick={() => onOpenGig?.('g2', stepMode.editing)}>step from {gigId}</button>
+  ),
 }));
 vi.mock('../components/GigListScreen', () => ({
   default: () => <div>GigListScreen stub</div>,
@@ -162,3 +169,52 @@ describe('AppRoutes manage-only URLs', () => {
     }
   }
 });
+
+// Plan #477: Next / Previous open the next gig in the mode the page is in, not the one the address names.
+describe('AppRoutes: Next and Previous on the gig page (#477)', () => {
+  function Where() {
+    const l = useLocation();
+    return <div data-testid="where">{l.pathname}{l.search}</div>;
+  }
+  const stepFrom = async (path: string, editing: boolean) => {
+    stepMode.editing = editing;
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+        <Where />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^step from/ }));
+  };
+
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      isLoading: false,
+      user: { id: 'u1', first_name: 'A', last_name: 'B', email: 'a@b.c' },
+      organizations: [{ organization: { id: 'org-1', name: 'Org', roles: ['Production'] }, role: 'Admin' }],
+      selectedOrganization: { id: 'org-1', name: 'Org', roles: ['Production'] },
+      userRole: 'Admin',
+      selectOrganization: vi.fn(),
+      logout: vi.fn(),
+      setUser: vi.fn(),
+      setOrganizations: vi.fn(),
+      refreshProfile: vi.fn(),
+    });
+  });
+
+  it('opens the next gig in edit mode when the page is editing, though the address has no /edit', async () => {
+    await stepFrom('/gigs/g1', true);
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/gigs/g2/edit'));
+  });
+
+  it('opens the next gig in view mode when the page is viewing, though the address says /edit', async () => {
+    await stepFrom('/gigs/g1/edit', false);
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/gigs/g2'));
+  });
+
+  it('keeps the open tab and any ?from=calendar', async () => {
+    await stepFrom('/gigs/g1/financials?from=calendar', false);
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/gigs/g2/financials?from=calendar'));
+  });
+});
+

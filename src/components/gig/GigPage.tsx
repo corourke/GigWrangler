@@ -59,8 +59,12 @@ interface GigPageProps {
   onTabChange?: (tab: GigTab) => void;
   onBack: () => void;
   backLabel?: string;
-  /** Opens another gig, for Previous / Next (#477). Without it they are not offered. */
-  onOpenGig?: (gigId: string) => void;
+  /**
+   * Opens another gig, for Previous / Next (#477). Without it they are not offered. `editing` is the
+   * mode this page is in now (edit mode can be entered with the Edit button, which leaves the address
+   * alone), so the next gig opens in the same mode.
+   */
+  onOpenGig?: (gigId: string, editing: boolean) => void;
   onGigDeleted: () => void;
   onEditOrganization?: (org: Organization) => void;
   onSwitchOrganization: () => void;
@@ -143,7 +147,7 @@ export default function GigPage({
         return;
       }
     }
-    onOpenGig(id);
+    onOpenGig(id, editing);
   };
 
   // Done waits for every pending save, so nothing typed just before is lost.
