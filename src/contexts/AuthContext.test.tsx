@@ -353,6 +353,47 @@ describe('AuthContext: offline store', () => {
 
 // The app's query cache holds one person's answers: cleared at sign-out and when someone else signs
 // in on the tab, before their screens load.
+describe('AuthContext: remembered gig list state (#477)', () => {
+  let mockSupabase: any;
+  let authChangeHandler: any;
+  const wrapper = ({ children }: { children: React.ReactNode }) => <AuthProvider>{children}</AuthProvider>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    mockSupabase = {
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
+        getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }),
+        signOut: vi.fn().mockResolvedValue({ error: null }),
+        onAuthStateChange: vi.fn().mockImplementation((handler: any) => {
+          authChangeHandler = handler;
+          return { data: { subscription: { unsubscribe: vi.fn() } } };
+        }),
+      },
+      channel: vi.fn().mockReturnValue({ on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() }),
+      removeChannel: vi.fn().mockResolvedValue({}),
+    };
+    (createClient as any).mockReturnValue(mockSupabase);
+    sessionStorage.setItem('gw.gigListView.user-1.org-1', JSON.stringify({ timeframe: 'past' }));
+    sessionStorage.setItem('unrelated', 'keep');
+  });
+
+  it('is cleared on logout', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => { await result.current.logout(); });
+    expect(sessionStorage.getItem('gw.gigListView.user-1.org-1')).toBeNull();
+    expect(sessionStorage.getItem('unrelated')).toBe('keep');
+  });
+
+  it('is cleared when the session ends elsewhere', async () => {
+    renderHook(() => useAuth(), { wrapper });
+    await act(async () => { authChangeHandler('SIGNED_OUT', null); });
+    expect(sessionStorage.getItem('gw.gigListView.user-1.org-1')).toBeNull();
+  });
+});
+
 describe('AuthContext: query cache', () => {
   let mockSupabase: any;
   let authChangeHandler: any;

@@ -516,3 +516,88 @@ describe('GigListScreen: data loading (A10)', () => {
     expect(await screen.findByText('Upcoming Show')).toBeInTheDocument();
   });
 });
+
+// Plan #477 (Cameron 12-08): coming back from a gig puts the list back as it was.
+describe('GigListScreen: remembers its state while in the app (#477)', () => {
+  const screenProps = {
+    userRole: 'Admin' as const, onBack: noop, onCreateGig: noop, onViewGig: noop, onEditGig: noop,
+    onNavigateToDashboard: noop, onNavigateToGigs: noop, onNavigateToAssets: noop, onSwitchOrganization: noop, onLogout: noop,
+  };
+  const renderList = (opts: { org?: any; user?: any; viewMode?: 'list' | 'calendar' } = {}) =>
+    renderWithQuery(<GigListScreen organization={opts.org ?? organization} user={opts.user ?? user} viewMode={opts.viewMode ?? 'list'} {...screenProps} />);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    window.scrollTo = vi.fn() as any;
+    vi.mocked(getGigsForOrganization).mockResolvedValue([futureGig, pastGig]);
+  });
+
+  it('shows the Past tab again after opening a gig and coming back', async () => {
+    const ue = userEvent.setup();
+    const first = renderList();
+    await ue.click(await screen.findByText('Past (1)'));
+    await screen.findByText('Old Show');
+    first.unmount();
+
+    renderList();
+    expect(await screen.findByText('Old Show')).toBeInTheDocument();
+    expect(screen.queryByText('Upcoming Show')).not.toBeInTheDocument();
+  });
+
+  it('starts on Upcoming for another user or organization', async () => {
+    const ue = userEvent.setup();
+    const first = renderList();
+    await ue.click(await screen.findByText('Past (1)'));
+    await screen.findByText('Old Show');
+    first.unmount();
+
+    renderList({ user: { id: 'user-2' } });
+    expect(await screen.findByText('Upcoming Show')).toBeInTheDocument();
+  });
+
+  it('drops what was remembered for another organization once this one shows', async () => {
+    sessionStorage.setItem('gw.gigListView.user-1.org-9', JSON.stringify({ timeframe: 'past' }));
+    renderList();
+    await screen.findByText('Upcoming Show');
+    expect(sessionStorage.getItem('gw.gigListView.user-1.org-9')).toBeNull();
+  });
+
+  it('puts the scroll position back once the list has loaded', async () => {
+    sessionStorage.setItem('gw.gigListView.user-1.org-1', JSON.stringify({ scrollTop: 640 }));
+    renderList();
+    await screen.findByText('Upcoming Show');
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith(0, 640));
+    expect(vi.mocked(window.scrollTo).mock.calls.filter((c) => c[1] === 640)).toHaveLength(1);
+  });
+
+  it('remembers where it was scrolled', async () => {
+    renderList();
+    await screen.findByText('Upcoming Show');
+    Object.defineProperty(window, 'scrollY', { value: 380, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await waitFor(() => {
+      expect(JSON.parse(sessionStorage.getItem('gw.gigListView.user-1.org-1') ?? '{}').scrollTop).toBe(380);
+    });
+  });
+
+  it('opens the calendar on the month and view it was left in', async () => {
+    sessionStorage.setItem('gw.gigListView.user-1.org-1', JSON.stringify({ calendarDate: '2027-03-15T12:00:00.000Z', calendarView: 'week' }));
+    renderList({ viewMode: 'calendar' });
+    expect(await screen.findByText(/Week of Mar 1[0-9], 2027/)).toBeInTheDocument();
+  });
+
+  it('remembers the calendar position when it changes', async () => {
+    const ue = userEvent.setup();
+    renderList({ viewMode: 'calendar' });
+    await screen.findByRole('button', { name: 'Previous period' });
+    await ue.click(screen.getByRole('button', { name: 'Previous period' }));
+    await waitFor(() => {
+      const saved = JSON.parse(sessionStorage.getItem('gw.gigListView.user-1.org-1') ?? '{}');
+      expect(saved.calendarView).toBe('month');
+      expect(new Date(saved.calendarDate).getMonth()).not.toBe(new Date().getMonth());
+    });
+  });
+});
+

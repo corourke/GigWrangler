@@ -433,3 +433,46 @@ describe('MobileGigList: organization search in New Gig (A10 characterization)',
     await waitFor(() => expect(screen.queryByText('Hall (any)')).not.toBeInTheDocument())
   })
 })
+
+// Plan #477 (Cameron 12-08): the search is still there when coming back from a gig.
+describe('MobileGigList: remembers its search while in the app (#477)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.mocked(getGigsForOrganization).mockResolvedValue(mockGigs as any)
+  })
+
+  it('shows the search again after opening a gig and coming back', async () => {
+    const first = render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument())
+    fireEvent.change(screen.getByPlaceholderText('Search gigs...'), { target: { value: 'Summer' } })
+    first.unmount()
+
+    render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument())
+    expect(screen.getByPlaceholderText('Search gigs...')).toHaveValue('Summer')
+    expect(screen.queryByText('Past Concert')).not.toBeInTheDocument()
+  })
+
+  it('forgets the search once it is cleared', async () => {
+    const first = render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument())
+    fireEvent.change(screen.getByPlaceholderText('Search gigs...'), { target: { value: 'Summer' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    first.unmount()
+
+    render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument())
+    expect(screen.getByPlaceholderText('Search gigs...')).toHaveValue('')
+  })
+
+  it('does not carry the search to another organization', async () => {
+    sessionStorage.setItem('gw.gigListView.user-1.org-9', JSON.stringify({ search: 'Summer' }))
+    render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument())
+    expect(screen.getByPlaceholderText('Search gigs...')).toHaveValue('')
+    expect(sessionStorage.getItem('gw.gigListView.user-1.org-9')).toBeNull()
+  })
+})
+
