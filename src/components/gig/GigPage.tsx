@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Copy, LogOut, Loader2, MoreVertical, PauseCircle, Pencil, Printer, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppHeader from '../AppHeader';
@@ -7,6 +8,8 @@ import MarkdownContent from '../MarkdownContent';
 import ActivityFeed from '../ActivityFeed';
 import { ConflictWarning } from '../ConflictWarning';
 import { useGigPageData } from './useGigPageData';
+import { GigStepper } from './GigStepper';
+import { useGigNeighbours, useGigWarmup } from './useGigNeighbours';
 import { Alert, AlertDescription } from '../ui/alert';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -34,7 +37,8 @@ import { GigStatusField, GigTagsField, GigTitleField } from './basicInfo/GigBasi
 import { EditSaveStatus, GigEditForm, NotesCard, WhenAndScheduleCard } from './edit/GigEditParts';
 import { useEditSession } from '../../utils/hooks/editSession';
 import { EditSessionProvider } from '../../utils/hooks/EditSessionProvider';
-import { deleteGig, duplicateGig } from '../../services/gig.service';
+import { deleteGig, duplicateGig, getGig } from '../../services/gig.service';
+import { queryKeys } from '../../lib/queryKeys';
 import { canManage } from '../../utils/permissions';
 import { deleteGigBlockedReason, gigOwnerName, inactiveBannerText, inactiveStaffEquipmentText, isInactiveOn, managesGigOwner, markInactiveConfirmText, offersMarkInactive } from '../../utils/gigOwnership';
 import { removeGigParticipant, setGigParticipantInactive } from '../../services/gigParticipant.service';
@@ -55,6 +59,8 @@ interface GigPageProps {
   onTabChange?: (tab: GigTab) => void;
   onBack: () => void;
   backLabel?: string;
+  /** Opens another gig, for Previous / Next (#477). Without it they are not offered. */
+  onOpenGig?: (gigId: string) => void;
   onGigDeleted: () => void;
   onEditOrganization?: (org: Organization) => void;
   onSwitchOrganization: () => void;
@@ -76,6 +82,7 @@ export default function GigPage({
   onTabChange,
   onBack,
   backLabel = 'Gigs',
+  onOpenGig,
   onGigDeleted,
   onEditOrganization,
   onSwitchOrganization,
@@ -96,6 +103,16 @@ export default function GigPage({
   const [viewingOrg, setViewingOrg] = useState<Partial<Organization> | null>(null);
   // Every autosaving section in edit mode reports here: one save state, one flush (#12).
   const session = useEditSession();
+  // Previous / Next (#477): through the list this gig was opened from, or all gigs by date. In edit
+  // mode, moving on first waits for every pending save and stays if one failed.
+  const queryClient = useQueryClient();
+  const neighbours = useGigNeighbours({ gigId, userId: user.id, orgId: organization.id, source: 'desktop', enabled: !!onOpenGig && !!gig });
+  useGigWarmup({
+    neighbours,
+    ready: !!gig,
+    prefetch: (id) => queryClient.prefetchQuery({ queryKey: queryKeys.gig(id), queryFn: () => getGig(id), staleTime: 30_000 }),
+  });
+  const [stepping, setStepping] = useState(false);
   // Printing (#12): the sheet is rendered on request, and prints once its data has loaded.
   // What the Print menu asked for: the gig sheet (with or without financials) or the packing list (#39).
   const [printRequest, setPrintRequest] = useState<{ kind: 'sheet' | 'packing'; financials: boolean; n: number } | null>(null);
@@ -114,6 +131,20 @@ export default function GigPage({
   // Staff and Viewers never see financials (#12); keep them off that tab.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- setTab is re-created each render; this reacts only to the role and the tab
   useEffect(() => { if (!canEdit && tab === 'financials') setTab('overview'); }, [canEdit, tab]);
+
+  const stepToGig = async (id: string) => {
+    if (!onOpenGig || stepping) return;
+    if (editing) {
+      setStepping(true);
+      const saved = await session.flushAllSucceeded();
+      setStepping(false);
+      if (!saved) {
+        toast.error("Couldn't save your changes. Stay on this gig and try again.");
+        return;
+      }
+    }
+    onOpenGig(id);
+  };
 
   // Done waits for every pending save, so nothing typed just before is lost.
   const finishEditing = async () => {
@@ -215,6 +246,7 @@ export default function GigPage({
   );
 
   const back = { label: `Back to ${backLabel}`, onClick: onBack };
+  const stepperNode = onOpenGig && neighbours ? <GigStepper neighbours={neighbours} onStep={stepToGig} disabled={stepping} /> : null;
 
   if (loadError) {
     return shell(
@@ -282,8 +314,9 @@ export default function GigPage({
             <GigTagsField variant="header" disabled={inactiveHere} />
           </div>
         ) : undefined}
-        actions={(canEdit || !editing) ? (
+        actions={(stepperNode || canEdit || !editing) ? (
           <>
+            {stepperNode}
             {!editing && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

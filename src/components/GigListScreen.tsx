@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useGigListFilters } from '../hooks/useGigListFilters';
 import { Calendar as BigCalendar, dateFnsLocalizer } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, addDays } from 'date-fns';
@@ -53,6 +53,7 @@ import {
 import { toast } from 'sonner';
 import { Organization, User, UserRole, GigStatus, Gig } from '../utils/supabase/types';
 import { isGigPast } from '../utils/gigTimeframe';
+import { clearGigNavContext, clearListViewStateExcept, readListViewState, saveGigNavContext, saveListViewState, type GigListViewState } from '../utils/listViewState';
 import { GIG_STATUS_CONFIG, TAG_CONFIG } from '../utils/supabase/constants';
 import { formatDateTimeDisplay, formatTimeDisplay, isGigAllDay } from '../utils/dateUtils';
 import { canDeleteGig, canManage } from '../utils/permissions';
@@ -132,7 +133,18 @@ export default function GigListScreen({
   const [localViewMode, setLocalViewMode] = useState<ViewMode>(initialViewMode);
   const viewMode = viewModeProp ?? localViewMode;
   const setViewMode = (m: ViewMode) => (onViewModeChange ? onViewModeChange(m) : setLocalViewMode(m));
-  const [gigTimeframe, setGigTimeframe] = useState<'upcoming' | 'past'>('upcoming');
+  // What the list remembers while the person is in the app (#477): the tab, the scroll position and
+  // the calendar's date and view, for this user and organization only.
+  const [remembered] = useState(() => {
+    clearListViewStateExcept(user.id, organization.id);
+    return readListViewState(user.id, organization.id);
+  });
+  const remember = useCallback(
+    (patch: Partial<GigListViewState>) => saveListViewState(user.id, organization.id, patch),
+    [user.id, organization.id],
+  );
+  const [gigTimeframe, setGigTimeframeRaw] = useState<'upcoming' | 'past'>(remembered.timeframe ?? 'upcoming');
+  const setGigTimeframe = (t: 'upcoming' | 'past') => { setGigTimeframeRaw(t); remember({ timeframe: t }); };
   const [showExportConfirm, setShowExportConfirm] = useState(false);
   // Rows the list table is actually showing (date/status filters + per-column
   // filters + sort applied). Fed by SmartDataTable's onFilteredDataChange; drives
@@ -147,8 +159,10 @@ export default function GigListScreen({
   // list so toggling those columns on is instant.
   const { futureDateFilter, setFutureDateFilter, pastDateFilter, setPastDateFilter, activeStatuses, setActiveStatuses } = useGigListFilters();
 
-  const [calendarDate, setCalendarDate] = useState(new Date());
-  const [calendarView, setCalendarView] = useState<CalendarViewType>('month');
+  const [calendarDate, setCalendarDateRaw] = useState(() => (remembered.calendarDate ? new Date(remembered.calendarDate) : new Date()));
+  const [calendarView, setCalendarViewRaw] = useState<CalendarViewType>(remembered.calendarView ?? 'month');
+  const setCalendarDate = (d: Date) => { setCalendarDateRaw(d); remember({ calendarDate: d.toISOString(), calendarView }); };
+  const setCalendarView = (v: CalendarViewType) => { setCalendarViewRaw(v); remember({ calendarView: v }); };
 
 
   const canEdit = canManage(userRole);
@@ -179,6 +193,40 @@ export default function GigListScreen({
   }, [filteredGigs]);
 
   const timeframeGigs = gigTimeframe === 'upcoming' ? upcomingGigs : pastGigs;
+
+  // Opening a gig from the list records the order the table shows, so the gig page's Next / Previous
+  // step through it; one opened from the calendar leaves no list to follow (#477). The rows are read
+  // through a ref so this callback stays the same between renders: the table's columns depend on it.
+  const shownRowsRef = useRef<Gig[]>([]);
+  shownRowsRef.current = exportRows.length > 0 ? exportRows : timeframeGigs;
+  const openGig = useCallback((id: string, fromCalendar?: boolean) => {
+    if (fromCalendar) clearGigNavContext(user.id, organization.id);
+    else saveGigNavContext(user.id, organization.id, shownRowsRef.current.map((g) => g.id));
+    if (fromCalendar === undefined) onViewGig(id);
+    else onViewGig(id, fromCalendar);
+  }, [user.id, organization.id, onViewGig]);
+
+  // Scroll: remembered as the list is scrolled, and put back once, when the list first has rows.
+  useEffect(() => {
+    if (viewMode !== 'list') return undefined;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => remember({ scrollTop: window.scrollY }));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [viewMode, remember]);
+  const scrollRestored = useRef(false);
+  const scrollRows = timeframeGigs.length;
+  useEffect(() => {
+    if (viewMode !== 'list' || isLoading || scrollRestored.current || scrollRows === 0) return;
+    scrollRestored.current = true;
+    if (remembered.scrollTop) window.scrollTo(0, remembered.scrollTop);
+  }, [viewMode, isLoading, scrollRows, remembered.scrollTop]);
 
   const handleGigDuplicate = useCallback(async (gigId: string) => {
     try {
@@ -255,7 +303,7 @@ export default function GigListScreen({
       required: true,
       type: 'text',
       className: 'w-[25%]',
-      onCellClick: (row) => onViewGig(row.id),
+      onCellClick: (row) => openGig(row.id),
       render: (val, row) => (
         <span className="inline-flex items-center gap-1.5">
           <span className="font-medium text-gray-900 hover:underline cursor-pointer">
@@ -430,7 +478,7 @@ export default function GigListScreen({
         type: 'currency',
       },
     ] as ColumnDef<Gig>[]) : []),
-  ], [canEdit, showFinancials, getGigFinancials, onViewGig, sharedEditable, organization.id, userRole]);
+  ], [canEdit, showFinancials, getGigFinancials, openGig, sharedEditable, organization.id, userRole]);
 
   // Fallback for the (rare) case Export is clicked before SmartDataTable's
   // mount effect has reported which columns are visible: mirrors its own
@@ -457,7 +505,7 @@ export default function GigListScreen({
     {
       id: 'view',
       label: 'View',
-      onClick: (row) => onViewGig(row.id),
+      onClick: (row) => openGig(row.id),
     },
     // Manage actions hidden from read-only roles (Staff/Viewer)
     ...(canEdit ? ([
@@ -484,7 +532,7 @@ export default function GigListScreen({
         blockedReason: (row: Gig) => deleteGigBlockedReason(row, organization.id, userRole, 0),
       },
     ] satisfies RowAction<Gig>[]) : []),
-  ], [canEdit, canDelete, onViewGig, onEditGig, handleGigDuplicate, handleGigDelete, organization.id, userRole]);
+  ], [canEdit, canDelete, openGig, onEditGig, handleGigDuplicate, handleGigDelete, organization.id, userRole]);
 
   const calendarEvents: CalendarEvent[] = useMemo(() => {
     return filteredGigs.map(gig => {
@@ -751,7 +799,7 @@ export default function GigListScreen({
                   <div className="mb-4">
                     <ConflictWarning
                       conflicts={conflicts}
-                      onViewGig={(id) => onViewGig(id)}
+                      onViewGig={(id) => openGig(id)}
                     />
                   </div>
                 )}
@@ -776,7 +824,7 @@ export default function GigListScreen({
                 <div className="mb-4">
                   <ConflictWarning
                     conflicts={conflicts}
-                    onViewGig={(id) => onViewGig(id, true)}
+                    onViewGig={(id) => openGig(id, true)}
                   />
                 </div>
               )}
@@ -800,7 +848,7 @@ export default function GigListScreen({
                       onView={(v: string) => setCalendarView(v as CalendarViewType)}
                       date={calendarDate}
                       onNavigate={setCalendarDate}
-                      onSelectEvent={(event: { id: string }) => onViewGig(event.id, true)}
+                      onSelectEvent={(event: { id: string }) => openGig(event.id, true)}
                       onDrillDown={handleDrillDown}
                       eventPropGetter={eventStyleGetter}
                       showMultiDayTimes

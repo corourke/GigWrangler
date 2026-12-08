@@ -5,6 +5,7 @@ import { getCompleteUserData, createUserProfile } from '../services/user.service
 import { convertPendingToActive } from '../services/organization.service';
 import { claimOfflineStore, releaseOfflineStore } from '../services/mobile/offlineOwner';
 import { claimQueryCache, releaseQueryCache } from '../lib/queryCacheOwner';
+import { clearAllListViewState } from '../utils/listViewState';
 import { releasePushOnSignOut } from '../services/push.service';
 import { getTwoFactorStatus, reminderUntil } from '../services/twoFactor.service';
 
@@ -214,6 +215,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             // Signed out elsewhere: the server call is no longer allowed, but the browser lets go.
             void releasePushOnSignOut();
             releaseQueryCache();
+            clearAllListViewState();
           }
           setProfileLoadError(null);
           setUser(null);
@@ -295,6 +297,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await releasePushOnSignOut();
     await supabase.auth.signOut();
     releaseQueryCache();
+    clearAllListViewState();
     setMustChangePassword(false);
     setTwoFactorPending(false);
     setTwoFactorSetupRequired(false);

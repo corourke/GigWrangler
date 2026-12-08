@@ -77,6 +77,7 @@ vi.mock('../services/conflictDetection.service', () => ({
 import { getGigsForOrganization } from '../services/gig.service';
 import { downloadGigCsv } from '../utils/gigExport';
 import { checkAllConflictsForGigs } from '../services/conflictDetection.service';
+import { readGigNavContext, saveGigNavContext } from '../utils/listViewState';
 
 const organization = { id: 'org-1', name: 'Test Org' } as any;
 const user = { id: 'user-1', name: 'Test User' } as any;
@@ -516,3 +517,165 @@ describe('GigListScreen: data loading (A10)', () => {
     expect(await screen.findByText('Upcoming Show')).toBeInTheDocument();
   });
 });
+
+// Plan #477 (Cameron 12-08): coming back from a gig puts the list back as it was.
+describe('GigListScreen: remembers its state while in the app (#477)', () => {
+  const screenProps = {
+    userRole: 'Admin' as const, onBack: noop, onCreateGig: noop, onViewGig: noop, onEditGig: noop,
+    onNavigateToDashboard: noop, onNavigateToGigs: noop, onNavigateToAssets: noop, onSwitchOrganization: noop, onLogout: noop,
+  };
+  const renderList = (opts: { org?: any; user?: any; viewMode?: 'list' | 'calendar' } = {}) =>
+    renderWithQuery(<GigListScreen organization={opts.org ?? organization} user={opts.user ?? user} viewMode={opts.viewMode ?? 'list'} {...screenProps} />);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    window.scrollTo = vi.fn() as any;
+    vi.mocked(getGigsForOrganization).mockResolvedValue([futureGig, pastGig]);
+  });
+
+  it('shows the Past tab again after opening a gig and coming back', async () => {
+    const ue = userEvent.setup();
+    const first = renderList();
+    await ue.click(await screen.findByText('Past (1)'));
+    await screen.findByText('Old Show');
+    first.unmount();
+
+    renderList();
+    expect(await screen.findByText('Old Show')).toBeInTheDocument();
+    expect(screen.queryByText('Upcoming Show')).not.toBeInTheDocument();
+  });
+
+  it('starts on Upcoming for another user or organization', async () => {
+    const ue = userEvent.setup();
+    const first = renderList();
+    await ue.click(await screen.findByText('Past (1)'));
+    await screen.findByText('Old Show');
+    first.unmount();
+
+    renderList({ user: { id: 'user-2' } });
+    expect(await screen.findByText('Upcoming Show')).toBeInTheDocument();
+  });
+
+  it('drops what was remembered for another organization once this one shows', async () => {
+    sessionStorage.setItem('gw.gigListView.user-1.org-9', JSON.stringify({ timeframe: 'past' }));
+    renderList();
+    await screen.findByText('Upcoming Show');
+    expect(sessionStorage.getItem('gw.gigListView.user-1.org-9')).toBeNull();
+  });
+
+  it('puts the scroll position back once the list has loaded', async () => {
+    sessionStorage.setItem('gw.gigListView.user-1.org-1', JSON.stringify({ scrollTop: 640 }));
+    renderList();
+    await screen.findByText('Upcoming Show');
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith(0, 640));
+    expect(vi.mocked(window.scrollTo).mock.calls.filter((c) => c[1] === 640)).toHaveLength(1);
+  });
+
+  it('remembers where it was scrolled', async () => {
+    renderList();
+    await screen.findByText('Upcoming Show');
+    Object.defineProperty(window, 'scrollY', { value: 380, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await waitFor(() => {
+      expect(JSON.parse(sessionStorage.getItem('gw.gigListView.user-1.org-1') ?? '{}').scrollTop).toBe(380);
+    });
+  });
+
+  it('opens the calendar on the month and view it was left in', async () => {
+    sessionStorage.setItem('gw.gigListView.user-1.org-1', JSON.stringify({ calendarDate: '2027-03-15T12:00:00.000Z', calendarView: 'week' }));
+    renderList({ viewMode: 'calendar' });
+    expect(await screen.findByText(/Week of Mar 1[0-9], 2027/)).toBeInTheDocument();
+  });
+
+  it('remembers the calendar position when it changes', async () => {
+    const ue = userEvent.setup();
+    renderList({ viewMode: 'calendar' });
+    await screen.findByRole('button', { name: 'Previous period' });
+    await ue.click(screen.getByRole('button', { name: 'Previous period' }));
+    await waitFor(() => {
+      const saved = JSON.parse(sessionStorage.getItem('gw.gigListView.user-1.org-1') ?? '{}');
+      expect(saved.calendarView).toBe('month');
+      expect(new Date(saved.calendarDate).getMonth()).not.toBe(new Date().getMonth());
+    });
+  });
+});
+
+// Plan #477 (Cameron 12-08): a gig opened from the list remembers the list's order for Next / Previous.
+describe('GigListScreen: records the order a gig was opened from (#477)', () => {
+  const day = 86_400_000
+  const mk = (id: string, title: string, offsetDays: number) => ({
+    ...futureGig, id, title,
+    start: new Date(now + offsetDays * day).toISOString(), end: new Date(now + offsetDays * day + 3_600_000).toISOString(),
+  })
+  const g1 = mk('g-1', 'Alpha Show', 3)
+  const g2 = mk('g-2', 'Bravo Show', 1)
+  const g3 = mk('g-3', 'Charlie Show', 2)
+  const p1 = mk('p-1', 'Old One', -3)
+  const p2 = mk('p-2', 'Old Two', -5)
+  const renderList = (onViewGig = vi.fn(), viewMode: 'list' | 'calendar' = 'list') =>
+    renderWithQuery(
+      <GigListScreen organization={organization} user={user} userRole="Admin" viewMode={viewMode} onBack={noop} onCreateGig={noop}
+        onViewGig={onViewGig} onEditGig={noop} onNavigateToDashboard={noop} onNavigateToGigs={noop} onNavigateToAssets={noop}
+        onSwitchOrganization={noop} onLogout={noop} />,
+    )
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.mocked(getGigsForOrganization).mockResolvedValue([g1, g2, g3, p1, p2])
+  })
+
+  it("records the gigs of the tab in the order the table shows them, when a gig's title is opened", async () => {
+    const ue = userEvent.setup()
+    const onViewGig = vi.fn()
+    renderList(onViewGig)
+    await ue.click(await screen.findByText('Bravo Show'))
+    expect(onViewGig).toHaveBeenCalledWith('g-2')
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['g-1', 'g-2', 'g-3'])
+  })
+
+  it('records the Past tab\'s gigs when opened from there', async () => {
+    const ue = userEvent.setup()
+    renderList()
+    await ue.click(await screen.findByText('Past (2)'))
+    await ue.click(await screen.findByText('Old Two'))
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['p-1', 'p-2'])
+  })
+
+  it('follows a sort chosen in the table', async () => {
+    const ue = userEvent.setup()
+    renderList()
+    await screen.findByText('Alpha Show')
+    await ue.click(screen.getByText('Title', { selector: 'span[role="button"]' }))
+    await ue.click(screen.getByText('Charlie Show'))
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['g-1', 'g-2', 'g-3'])
+    await ue.click(screen.getByText('Title', { selector: 'span[role="button"]' }))
+    await ue.click(screen.getByText('Bravo Show'))
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['g-3', 'g-2', 'g-1'])
+  })
+
+  it('records only what the status and date filters leave', async () => {
+    localStorage.setItem('gigFilter.statuses', JSON.stringify(['Booked']))
+    vi.mocked(getGigsForOrganization).mockResolvedValue([g1, { ...g2, status: 'Cancelled' }, g3, p1, p2])
+    const ue = userEvent.setup()
+    renderList()
+    await ue.click(await screen.findByText('Charlie Show'))
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['g-1', 'g-3'])
+  })
+
+  it('forgets the order when a gig is opened from the calendar (that is not a list)', async () => {
+    saveGigNavContext('user-1', 'org-1', ['g-1', 'g-2'])
+    vi.mocked(checkAllConflictsForGigs).mockResolvedValue([{
+      level: 'conflict', type: 'staff', gig_id: 'g-1', gig_title: 'Alpha Show', start: g1.start, end: g1.end,
+      details: { conflicting_staff: [{ user_id: 'u-1', name: 'Sam Whitfield' }] },
+    } as any])
+    const ue = userEvent.setup()
+    renderList(vi.fn(), 'calendar')
+    await ue.click(await screen.findByRole('button', { name: 'View' }, { timeout: 5000 }))
+    expect(readGigNavContext('user-1', 'org-1')).toBeNull()
+  })
+})
+

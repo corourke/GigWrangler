@@ -27,7 +27,11 @@ import { hasTodayTab } from './todayTab';
 import { SCHEDULE_ACTIVITY_CONFIG } from '../../utils/supabase/constants';
 import type { ScheduleActivityType } from '../../utils/supabase/types';
 import { format, parseISO } from 'date-fns';
-import { useMobileGigDetailData } from './useMobileGigDetailData';
+import { useMobileGigDetailData, loadMobileGig } from './useMobileGigDetailData';
+import { GigStepper } from '../gig/GigStepper';
+import { useGigNeighbours, useGigWarmup } from '../gig/useGigNeighbours';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../lib/queryKeys';
 import OtherOrganizationsCrew from './OtherOrganizationsCrew';
 import { rosterToCrew } from '../../services/mobile/crewRoster.service';
 import { GIG_STATUS_CONFIG, ORG_ROLE_CONFIG } from '../../utils/supabase/constants';
@@ -50,6 +54,8 @@ interface MobileGigDetailProps {
   onViewPackingList: (gigId: string) => void;
   /** Opens the gig's day sheet (#445); not offered to Viewers. */
   onViewDaySheet?: (gigId: string) => void;
+  /** Opens another gig, for Previous / Next (#477). Without it they are not offered. */
+  onOpenGig?: (gigId: string) => void;
 }
 
 interface EditParticipant {
@@ -75,7 +81,7 @@ const INPUT_CLASS = 'w-full h-10 px-3 text-sm bg-muted/50 rounded-lg border-0 ou
 // screen (#442). min-w-0 on the field and its grid cell lets them share the row.
 const DATE_INPUT_CLASS = `${INPUT_CLASS} min-w-0 appearance-none`;
 
-export default function MobileGigDetail({ gigId, onBack, onViewPackingList, onViewDaySheet }: MobileGigDetailProps) {
+export default function MobileGigDetail({ gigId, onBack, onViewPackingList, onViewDaySheet, onOpenGig }: MobileGigDetailProps) {
   const { user, userRole, selectedOrganization } = useAuth();
   const isOffline = useIsOffline();
   const canEdit = userRole?.toLowerCase() === 'admin' || userRole?.toLowerCase() === 'manager';
@@ -88,6 +94,15 @@ export default function MobileGigDetail({ gigId, onBack, onViewPackingList, onVi
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
+
+  // Previous / Next (#477): through the list this gig was opened from, or all gigs by date. Off while editing.
+  const queryClient = useQueryClient();
+  const neighbours = useGigNeighbours({ gigId, userId: user?.id, orgId: selectedOrganization?.id, source: 'phone', enabled: !!onOpenGig && !!gig });
+  useGigWarmup({
+    neighbours,
+    ready: !!gig,
+    prefetch: (id) => queryClient.prefetchQuery({ queryKey: queryKeys.mobileGig(id), queryFn: () => loadMobileGig(id), staleTime: 30_000, gcTime: 60_000 }),
+  });
   const [editTitle, setEditTitle] = useState('');
   const [editStartDate, setEditStartDate] = useState('');
   const [editStartTime, setEditStartTime] = useState('');
@@ -412,6 +427,17 @@ export default function MobileGigDetail({ gigId, onBack, onViewPackingList, onVi
             </div>
           )}
         </div>
+        {onOpenGig && neighbours && (
+          <div className="mt-2 flex justify-center">
+            <GigStepper
+              neighbours={neighbours}
+              onStep={onOpenGig}
+              compact
+              disabled={isEditing}
+              disabledReason="Save or cancel your changes first"
+            />
+          </div>
+        )}
         {ownsGig && showStatusMenu && (
           <div className="mt-2 flex flex-wrap gap-1">
             {Object.entries(GIG_STATUS_CONFIG).map(([key, conf]) => (

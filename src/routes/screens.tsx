@@ -413,6 +413,8 @@ function GigDetailRoute({ editing = false }: { editing?: boolean }) {
           onBack={() => nav.navigate('/gigs')}
           onViewPackingList={(id) => nav.navigate(`/inventory?gig=${id}`)}
           onViewDaySheet={(id) => nav.navigate(`/gigs/${id}/day-sheet`)}
+          // Previous / Next replace this entry, so one Back still returns to the list (#477).
+          onOpenGig={(id) => nav.navigate(`/gigs/${id}`, { replace: true })}
         />
       </MobileShell>
     );
@@ -430,6 +432,8 @@ function GigDetailRoute({ editing = false }: { editing?: boolean }) {
       onTabChange={(t) => nav.navigate(`${gigPath(gigId, { tab: t, editing })}${params.toString() ? `?${params}` : ''}`)}
       onBack={() => (fromCalendar ? nav.toCalendar() : nav.toGigs())}
       backLabel={fromCalendar ? 'Calendar' : 'Gigs'}
+      // Previous / Next keep the tab and mode and replace this entry, so one Back still returns to the list (#477).
+      onOpenGig={(id) => nav.navigate(`${gigPath(id, { tab: parseGigTab(tab), editing })}${params.toString() ? `?${params}` : ''}`, { replace: true })}
       onGigDeleted={nav.toGigs}
       onSwitchOrganization={nav.switchOrganization}
       onLogout={nav.logoutAndHome}

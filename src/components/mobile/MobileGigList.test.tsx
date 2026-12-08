@@ -53,6 +53,7 @@ vi.mock('../../utils/timezones', () => ({
 
 import { getGigsForOrganization } from '../../services/gig.service'
 import { searchOrganizations } from '../../services/organization.service'
+import { readGigNavContext } from '../../utils/listViewState'
 
 
 
@@ -433,3 +434,84 @@ describe('MobileGigList: organization search in New Gig (A10 characterization)',
     await waitFor(() => expect(screen.queryByText('Hall (any)')).not.toBeInTheDocument())
   })
 })
+
+// Plan #477 (Cameron 12-08): the search is still there when coming back from a gig.
+describe('MobileGigList: remembers its search while in the app (#477)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.mocked(getGigsForOrganization).mockResolvedValue(mockGigs as any)
+  })
+
+  it('shows the search again after opening a gig and coming back', async () => {
+    const first = render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument())
+    fireEvent.change(screen.getByPlaceholderText('Search gigs...'), { target: { value: 'Summer' } })
+    first.unmount()
+
+    render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument())
+    expect(screen.getByPlaceholderText('Search gigs...')).toHaveValue('Summer')
+    expect(screen.queryByText('Past Concert')).not.toBeInTheDocument()
+  })
+
+  it('forgets the search once it is cleared', async () => {
+    const first = render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument())
+    fireEvent.change(screen.getByPlaceholderText('Search gigs...'), { target: { value: 'Summer' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    first.unmount()
+
+    render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument())
+    expect(screen.getByPlaceholderText('Search gigs...')).toHaveValue('')
+  })
+
+  it('does not carry the search to another organization', async () => {
+    sessionStorage.setItem('gw.gigListView.user-1.org-9', JSON.stringify({ search: 'Summer' }))
+    render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument())
+    expect(screen.getByPlaceholderText('Search gigs...')).toHaveValue('')
+    expect(sessionStorage.getItem('gw.gigListView.user-1.org-9')).toBeNull()
+  })
+})
+
+// Plan #477: a gig opened from the phone list remembers the order it was shown in.
+describe('MobileGigList: records the order a gig was opened from (#477)', () => {
+  const day = 86_400_000
+  const mk = (id: string, title: string, offsetDays: number) => ({
+    ...mockGigs[0], id, title, tags: [],
+    start: new Date(Date.now() + offsetDays * day).toISOString(), end: new Date(Date.now() + offsetDays * day + 3_600_000).toISOString(),
+  })
+  const later = mk('up-2', 'Later Show', 5)
+  const sooner = mk('up-1', 'Sooner Show', 2)
+  const recent = mk('past-1', 'Recent Show', -2)
+  const old = mk('past-2', 'Old Show', -9)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.mocked(getGigsForOrganization).mockResolvedValue([later, old, sooner, recent] as any)
+  })
+
+  it('records the gigs as shown: Upcoming nearest first, then Past newest first', async () => {
+    const onViewGig = vi.fn()
+    render(<MobileGigList onViewGig={onViewGig} />)
+    await waitFor(() => expect(screen.getByText('Sooner Show')).toBeInTheDocument())
+    fireEvent.click(screen.getByText('Later Show'))
+    expect(onViewGig).toHaveBeenCalledWith('up-2')
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['up-1', 'up-2', 'past-1', 'past-2'])
+  })
+
+  it('records only what the search leaves', async () => {
+    render(<MobileGigList onViewGig={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('Sooner Show')).toBeInTheDocument())
+    fireEvent.change(screen.getByPlaceholderText('Search gigs...'), { target: { value: 'show' } })
+    fireEvent.change(screen.getByPlaceholderText('Search gigs...'), { target: { value: 'er show' } })
+    fireEvent.click(screen.getByText('Sooner Show'))
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['up-1', 'up-2'])
+  })
+})
+

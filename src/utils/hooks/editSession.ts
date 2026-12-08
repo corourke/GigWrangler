@@ -39,7 +39,21 @@ export function useEditSession() {
     [],
   );
 
-  return { state, flushAll, value };
+  /**
+   * Saves everything still pending, then says whether every section ended without an error (#477):
+   * moving to another gig mid-edit only goes ahead when nothing was left unsaved.
+   */
+  const flushAllSucceeded = useCallback(async () => {
+    await flushAll();
+    const states = () => [...entries.current.values()].map((e) => e.state);
+    // Lets the sections report what their saves ended in, and waits (briefly) for any still saving.
+    const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    await wait(30);
+    for (let waited = 0; states().includes('saving') && waited < 3000; waited += 50) await wait(50);
+    return combineSaveStates(states()) !== 'error';
+  }, [flushAll]);
+
+  return { state, flushAll, flushAllSucceeded, value };
 }
 
 export type EditSession = ReturnType<typeof useEditSession>;
