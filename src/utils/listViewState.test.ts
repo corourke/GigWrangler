@@ -33,8 +33,9 @@ describe('listViewState (#477)', () => {
 
   it('is kept for the session only: sessionStorage, never the longer-lived browser storage', () => {
     saveListViewState('u1', 'o1', { timeframe: 'past' });
-    expect(Object.keys(sessionStorage).some((k) => k.startsWith('gw.gigListView.'))).toBe(true);
-    expect(Object.keys(localStorage).some((k) => k.includes('gigListView'))).toBe(false);
+    const keysOf = (s: Storage) => Array.from({ length: s.length }, (_, i) => s.key(i) ?? '');
+    expect(keysOf(sessionStorage).some((k) => k.startsWith('gw.gigListView.'))).toBe(true);
+    expect(keysOf(localStorage).some((k) => k.includes('gigListView'))).toBe(false);
   });
 
   it('ignores values it does not recognise', () => {
@@ -66,10 +67,10 @@ describe('listViewState (#477)', () => {
   });
 
   it('works without storage (blocked or full)', () => {
-    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    const spy = vi.spyOn(sessionStorage, 'setItem').mockImplementation(() => { throw new Error('full'); });
     expect(() => saveListViewState('u1', 'o1', { timeframe: 'past' })).not.toThrow();
     spy.mockRestore();
-    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+    const get = vi.spyOn(sessionStorage, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
     expect(readListViewState('u1', 'o1')).toEqual({});
     get.mockRestore();
   });
