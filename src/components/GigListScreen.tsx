@@ -53,7 +53,7 @@ import {
 import { toast } from 'sonner';
 import { Organization, User, UserRole, GigStatus, Gig } from '../utils/supabase/types';
 import { isGigPast } from '../utils/gigTimeframe';
-import { clearListViewStateExcept, readListViewState, saveListViewState, type GigListViewState } from '../utils/listViewState';
+import { clearGigNavContext, clearListViewStateExcept, readListViewState, saveGigNavContext, saveListViewState, type GigListViewState } from '../utils/listViewState';
 import { GIG_STATUS_CONFIG, TAG_CONFIG } from '../utils/supabase/constants';
 import { formatDateTimeDisplay, formatTimeDisplay, isGigAllDay } from '../utils/dateUtils';
 import { canDeleteGig, canManage } from '../utils/permissions';
@@ -194,6 +194,18 @@ export default function GigListScreen({
 
   const timeframeGigs = gigTimeframe === 'upcoming' ? upcomingGigs : pastGigs;
 
+  // Opening a gig from the list records the order the table shows, so the gig page's Next / Previous
+  // step through it; one opened from the calendar leaves no list to follow (#477). The rows are read
+  // through a ref so this callback stays the same between renders: the table's columns depend on it.
+  const shownRowsRef = useRef<Gig[]>([]);
+  shownRowsRef.current = exportRows.length > 0 ? exportRows : timeframeGigs;
+  const openGig = useCallback((id: string, fromCalendar?: boolean) => {
+    if (fromCalendar) clearGigNavContext(user.id, organization.id);
+    else saveGigNavContext(user.id, organization.id, shownRowsRef.current.map((g) => g.id));
+    if (fromCalendar === undefined) onViewGig(id);
+    else onViewGig(id, fromCalendar);
+  }, [user.id, organization.id, onViewGig]);
+
   // Scroll: remembered as the list is scrolled, and put back once, when the list first has rows.
   useEffect(() => {
     if (viewMode !== 'list') return undefined;
@@ -291,7 +303,7 @@ export default function GigListScreen({
       required: true,
       type: 'text',
       className: 'w-[25%]',
-      onCellClick: (row) => onViewGig(row.id),
+      onCellClick: (row) => openGig(row.id),
       render: (val, row) => (
         <span className="inline-flex items-center gap-1.5">
           <span className="font-medium text-gray-900 hover:underline cursor-pointer">
@@ -466,7 +478,7 @@ export default function GigListScreen({
         type: 'currency',
       },
     ] as ColumnDef<Gig>[]) : []),
-  ], [canEdit, showFinancials, getGigFinancials, onViewGig, sharedEditable, organization.id, userRole]);
+  ], [canEdit, showFinancials, getGigFinancials, openGig, sharedEditable, organization.id, userRole]);
 
   // Fallback for the (rare) case Export is clicked before SmartDataTable's
   // mount effect has reported which columns are visible: mirrors its own
@@ -493,7 +505,7 @@ export default function GigListScreen({
     {
       id: 'view',
       label: 'View',
-      onClick: (row) => onViewGig(row.id),
+      onClick: (row) => openGig(row.id),
     },
     // Manage actions hidden from read-only roles (Staff/Viewer)
     ...(canEdit ? ([
@@ -520,7 +532,7 @@ export default function GigListScreen({
         blockedReason: (row: Gig) => deleteGigBlockedReason(row, organization.id, userRole, 0),
       },
     ] satisfies RowAction<Gig>[]) : []),
-  ], [canEdit, canDelete, onViewGig, onEditGig, handleGigDuplicate, handleGigDelete, organization.id, userRole]);
+  ], [canEdit, canDelete, openGig, onEditGig, handleGigDuplicate, handleGigDelete, organization.id, userRole]);
 
   const calendarEvents: CalendarEvent[] = useMemo(() => {
     return filteredGigs.map(gig => {
@@ -787,7 +799,7 @@ export default function GigListScreen({
                   <div className="mb-4">
                     <ConflictWarning
                       conflicts={conflicts}
-                      onViewGig={(id) => onViewGig(id)}
+                      onViewGig={(id) => openGig(id)}
                     />
                   </div>
                 )}
@@ -812,7 +824,7 @@ export default function GigListScreen({
                 <div className="mb-4">
                   <ConflictWarning
                     conflicts={conflicts}
-                    onViewGig={(id) => onViewGig(id, true)}
+                    onViewGig={(id) => openGig(id, true)}
                   />
                 </div>
               )}
@@ -836,7 +848,7 @@ export default function GigListScreen({
                       onView={(v: string) => setCalendarView(v as CalendarViewType)}
                       date={calendarDate}
                       onNavigate={setCalendarDate}
-                      onSelectEvent={(event: { id: string }) => onViewGig(event.id, true)}
+                      onSelectEvent={(event: { id: string }) => openGig(event.id, true)}
                       onDrillDown={handleDrillDown}
                       eventPropGetter={eventStyleGetter}
                       showMultiDayTimes

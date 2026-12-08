@@ -19,8 +19,12 @@ export interface GigListViewState {
 }
 
 const PREFIX = 'gw.gigListView.';
+/** The order of the list a gig was last opened from (#477), for Next / Previous on the gig page. */
+const NAV_PREFIX = 'gw.gigNav.';
+const MAX_NAV_IDS = 5000;
 const MAX_SEARCH_LENGTH = 200;
 const keyFor = (userId: string, orgId: string) => `${PREFIX}${userId}.${orgId}`;
+const navKeyFor = (userId: string, orgId: string) => `${NAV_PREFIX}${userId}.${orgId}`;
 
 /** Keeps only the fields that hold a value this version understands. */
 function clean(raw: unknown): Partial<GigListViewState> {
@@ -59,7 +63,7 @@ function listKeys(): string[] {
   const keys: string[] = [];
   for (let i = 0; i < sessionStorage.length; i++) {
     const key = sessionStorage.key(i);
-    if (key && key.startsWith(PREFIX)) keys.push(key);
+    if (key && (key.startsWith(PREFIX) || key.startsWith(NAV_PREFIX))) keys.push(key);
   }
   return keys;
 }
@@ -67,8 +71,8 @@ function listKeys(): string[] {
 /** Forgets what was remembered for every user and organization except this one. */
 export function clearListViewStateExcept(userId: string, orgId: string): void {
   try {
-    const keep = keyFor(userId, orgId);
-    for (const key of listKeys()) if (key !== keep) sessionStorage.removeItem(key);
+    const keep = [keyFor(userId, orgId), navKeyFor(userId, orgId)];
+    for (const key of listKeys()) if (!keep.includes(key)) sessionStorage.removeItem(key);
   } catch {
     // Nothing to forget if storage is unavailable.
   }
@@ -78,6 +82,36 @@ export function clearListViewStateExcept(userId: string, orgId: string): void {
 export function clearAllListViewState(): void {
   try {
     for (const key of listKeys()) sessionStorage.removeItem(key);
+  } catch {
+    // Nothing to forget if storage is unavailable.
+  }
+}
+
+/** The gig ids, in the order the list showed them when a gig was opened from it. */
+export function saveGigNavContext(userId: string, orgId: string, ids: readonly string[]): void {
+  try {
+    sessionStorage.setItem(navKeyFor(userId, orgId), JSON.stringify(ids.slice(0, MAX_NAV_IDS)));
+  } catch {
+    // Storage blocked or full: Next / Previous fall back to date order.
+  }
+}
+
+/** The recorded order, or null when there is none (or it is not a list of ids). */
+export function readGigNavContext(userId: string, orgId: string): string[] | null {
+  try {
+    const raw = sessionStorage.getItem(navKeyFor(userId, orgId));
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.every((id) => typeof id === 'string') ? (parsed as string[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A gig opened from somewhere that is not a list (the calendar) leaves no order to follow. */
+export function clearGigNavContext(userId: string, orgId: string): void {
+  try {
+    sessionStorage.removeItem(navKeyFor(userId, orgId));
   } catch {
     // Nothing to forget if storage is unavailable.
   }
