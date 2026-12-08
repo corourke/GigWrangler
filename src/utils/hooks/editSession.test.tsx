@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, renderHook } from '@testing-library/react';
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { combineSaveStates, useEditSession, useReportToEditSession } from './editSession';
 import { EditSessionProvider } from './EditSessionProvider';
 import type { SaveState } from './useAutoSave';
@@ -66,7 +67,7 @@ describe('edit session: flushAllSucceeded (#477)', () => {
     const { result } = renderHook(() => useEditSession());
     function FailingSection() {
       const [state, setState] = useState<SaveState>('idle');
-      useReportToEditSession(state, async () => { setState('error'); });
+      useReportToEditSession(state, async () => { flushSync(() => setState('error')); });
       return null;
     }
     render(

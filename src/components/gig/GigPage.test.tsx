@@ -725,7 +725,7 @@ describe('GigPage: Next and Previous (#477)', () => {
     const user = userEvent.setup()
     open()
     await screen.findByRole('button', { name: 'Next gig' })
-    expect(screen.queryByText(/ of /)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^\d+ of \d+$/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next gig' }))
     expect(onOpenGig).toHaveBeenCalledWith('g2')
     await user.click(screen.getByRole('button', { name: 'Previous gig' }))

@@ -785,7 +785,7 @@ describe('MobileGigDetail: Next and Previous (#477)', () => {
   it('without a list to follow, steps by date with no position', async () => {
     open()
     const next = await screen.findByRole('button', { name: 'Next gig' })
-    expect(screen.queryByText(/ of /)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^\d+ of \d+$/)).not.toBeInTheDocument()
     fireEvent.click(next)
     expect(onOpenGig).toHaveBeenCalledWith('gig-2')
   })

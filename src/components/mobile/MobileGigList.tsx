@@ -28,7 +28,7 @@ import type { OrganizationRole } from '../../utils/supabase/types';
 import { getAllTimezones } from '../../utils/timezones';
 import { formatGigCardWhen, parseGigDateTimeFromInput } from '../../utils/dateUtils';
 import { isGigPast } from '../../utils/gigTimeframe';
-import { clearListViewStateExcept, readListViewState, saveListViewState } from '../../utils/listViewState';
+import { clearListViewStateExcept, readListViewState, saveGigNavContext, saveListViewState } from '../../utils/listViewState';
 import { managesGigOwner } from '../../utils/gigOwnership';
 import { toast } from 'sonner';
 import { GigDateFilterDropdown } from '../gigs/GigDateFilterDropdown';
@@ -165,6 +165,12 @@ export default function MobileGigList({ onViewGig, initialScrollTop, onScrollPos
       .sort((a: any, b: any) => new Date(b.start).getTime() - new Date(a.start).getTime());
   }, [filteredGigs]);
 
+  // Opening a gig records the order shown (Upcoming, then Past), so the gig page's Next / Previous step through it (#477).
+  const openGig = (id: string) => {
+    if (viewUserId && viewOrgId) saveGigNavContext(viewUserId, viewOrgId, [...upcomingGigs, ...pastGigs].map((g: any) => g.id));
+    onViewGig(id);
+  };
+
   return (
     <div className="flex flex-col">
       <div className="sticky top-0 z-40 bg-background/90 backdrop-blur-md border-b border-border/50">
@@ -250,7 +256,7 @@ export default function MobileGigList({ onViewGig, initialScrollTop, onScrollPos
                     <GigListCard
                       key={gig.id}
                       gig={gig}
-                      onViewGig={onViewGig}
+                      onViewGig={openGig}
                       canChangeStatus={managesGigOwner(gig, selectedOrganization?.id, userRole)}
                       statusMenuOpen={statusMenuGigId === gig.id}
                       onToggleStatusMenu={(id) => setStatusMenuGigId(statusMenuGigId === id ? null : id)}
@@ -271,7 +277,7 @@ export default function MobileGigList({ onViewGig, initialScrollTop, onScrollPos
                     <GigListCard
                       key={gig.id}
                       gig={gig}
-                      onViewGig={onViewGig}
+                      onViewGig={openGig}
                       isPast
                       canChangeStatus={managesGigOwner(gig, selectedOrganization?.id, userRole)}
                       statusMenuOpen={statusMenuGigId === gig.id}

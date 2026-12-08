@@ -40,7 +40,7 @@ describe('GigStepper (#477)', () => {
 
   it('shows no position when stepping by date', () => {
     render(<GigStepper neighbours={{ mode: 'date', prev: list.prev, next: list.next }} onStep={vi.fn()} />);
-    expect(screen.queryByText(/ of /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\d+ of \d+$/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next gig' })).toBeInTheDocument();
   });
 
