@@ -716,9 +716,9 @@ describe('GigPage: Next and Previous (#477)', () => {
     open()
     expect(await screen.findByText('2 of 3')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next gig' }))
-    expect(onOpenGig).toHaveBeenCalledWith('g0')
+    expect(onOpenGig).toHaveBeenCalledWith('g0', false)
     await user.click(screen.getByRole('button', { name: 'Previous gig' }))
-    expect(onOpenGig).toHaveBeenLastCalledWith('g2')
+    expect(onOpenGig).toHaveBeenLastCalledWith('g2', false)
   })
 
   it('without a list to follow, steps through all the gigs by date, with no position', async () => {
@@ -727,9 +727,9 @@ describe('GigPage: Next and Previous (#477)', () => {
     await screen.findByRole('button', { name: 'Next gig' })
     expect(screen.queryByText(/^\d+ of \d+$/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next gig' }))
-    expect(onOpenGig).toHaveBeenCalledWith('g2')
+    expect(onOpenGig).toHaveBeenCalledWith('g2', false)
     await user.click(screen.getByRole('button', { name: 'Previous gig' }))
-    expect(onOpenGig).toHaveBeenLastCalledWith('g0')
+    expect(onOpenGig).toHaveBeenLastCalledWith('g0', false)
   })
 
   it('has no Next at the last gig of the list', async () => {
@@ -768,8 +768,30 @@ describe('GigPage: Next and Previous (#477)', () => {
       const user = userEvent.setup()
       open({ initialEditing: true })
       await user.click(await screen.findByRole('button', { name: 'Next gig' }))
-      await waitFor(() => expect(onOpenGig).toHaveBeenCalledWith('g2'))
+      await waitFor(() => expect(onOpenGig).toHaveBeenCalledWith('g2', true))
       expect(order).toEqual(['saved', 'moved'])
+    })
+
+    // Bug found in the dev smoke: edit mode entered with the Edit button (the address stays /gigs/<id>)
+    // was dropped when stepping. The page says which mode it is in, whatever the address says.
+    it('moves on in edit mode when it was entered with the Edit button', async () => {
+      const user = userEvent.setup()
+      open()
+      await screen.findByRole('button', { name: 'Next gig' })
+      await user.click(screen.getByRole('button', { name: 'Edit' }))
+      await screen.findByRole('button', { name: 'Done' })
+      await user.click(screen.getByRole('button', { name: 'Next gig' }))
+      await waitFor(() => expect(onOpenGig).toHaveBeenCalledWith('g2', true))
+    })
+
+    it('moves on in view mode after Done, even though the address still says edit', async () => {
+      const user = userEvent.setup()
+      open({ initialEditing: true })
+      await screen.findByRole('button', { name: 'Done' })
+      await user.click(screen.getByRole('button', { name: 'Done' }))
+      await screen.findByRole('button', { name: 'Edit' })
+      await user.click(screen.getByRole('button', { name: 'Next gig' }))
+      await waitFor(() => expect(onOpenGig).toHaveBeenCalledWith('g2', false))
     })
 
     it('stays on the gig, with a message, when a save failed', async () => {
