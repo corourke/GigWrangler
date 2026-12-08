@@ -24,10 +24,11 @@ The toolbar above the table also shows how many rows are in the current tab.
 Two drop-down filters sit next to the tabs.
 
 - **All Dates** narrows the list by start date. Under **Future**, choose **+7d**,
-  **+14d**, **+30d** or **All** to show gigs starting from now up to that many days
-  ahead. Under **Past**, choose **-7d**, **-14d**, **-30d** or **All** to look back
-  the same way. You can use one Future and one Past option together. Choose
-  **All Dates** to clear both.
+  **+14d**, **+30d**, **+90d** or **All** to show gigs starting from now up to that
+  many days ahead. Under **Past**, choose **-7d**, **-14d**, **-30d**, **-90d** or
+  **All** to look back the same way. The days are counted from this moment, not from
+  the start of today. You can use one Future and one Past option together: the
+  button then shows both, such as "+90d / -90d". Choose **All Dates** to clear both.
 - **All Statuses** shows only the statuses you tick: **Date Hold**, **Proposed**,
   **Booked**, **Completed**, **Cancelled** and **Settled**. Choose **All** to clear it.
 

@@ -16,8 +16,8 @@ with the toggle at the top right. See [The gig list](/gigs/the-gig-list/) and
 
 The list is split into **Upcoming** and **Past** tabs, each with a live count. A gig
 stays in Upcoming until its last day is over in the gig's time zone. Next to the
-tabs, the date filter (**+7d**, **+14d**, **+30d**, **All** ahead; **-7d**, **-14d**,
-**-30d**, **All** back) and the status filter narrow the list; both are remembered in
+tabs, the date filter (**+7d**, **+14d**, **+30d**, **+90d**, **All** ahead; **-7d**,
+**-14d**, **-30d**, **-90d**, **All** back) and the status filter narrow the list; both are remembered in
 this browser between visits.
 
 **Export** downloads the list as a CSV, exactly as shown: the filters, any column
