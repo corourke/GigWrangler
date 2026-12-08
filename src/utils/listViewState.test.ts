@@ -4,6 +4,9 @@ import {
   saveListViewState,
   clearListViewStateExcept,
   clearAllListViewState,
+  readGigNavContext,
+  saveGigNavContext,
+  clearGigNavContext,
 } from './listViewState';
 
 beforeEach(() => sessionStorage.clear());
@@ -75,3 +78,55 @@ describe('listViewState (#477)', () => {
     get.mockRestore();
   });
 });
+
+// Plan #477: the order of the list a gig was opened from, so the gig page can step through it.
+describe('the recorded gig order (#477)', () => {
+  it('has none until a list records one', () => {
+    expect(readGigNavContext('u1', 'o1')).toBeNull();
+  });
+
+  it('records the ids in order and reads them back', () => {
+    saveGigNavContext('u1', 'o1', ['c', 'a', 'b']);
+    expect(readGigNavContext('u1', 'o1')).toEqual(['c', 'a', 'b']);
+  });
+
+  it('is kept per user and organization, in sessionStorage only', () => {
+    saveGigNavContext('u1', 'o1', ['a', 'b']);
+    expect(readGigNavContext('u2', 'o1')).toBeNull();
+    expect(readGigNavContext('u1', 'o2')).toBeNull();
+    const keysOf = (s: Storage) => Array.from({ length: s.length }, (_, i) => s.key(i) ?? '');
+    expect(keysOf(localStorage).some((k) => k.includes('gigNav'))).toBe(false);
+  });
+
+  it('is cleared when opening a gig some other way (the calendar)', () => {
+    saveGigNavContext('u1', 'o1', ['a', 'b']);
+    clearGigNavContext('u1', 'o1');
+    expect(readGigNavContext('u1', 'o1')).toBeNull();
+  });
+
+  it('reads damaged or unrecognised values as none', () => {
+    sessionStorage.setItem('gw.gigNav.u1.o1', '{broken');
+    expect(readGigNavContext('u1', 'o1')).toBeNull();
+    sessionStorage.setItem('gw.gigNav.u1.o1', JSON.stringify({ ids: 'nope' }));
+    expect(readGigNavContext('u1', 'o1')).toBeNull();
+    sessionStorage.setItem('gw.gigNav.u1.o1', JSON.stringify(['a', 7]));
+    expect(readGigNavContext('u1', 'o1')).toBeNull();
+  });
+
+  it('goes at sign-out, and for every other organization once this one shows', () => {
+    saveGigNavContext('u1', 'o1', ['a', 'b']);
+    saveGigNavContext('u1', 'o2', ['a', 'b']);
+    clearListViewStateExcept('u1', 'o1');
+    expect(readGigNavContext('u1', 'o1')).toEqual(['a', 'b']);
+    expect(readGigNavContext('u1', 'o2')).toBeNull();
+    clearAllListViewState();
+    expect(readGigNavContext('u1', 'o1')).toBeNull();
+  });
+
+  it('survives storage that is blocked or full', () => {
+    const spy = vi.spyOn(sessionStorage, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    expect(() => saveGigNavContext('u1', 'o1', ['a'])).not.toThrow();
+    spy.mockRestore();
+  });
+});
+

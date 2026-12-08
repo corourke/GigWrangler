@@ -77,6 +77,7 @@ vi.mock('../services/conflictDetection.service', () => ({
 import { getGigsForOrganization } from '../services/gig.service';
 import { downloadGigCsv } from '../utils/gigExport';
 import { checkAllConflictsForGigs } from '../services/conflictDetection.service';
+import { readGigNavContext, saveGigNavContext } from '../utils/listViewState';
 
 const organization = { id: 'org-1', name: 'Test Org' } as any;
 const user = { id: 'user-1', name: 'Test User' } as any;
@@ -600,4 +601,81 @@ describe('GigListScreen: remembers its state while in the app (#477)', () => {
     });
   });
 });
+
+// Plan #477 (Cameron 12-08): a gig opened from the list remembers the list's order for Next / Previous.
+describe('GigListScreen: records the order a gig was opened from (#477)', () => {
+  const day = 86_400_000
+  const mk = (id: string, title: string, offsetDays: number) => ({
+    ...futureGig, id, title,
+    start: new Date(now + offsetDays * day).toISOString(), end: new Date(now + offsetDays * day + 3_600_000).toISOString(),
+  })
+  const g1 = mk('g-1', 'Alpha Show', 3)
+  const g2 = mk('g-2', 'Bravo Show', 1)
+  const g3 = mk('g-3', 'Charlie Show', 2)
+  const p1 = mk('p-1', 'Old One', -3)
+  const p2 = mk('p-2', 'Old Two', -5)
+  const renderList = (onViewGig = vi.fn(), viewMode: 'list' | 'calendar' = 'list') =>
+    renderWithQuery(
+      <GigListScreen organization={organization} user={user} userRole="Admin" viewMode={viewMode} onBack={noop} onCreateGig={noop}
+        onViewGig={onViewGig} onEditGig={noop} onNavigateToDashboard={noop} onNavigateToGigs={noop} onNavigateToAssets={noop}
+        onSwitchOrganization={noop} onLogout={noop} />,
+    )
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.mocked(getGigsForOrganization).mockResolvedValue([g1, g2, g3, p1, p2])
+  })
+
+  it("records the gigs of the tab in the order the table shows them, when a gig's title is opened", async () => {
+    const ue = userEvent.setup()
+    const onViewGig = vi.fn()
+    renderList(onViewGig)
+    await ue.click(await screen.findByText('Bravo Show'))
+    expect(onViewGig).toHaveBeenCalledWith('g-2')
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['g-1', 'g-2', 'g-3'])
+  })
+
+  it('records the Past tab\'s gigs when opened from there', async () => {
+    const ue = userEvent.setup()
+    renderList()
+    await ue.click(await screen.findByText('Past (2)'))
+    await ue.click(await screen.findByText('Old Two'))
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['p-1', 'p-2'])
+  })
+
+  it('follows a sort chosen in the table', async () => {
+    const ue = userEvent.setup()
+    renderList()
+    await screen.findByText('Alpha Show')
+    await ue.click(screen.getByRole('columnheader', { name: /Title/ }))
+    await ue.click(screen.getByText('Charlie Show'))
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['g-1', 'g-2', 'g-3'])
+    await ue.click(screen.getByRole('columnheader', { name: /Title/ }))
+    await ue.click(screen.getByText('Bravo Show'))
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['g-3', 'g-2', 'g-1'])
+  })
+
+  it('records only what the status and date filters leave', async () => {
+    localStorage.setItem('gigFilter.statuses', JSON.stringify(['Booked']))
+    vi.mocked(getGigsForOrganization).mockResolvedValue([g1, { ...g2, status: 'Cancelled' }, g3, p1, p2])
+    const ue = userEvent.setup()
+    renderList()
+    await ue.click(await screen.findByText('Charlie Show'))
+    expect(readGigNavContext('user-1', 'org-1')).toEqual(['g-1', 'g-3'])
+  })
+
+  it('forgets the order when a gig is opened from the calendar (that is not a list)', async () => {
+    saveGigNavContext('user-1', 'org-1', ['g-1', 'g-2'])
+    vi.mocked(checkAllConflictsForGigs).mockResolvedValue([{
+      level: 'conflict', type: 'staff', gig_id: 'g-1', gig_title: 'Alpha Show', start: g1.start, end: g1.end,
+      details: { conflicting_staff: [{ user_id: 'u-1', name: 'Sam Whitfield' }] },
+    } as any])
+    const ue = userEvent.setup()
+    renderList(vi.fn(), 'calendar')
+    await ue.click(await screen.findByRole('button', { name: 'View' }, { timeout: 5000 }))
+    expect(readGigNavContext('user-1', 'org-1')).toBeNull()
+  })
+})
 

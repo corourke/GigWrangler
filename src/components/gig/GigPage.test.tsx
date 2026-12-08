@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import GigPage from './GigPage';
 import { renderWithQuery } from '../../test/renderWithQuery';
-import { getGig, updateGig } from '../../services/gig.service';
+import { getGig, getGigsForOrganization, updateGig } from '../../services/gig.service';
+import { saveGigNavContext } from '../../utils/listViewState';
 import { fetchGigCrewRoster } from '../../services/mobile/crewRoster.service';
 
 vi.mock('../AppHeader', () => ({ default: () => <div data-testid="app-header" /> }));
@@ -83,6 +84,7 @@ vi.mock('../../services/gig.service', () => ({
   deleteGig: vi.fn(),
   duplicateGig: vi.fn(),
   countChildGigs: vi.fn().mockResolvedValue(0),
+  getGigsForOrganization: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../../services/gigParticipant.service', () => ({
   setGigParticipantInactive: vi.fn().mockResolvedValue({ success: true }),
@@ -684,3 +686,139 @@ describe('GigPage: data loading (A10)', () => {
     })
   })
 });
+
+// Plan #477 (Cameron 12-08): Next / Previous on the gig page.
+describe('GigPage: Next and Previous (#477)', () => {
+  const orgGig = (id: string, title: string, start: string) => ({ id, title, start, end: start });
+  const orgGigs = [
+    orgGig('g0', 'Earlier Gig', '2026-06-01T19:00:00Z'),
+    orgGig('g1', 'Riverside Summer Series', '2026-07-12T19:00:00Z'),
+    orgGig('g2', 'Later Gig', '2026-08-01T19:00:00Z'),
+  ]
+  const onOpenGig = vi.fn()
+  const open = (props: Record<string, unknown> = {}) =>
+    renderWithQuery(<GigPage {...baseProps} userRole="Admin" onOpenGig={onOpenGig} {...props} />)
+
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.clearAllMocks()
+    schedule.state = 'idle'
+    schedule.flush = () => Promise.resolve()
+    vi.mocked(getGig).mockImplementation(() => Promise.resolve(gig as any))
+    vi.mocked(getGigsForOrganization).mockResolvedValue(orgGigs as any)
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+  })
+
+  it('steps through the list as last seen: where it is, and on to the next gig', async () => {
+    saveGigNavContext('u-me', 'org-1', ['g2', 'g1', 'g0'])
+    const user = userEvent.setup()
+    open()
+    expect(await screen.findByText('2 of 3')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next gig' }))
+    expect(onOpenGig).toHaveBeenCalledWith('g0')
+    await user.click(screen.getByRole('button', { name: 'Previous gig' }))
+    expect(onOpenGig).toHaveBeenLastCalledWith('g2')
+  })
+
+  it('without a list to follow, steps through all the gigs by date, with no position', async () => {
+    const user = userEvent.setup()
+    open()
+    await screen.findByRole('button', { name: 'Next gig' })
+    expect(screen.queryByText(/ of /)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next gig' }))
+    expect(onOpenGig).toHaveBeenCalledWith('g2')
+    await user.click(screen.getByRole('button', { name: 'Previous gig' }))
+    expect(onOpenGig).toHaveBeenLastCalledWith('g0')
+  })
+
+  it('has no Next at the last gig of the list', async () => {
+    saveGigNavContext('u-me', 'org-1', ['g0', 'g2', 'g1'])
+    open()
+    await screen.findByText('3 of 3')
+    expect(screen.getByRole('button', { name: 'Next gig' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Previous gig' })).toBeEnabled()
+  })
+
+  it('is hidden when the organization has only this gig', async () => {
+    vi.mocked(getGigsForOrganization).mockResolvedValue([orgGigs[1]] as any)
+    open()
+    await screen.findByText('Riverside Summer Series')
+    await waitFor(() => expect(getGigsForOrganization).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'Next gig' })).not.toBeInTheDocument()
+  })
+
+  it.each(['Staff', 'Viewer'] as const)('%s can step too', async (role) => {
+    open({ userRole: role })
+    expect(await screen.findByRole('button', { name: 'Next gig' })).toBeInTheDocument()
+  })
+
+  it('is not offered when the page has nowhere to send you', async () => {
+    renderWithQuery(<GigPage {...baseProps} userRole="Admin" />)
+    await screen.findByText('Riverside Summer Series')
+    expect(screen.queryByRole('button', { name: 'Next gig' })).not.toBeInTheDocument()
+  })
+
+  describe('while editing', () => {
+    it('waits for the pending saves, then moves on', async () => {
+      const order: string[] = []
+      schedule.state = 'saved'
+      schedule.flush = async () => { order.push('saved'); }
+      onOpenGig.mockImplementation(() => order.push('moved'))
+      const user = userEvent.setup()
+      open({ initialEditing: true })
+      await user.click(await screen.findByRole('button', { name: 'Next gig' }))
+      await waitFor(() => expect(onOpenGig).toHaveBeenCalledWith('g2'))
+      expect(order).toEqual(['saved', 'moved'])
+    })
+
+    it('stays on the gig, with a message, when a save failed', async () => {
+      schedule.state = 'error'
+      const user = userEvent.setup()
+      open({ initialEditing: true })
+      await user.click(await screen.findByRole('button', { name: 'Next gig' }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't save your changes. Stay on this gig and try again."))
+      expect(onOpenGig).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('warm-up', () => {
+    it('loads the gig either side in the background once this one has loaded, with a recorded list', async () => {
+      saveGigNavContext('u-me', 'org-1', ['g0', 'g1', 'g2'])
+      open()
+      await screen.findByText('2 of 3')
+      await waitFor(() => {
+        expect(getGig).toHaveBeenCalledWith('g0')
+        expect(getGig).toHaveBeenCalledWith('g2')
+      }, { timeout: 5000 })
+      expect(vi.mocked(getGig).mock.calls.map((c) => c[0]).filter((id) => id !== 'g1').sort()).toEqual(['g0', 'g2'])
+    })
+
+    it('does not, when stepping by date (no recorded list)', async () => {
+      open()
+      await screen.findByRole('button', { name: 'Next gig' })
+      await new Promise((r) => setTimeout(r, 1500))
+      expect(vi.mocked(getGig).mock.calls.every((c) => c[0] === 'g1')).toBe(true)
+    })
+
+    it('does not, when offline', async () => {
+      Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+      saveGigNavContext('u-me', 'org-1', ['g0', 'g1', 'g2'])
+      open()
+      await screen.findByText('2 of 3')
+      await new Promise((r) => setTimeout(r, 1500))
+      expect(vi.mocked(getGig).mock.calls.every((c) => c[0] === 'g1')).toBe(true)
+    })
+
+    it('does not, on a data-saver connection', async () => {
+      Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true })
+      saveGigNavContext('u-me', 'org-1', ['g0', 'g1', 'g2'])
+      open()
+      await screen.findByText('2 of 3')
+      await new Promise((r) => setTimeout(r, 1500))
+      expect(vi.mocked(getGig).mock.calls.every((c) => c[0] === 'g1')).toBe(true)
+      Object.defineProperty(navigator, 'connection', { value: undefined, configurable: true })
+    })
+  })
+})
+

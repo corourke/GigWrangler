@@ -57,6 +57,7 @@ vi.mock('../../services/gig.service', () => ({
   updateGig: vi.fn(),
   updateStaffAssignmentStatus: vi.fn(),
   updateGigParticipants: vi.fn(),
+  getGigsForOrganization: vi.fn(),
 }))
 
 vi.mock('../../services/organization.service', () => ({
@@ -69,7 +70,8 @@ vi.mock('../../services/mobile/crewRoster.service', () => ({
     rows.filter((r) => !known.has(r.assignment_id)).map((r) => ({ key: `roster-${r.assignment_id}`, name: `${r.first_name} ${r.last_name}`, role: r.role_name, phone: r.phone, email: r.email, org_name: r.organization_name })),
 }))
 
-import { getGig, updateStaffAssignmentStatus, updateGig, updateGigParticipants } from '../../services/gig.service'
+import { getGig, getGigsForOrganization, updateStaffAssignmentStatus, updateGig, updateGigParticipants } from '../../services/gig.service'
+import { saveGigNavContext } from '../../utils/listViewState'
 import { searchOrganizations } from '../../services/organization.service'
 import { fetchGigCrewRoster } from '../../services/mobile/crewRoster.service'
 import { makeOrganization } from '../../test/factories'
@@ -749,3 +751,78 @@ describe("MobileGigDetail: other organizations' crew (#466)", () => {
     expect(screen.queryByText("Other organizations' crew")).not.toBeInTheDocument()
   })
 })
+
+// Plan #477 (Cameron 12-08): Next / Previous on the phone gig page.
+describe('MobileGigDetail: Next and Previous (#477)', () => {
+  const orgGig = (id: string, title: string, start: string) => ({ id, title, start, end: start })
+  const orgGigs = [
+    orgGig('gig-0', 'Earlier Gig', '2026-06-01T19:00:00Z'),
+    orgGig('gig-1', 'Summer Festival', '2026-07-15T19:00:00Z'),
+    orgGig('gig-2', 'Later Gig', '2026-08-01T19:00:00Z'),
+  ]
+  const onOpenGig = vi.fn()
+  const open = () => render(<MobileGigDetail gigId="gig-1" onBack={vi.fn()} onViewPackingList={vi.fn()} onOpenGig={onOpenGig} />)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionStorage.clear()
+    vi.mocked(getGig).mockResolvedValue(mockGig as unknown as Awaited<ReturnType<typeof getGig>>)
+    vi.mocked(getGigsForOrganization).mockResolvedValue(orgGigs as any)
+    mockUseAuth.mockReturnValue({ user: { id: 'user-1' }, userRole: 'Admin', selectedOrganization: { id: 'org-1' } })
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+  })
+
+  it('steps through the list as last seen, and says where it is', async () => {
+    saveGigNavContext('user-1', 'org-1', ['gig-2', 'gig-1', 'gig-0'])
+    open()
+    expect(await screen.findByText('2 of 3')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next gig' }))
+    expect(onOpenGig).toHaveBeenCalledWith('gig-0')
+    fireEvent.click(screen.getByRole('button', { name: 'Previous gig' }))
+    expect(onOpenGig).toHaveBeenLastCalledWith('gig-2')
+  })
+
+  it('without a list to follow, steps by date with no position', async () => {
+    open()
+    const next = await screen.findByRole('button', { name: 'Next gig' })
+    expect(screen.queryByText(/ of /)).not.toBeInTheDocument()
+    fireEvent.click(next)
+    expect(onOpenGig).toHaveBeenCalledWith('gig-2')
+  })
+
+  it('is there for Staff too', async () => {
+    mockUseAuth.mockReturnValue({ user: { id: 'user-1' }, userRole: 'Staff', selectedOrganization: { id: 'org-1' } })
+    open()
+    expect(await screen.findByRole('button', { name: 'Next gig' })).toBeInTheDocument()
+  })
+
+  it('is switched off while editing, with the reason, and back after Cancel', async () => {
+    open()
+    await screen.findByRole('button', { name: 'Next gig' })
+    fireEvent.click(screen.getByRole('button', { name: /edit gig/i }))
+    await screen.findByPlaceholderText('Gig title')
+    for (const name of ['Previous gig', 'Next gig']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+      expect(screen.getByRole('button', { name })).toHaveAttribute('title', 'Save or cancel your changes first')
+    }
+    fireEvent.click(screen.getByText('Cancel'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next gig' })).toBeEnabled())
+  })
+
+  it('is not offered when the page has nowhere to send you', async () => {
+    render(<MobileGigDetail gigId="gig-1" onBack={vi.fn()} onViewPackingList={vi.fn()} />)
+    await screen.findByText('Summer Festival')
+    expect(screen.queryByRole('button', { name: 'Next gig' })).not.toBeInTheDocument()
+  })
+
+  it('loads the gig either side in the background once this one has loaded, with a recorded list', async () => {
+    saveGigNavContext('user-1', 'org-1', ['gig-0', 'gig-1', 'gig-2'])
+    open()
+    await screen.findByText('2 of 3')
+    await waitFor(() => {
+      expect(getGig).toHaveBeenCalledWith('gig-0')
+      expect(getGig).toHaveBeenCalledWith('gig-2')
+    }, { timeout: 5000 })
+  })
+})
+
