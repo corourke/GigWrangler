@@ -76,6 +76,18 @@ on has an **Inactive** tag after its title.
 
 ![A gig row's ⋯ menu open, showing View, Edit, Duplicate and Delete](../../../assets/screenshots/gigs/the-gig-list-row-menu.png)
 
+## Coming back to the list
+
+When you open a gig and then go back (with the browser's **Back**, or **Back to Gigs**
+on the gig page), the list is as you left it: on the same **Upcoming** or **Past** tab,
+scrolled to where you were, with the same filters, sort order and column searches.
+
+The tab and scroll position are kept while the browser tab stays open, even if you
+reload it, and are forgotten when you close the tab. They're kept separately for each
+person and organization: signing out clears them, and switching organization starts
+the list fresh on **Upcoming**. The date and status filters, sort order and column
+searches are remembered in the browser, even after you close it.
+
 ## Changing a gig from the list
 
 Admins and Managers can fix a gig without opening it. Select a cell in the **Start**,
@@ -113,7 +125,9 @@ The export covers the tab you're on, so switch to **Past** to export past gigs.
 
 On a phone, **Gigs** shows a card list instead of a table. **Upcoming** and **Past**
 are two sections on one scrolling page, and a search box sits above the same date and
-status filters. Cards open the gig, and the **+** button adds one. There's no CSV
+status filters. Cards open the gig, and the **+** button adds one. When you go back
+from a gig, the list is where you left it, with your search text still in the box. The
+search is kept until you close the tab, sign out or switch organization. There's no CSV
 export or calendar on the phone.
 
 ## Related
