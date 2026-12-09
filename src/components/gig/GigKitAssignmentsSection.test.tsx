@@ -323,4 +323,28 @@ describe('GigKitAssignmentsSection: data loading (A10)', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText('Test Kit')).not.toBeInTheDocument();
   });
+
+  // Cameron 12-09: the gig page's kits card is "Assigned Kits"; the Equipment tab is unchanged.
+  describe('the card is titled Assigned Kits (edit mode)', () => {
+    it('titles the card "Assigned Kits", not "Equipment"', async () => {
+      renderWithQuery(<GigKitAssignmentsSection {...mockProps} />);
+      await screen.findByText('Select kit to assign...');
+      expect(screen.getByText('Assigned Kits')).toBeInTheDocument();
+      expect(screen.queryByText('Equipment')).not.toBeInTheDocument();
+    });
+
+    it('says "No kits assigned yet" when there are none', async () => {
+      vi.mocked(getGigKits).mockResolvedValue([] as any);
+      renderWithQuery(<GigKitAssignmentsSection {...mockProps} />);
+      expect(await screen.findByText('No kits assigned yet')).toBeInTheDocument();
+      expect(screen.queryByText('No equipment assigned yet')).not.toBeInTheDocument();
+    });
+
+    it('leaves the Equipment needed table where it is', async () => {
+      renderWithQuery(<GigKitAssignmentsSection {...mockProps} gigStart="2026-07-12T19:00:00Z" gigEnd="2026-07-13T06:00:00Z" />);
+      await screen.findByText('Select kit to assign...');
+      expect(screen.getByTestId('equipment-needed')).toBeInTheDocument();
+    });
+  });
 });
+
