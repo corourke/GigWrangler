@@ -15,7 +15,7 @@ Admins and Managers assign kits in edit mode.
 
 1. Open the gig and select **Edit**.
 2. On the **Equipment** tab, open **Select kit to assign...** at the top right of the
-   **Equipment** card, and choose a kit. Kits already on the gig aren't offered.
+   **Assigned Kits** card, and choose a kit. Kits already on the gig aren't offered.
 
 The kit is added and saved straight away. The table lists each kit's **Name**,
 **Tag #**, **Category** and **Rental Value**. In **Actions**, the notes button opens
@@ -32,11 +32,11 @@ A kit added from a phone while packing has an **Added at pack-out** label. See
 
 <!-- TODO: the Tracking page (Out on gigs), once #186 lands. -->
 
-## The gig's equipment table
+## The Assigned Kits card
 
-Open a gig and select the **Equipment** tab. The **Equipment** card at the top lists your
+Open a gig and select the **Equipment** tab. The **Assigned Kits** card at the top lists your
 organization's kits assigned to the gig, with how many there are, such as "2 kits". If
-there are none, you'll see "No equipment assigned yet".
+there are none, you'll see "No kits assigned yet".
 
 The columns are:
 
@@ -50,7 +50,7 @@ The columns are:
 Select **Columns** to choose which columns to show. GigWrangler remembers your choice in
 this browser.
 
-![The Equipment card for Harvest Gala Dinner & Dance with Status and Location turned on: Full Band Sound Package, KIT-004, Audio, 62 pieces, Checked Out 6 of 29 at Staging Area; Club Lighting Package, KIT-003, Lighting, 25 pieces, Not packed](../../../assets/screenshots/equipment/assigning-to-a-gig-equipment-table.png)
+![The Assigned Kits card for Harvest Gala Dinner & Dance with Status and Location turned on: Full Band Sound Package, KIT-004, Audio, 62 pieces, Checked Out 6 of 29 at Staging Area; Club Lighting Package, KIT-003, Lighting, 25 pieces, Not packed](../../../assets/screenshots/equipment/assigning-to-a-gig-equipment-table.png)
 
 ### Status and Location
 
