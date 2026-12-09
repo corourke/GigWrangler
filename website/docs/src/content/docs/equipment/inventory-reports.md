@@ -14,8 +14,8 @@ repair.
 
 The packing list shows every piece of your organization's equipment a gig needs, kit
 by kit, and how much of it is packed. To open it, open the gig and select the
-**Equipment** tab. The **Packing list** card is at the bottom, below the gig's
-equipment table, **Equipment needed** and **Not returned**.
+**Equipment** tab. The **Packing list** card is at the bottom, below the
+**Assigned Kits** card, **Equipment needed** and **Not returned**.
 
 ![A gig's packing list: Columns, "54 pieces · 6 packed", then each kit's lines with Tag #, Qty, Status and the last scan, including Any lines at "0 of 2" and the Mic Case with its contents](../../../assets/screenshots/equipment/inventory-reports-packing-list.png)
 
