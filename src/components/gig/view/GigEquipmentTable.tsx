@@ -46,11 +46,11 @@ export default function GigEquipmentTable({ gigId, organizationId, showAmounts }
   const kitPacking = (r: KitRow) => packing?.get(r.kit_id ?? r.kit?.id ?? '');
 
   return (
-    <GigSection title="Equipment" summary={rows ? `${rows.length} kit${rows.length === 1 ? '' : 's'}` : undefined} actions={<ColumnsPicker columns={columns} {...cols} />}>
+    <GigSection title="Assigned Kits" summary={rows ? `${rows.length} kit${rows.length === 1 ? '' : 's'}` : undefined} actions={<ColumnsPicker columns={columns} {...cols} />}>
       {rows === null ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">No equipment assigned yet</p>
+        <p className="text-sm text-muted-foreground italic">No kits assigned yet</p>
       ) : (
         <table className="w-full text-sm">
           <thead>
