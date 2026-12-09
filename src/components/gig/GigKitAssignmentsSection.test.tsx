@@ -326,6 +326,15 @@ describe('GigKitAssignmentsSection: data loading (A10)', () => {
 
   // Cameron 12-09: the gig page's kits card is "Assigned Kits"; the Equipment tab is unchanged.
   describe('the card is titled Assigned Kits (edit mode)', () => {
+    const mockProps = { gigId: 'test-gig-id', currentOrganizationId: 'current-org-id' };
+    beforeEach(() => {
+      vi.mocked(getGigKits).mockResolvedValue([
+        { id: 'assignment-1', kit_id: 'kit-1', kit: { id: 'kit-1', name: 'Test Kit', tag_number: 'TK-001', category: 'Sound', rental_value: '500', organization_id: 'current-org-id' }, notes: '', assigned_at: '2024-01-15T10:00:00' },
+      ] as any);
+      vi.mocked(getKitsFlattenedSummary).mockResolvedValue(new Map());
+      vi.mocked(checkEquipmentConflicts).mockResolvedValue({ conflicts: [], warnings: [] });
+    });
+
     it('titles the card "Assigned Kits", not "Equipment"', async () => {
       renderWithQuery(<GigKitAssignmentsSection {...mockProps} />);
       await screen.findByText('Select kit to assign...');
