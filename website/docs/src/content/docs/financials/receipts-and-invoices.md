@@ -25,6 +25,12 @@ Use this for a stack of invoices.
 
 **Discard** deletes the file and saves nothing. **Retry** tries a failed file again.
 
+**View original** opens the uploaded file in a new browser tab, so you can check what was read against the invoice itself. It's on every row of the **Scan queue**, and beside "Reviewing *file*" above the invoice you're reviewing. If the file can't be opened, you see "Failed to open the original".
+
+If the scan found no amounts on an invoice, it opens with the totals and prices empty and the notice "No amounts were found on this invoice. Enter the invoice total and each line's price." Type them in from the invoice, then save as usual.
+
+If an invoice's review can't open, you see "This invoice couldn't be shown" instead. **Review the next invoice** (when another one is ready) moves on, and **Discard** deletes that file.
+
 The queue belongs to your organization, so another Admin or Manager can pick up where you left off. The **Scan invoices** button on Purchases shows how many invoices are waiting for review.
 
 ### 2. A gig → Financials → Upload Receipt
