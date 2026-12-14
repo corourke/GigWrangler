@@ -1389,3 +1389,75 @@ describe('ReviewScannedDataDialog: loading a purchase to edit (A10)', () => {
     expect(await screen.findByDisplayValue('Renamed Vendor')).toBeInTheDocument();
   });
 });
+
+// Hotfix 12-14: the scan returns null for whatever the invoice does not print. A review of such a
+// scan crashed the screen (and, being first in the queue, on every reload).
+describe('ReviewScannedDataDialog: a scan with missing amounts', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const blank = (over: any = {}) => ({
+    vendor: 'Acme Supply', purchase_date: '2026-07-05', total_inv_amount: null, payment_method: null, description: null, invoice_number: null,
+    items: [{ description: 'Cable', quantity: 1, item_price: null, item_cost: null, line_amount: null, category: null, sub_category: null, is_asset: false }],
+    ...over,
+  });
+  const open = (data: any, onSuccess = vi.fn()) => render(
+    <ReviewScannedDataDialog layout="page" open cancelLabel="Discard" onOpenChange={vi.fn()} onSuccess={onSuccess}
+      organizationId="org-1" scannedData={data} file={null} attachmentId="att-1" />,
+  );
+  const amountFields = () => screen.getAllByPlaceholderText('0.00') as HTMLInputElement[];
+
+  it('opens a scan with no amounts at all, with empty amount fields to fill in', async () => {
+    open(blank());
+    await screen.findByDisplayValue('Acme Supply');
+    expect(amountFields().every((f) => f.value === '')).toBe(true);
+    expect(document.body).not.toHaveTextContent(/NaN|undefined/);
+    expect(document.body.textContent).not.toMatch(/\bnull\b/);
+  });
+
+  it('says no amounts were found, and Save is not blocked by it', async () => {
+    open(blank());
+    expect(await screen.findByRole('status')).toHaveTextContent("No amounts were found on this invoice. Enter the invoice total and each line's price.");
+    expect(screen.getByRole('button', { name: 'Save Purchase' })).toBeEnabled();
+  });
+
+  it('the notice goes once an amount is entered', async () => {
+    open(blank());
+    await screen.findByText(/No amounts were found/);
+    await enter(amountFields()[0], '40');
+    await waitFor(() => expect(screen.queryByText(/No amounts were found/)).not.toBeInTheDocument());
+  });
+
+  it('a total that is missing over priced lines asks for it, and "Use $25.00" fills it in and saves', async () => {
+    const onSuccess = vi.fn();
+    open(blank({ items: [{ description: 'Cable', quantity: 1, item_price: 25, item_cost: null, line_amount: null, is_asset: false }] }), onSuccess);
+    expect(await screen.findByText(/Enter the invoice total/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Use $25.00' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save Purchase' }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('p-new'));
+    expect(JSON.stringify(vi.mocked(createPurchaseWithUnits).mock.calls)).not.toMatch(/NaN/);
+  });
+
+  it('a stated total over a line with no price shows $0.00 lines, then reconciles once the line is priced', async () => {
+    open(blank({ total_inv_amount: 50 }));
+    expect(await screen.findByText(/Line costs \$0\.00 vs Invoice \$50\.00/)).toBeInTheDocument();
+    await enter(amountFields()[2], '50');
+    expect(await screen.findByText(/Reconciled/)).toBeInTheDocument();
+  });
+
+  it('a scan with no vendor, no description and no quantity opens, and Save waits for a vendor', async () => {
+    open(blank({ vendor: null, total_inv_amount: 10, items: [{ description: null, quantity: null, item_price: 10, item_cost: null, line_amount: null, is_asset: false }] }));
+    const vendor = await screen.findByPlaceholderText('e.g. Sweetwater, B&H, Amazon');
+    expect(vendor).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Save Purchase' })).toBeDisabled();
+    await enter(vendor, 'Acme Supply');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Purchase' })).toBeEnabled());
+  });
+
+  it('a payment method and sub-category of null save as none, not as "null"', async () => {
+    const onSuccess = vi.fn();
+    open(blank({ total_inv_amount: 25, items: [{ description: 'Cable', quantity: 1, item_price: 25, item_cost: 25, line_amount: 25, category: 'Supplies', sub_category: null, is_asset: false }] }), onSuccess);
+    await userEvent.click(await screen.findByRole('button', { name: 'Save Purchase' }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(JSON.stringify(vi.mocked(createPurchaseWithUnits).mock.calls)).not.toMatch(/"null"/);
+  });
+});
+
