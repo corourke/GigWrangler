@@ -1461,3 +1461,50 @@ describe('ReviewScannedDataDialog: a scan with missing amounts', () => {
   });
 });
 
+// 12-14: a scan without a date must not save with an empty one.
+describe('ReviewScannedDataDialog: a scan with no date', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const priced = (over: any = {}) => ({
+    vendor: 'Acme Supply', purchase_date: null, total_inv_amount: 25, payment_method: null, description: null, invoice_number: null,
+    items: [{ description: 'Cable', quantity: 1, item_price: 25, item_cost: 25, line_amount: 25, category: 'Supplies', sub_category: null, is_asset: false }],
+    ...over,
+  });
+  const open = (data: any, onSuccess = vi.fn()) => render(
+    <ReviewScannedDataDialog layout="page" open cancelLabel="Discard" onOpenChange={vi.fn()} onSuccess={onSuccess}
+      organizationId="org-1" scannedData={data} file={null} attachmentId="att-1" />,
+  );
+  const dateField = () => document.querySelector('input[type="date"]') as HTMLInputElement;
+
+  it('refuses Save and says why next to the date field', async () => {
+    open(priced());
+    await screen.findByDisplayValue('Acme Supply');
+    expect(dateField()).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Save Purchase' })).toBeDisabled();
+    expect(dateField()).toHaveAccessibleDescription('Enter the invoice date.');
+  });
+
+  it('saves once a date is entered, and the message goes', async () => {
+    const onSuccess = vi.fn();
+    open(priced(), onSuccess);
+    await screen.findByDisplayValue('Acme Supply');
+    fireEvent.change(dateField(), { target: { value: '2026-07-05' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Purchase' })).toBeEnabled());
+    expect(screen.queryByText('Enter the invoice date.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save Purchase' }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(JSON.stringify(vi.mocked(createPurchaseWithUnits).mock.calls)).toContain('2026-07-05');
+  });
+
+  it('a scan that has its date shows no date message', async () => {
+    open(priced({ purchase_date: '2026-07-05' }));
+    await screen.findByDisplayValue('Acme Supply');
+    expect(screen.queryByText('Enter the invoice date.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Purchase' })).toBeEnabled();
+  });
+
+  it('the no-amounts notice mentions the date when it is missing too', async () => {
+    open(priced({ total_inv_amount: null, items: [{ description: 'Cable', quantity: 1, item_price: null, item_cost: null, line_amount: null, is_asset: false }] }));
+    expect(await screen.findByRole('status')).toHaveTextContent("No amounts or date were found on this invoice. Enter the invoice date, the invoice total and each line's price.");
+  });
+});
+
