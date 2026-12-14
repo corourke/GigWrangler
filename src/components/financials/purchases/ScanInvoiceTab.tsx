@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import * as Sentry from '@sentry/react';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Clock, FileText, Loader2, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Card } from '../../ui/card';
@@ -33,6 +34,7 @@ export default function ScanInvoiceTab({ organizationId, queue, onSaved }: ScanI
 
   const ready = queue.items.filter((i) => i.status === 'ready');
   const current = ready.find((i) => i.id === chosenId) ?? ready[0] ?? null;
+  const nextReady = current ? ready.find((i) => i.id !== current.id) ?? null : null;
 
   const addFiles = (files: FileList | File[] | null) => {
     const list = Array.from(files ?? []);
@@ -129,13 +131,31 @@ export default function ScanInvoiceTab({ organizationId, queue, onSaved }: ScanI
             </div>
           </div>
           {showQueue && queueList}
-          <QueuedInvoiceReview
+          {/* A scan that can't be shown stays in this panel (reported), with a way past it. */}
+          <Sentry.ErrorBoundary
             key={current.id}
-            item={current}
-            organizationId={organizationId}
-            onDiscard={() => discard(current)}
-            onSaved={() => { queue.saved(current); setChosenId(null); onSaved(); }}
-          />
+            fallback={() => (
+              <Card role="alert" className="p-6 space-y-3">
+                <p className="font-semibold">This invoice couldn't be shown</p>
+                <p className="text-sm text-muted-foreground">
+                  {current.file_name} was read, but its review couldn't open. You can review another invoice or discard this one.
+                </p>
+                <div className="flex gap-2">
+                  {nextReady && (
+                    <Button variant="outline" onClick={() => setChosenId(nextReady.id)}>Review the next invoice</Button>
+                  )}
+                  <Button variant="outline" onClick={() => discard(current)}>Discard</Button>
+                </div>
+              </Card>
+            )}
+          >
+            <QueuedInvoiceReview
+              item={current}
+              organizationId={organizationId}
+              onDiscard={() => discard(current)}
+              onSaved={() => { queue.saved(current); setChosenId(null); onSaved(); }}
+            />
+          </Sentry.ErrorBoundary>
         </>
       ) : (
         <>

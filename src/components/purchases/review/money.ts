@@ -92,12 +92,17 @@ export function formFromScan(scannedData: ScannedData): ScannedData {
     || (scannedData.invoice_number ? `Invoice #${scannedData.invoice_number}` : '');
   return recalculateBurdenedCosts({
     ...scannedData,
+    // The scan returns null for whatever the invoice does not print: none of it reaches the form as null.
+    vendor: scannedData.vendor ?? '',
+    total_inv_amount: Number.isFinite(Number(scannedData.total_inv_amount)) && scannedData.total_inv_amount != null ? Number(scannedData.total_inv_amount) : 0,
+    payment_method: scannedData.payment_method ?? undefined,
     description,
     // The scanner's categories are equipment-style ("Audio"). Seeding each line as
     // depreciated lets withTaxDefaults move them into place for its suggested
     // treatment: an expensed line gets the matching expense heading.
     items: (scannedData.items || []).map(item => ({
       ...item,
+      description: item.description ?? '',
       // The scan can return null for a price or cost (B-new): a blank is $0, recomputed below.
       quantity: Number(item.quantity) > 0 ? Number(item.quantity) : 1,
       item_price: Number.isFinite(Number(item.item_price)) && item.item_price != null ? Number(item.item_price) : 0,

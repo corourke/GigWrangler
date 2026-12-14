@@ -1444,7 +1444,7 @@ describe('ReviewScannedDataDialog: a scan with missing amounts', () => {
   });
 
   it('a scan with no vendor, no description and no quantity opens, and Save waits for a vendor', async () => {
-    open(blank({ vendor: null, items: [{ description: null, quantity: null, item_price: 10, item_cost: null, line_amount: null, is_asset: false }] }));
+    open(blank({ vendor: null, total_inv_amount: 10, items: [{ description: null, quantity: null, item_price: 10, item_cost: null, line_amount: null, is_asset: false }] }));
     const vendor = await screen.findByPlaceholderText('e.g. Sweetwater, B&H, Amazon');
     expect(vendor).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Save Purchase' })).toBeDisabled();

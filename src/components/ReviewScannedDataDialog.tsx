@@ -611,6 +611,7 @@ export default function ReviewScannedDataDialog({
                 noPeriod={noPeriod}
                 noUnits={noUnits}
                 noEquipCategory={noEquipCategory}
+                noAmounts={!!scannedData && !isEditMode && scannedData.total_inv_amount == null && !(formData.total_inv_amount > 0) && calculatedTotalCost <= 0.005}
               />
             </div>
           </div>
