@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../../lib/queryKeys';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
@@ -28,10 +29,15 @@ function Status({ row }: { row: ItemNeedRow }) {
   return <span className="text-green-700">Enough</span>;
 }
 
+/** A row that needs attention: short, none spare, or a kit asking a lot for more than it holds. */
+const flagged = (row: ItemNeedRow) => row.status === 'short' || row.status === 'none-spare' || !!row.lotShortfalls?.length;
+
 /**
- * "Equipment needed on {day}" (#184, mockup screen 10): units per item, for
+ * "Availability check for {day}" (#184, mockup screen 10; quieter in #492): units per item, for
  * this gig and the gigs that overlap it, against what's free. Specific units
  * and "any" lines both count; container contents travel in their container.
+ * When nothing is wrong it is one line; otherwise only the rows that need attention,
+ * with Show all for the rest.
  */
 export default function EquipmentNeededTable({ gigId, gigStart, gigEnd, gigTimezone, gigAllDay, organizationId }: EquipmentNeededTableProps) {
   // A10: keyed by the gig, its times and the organization, and refreshed after the gig's kits save
@@ -44,21 +50,43 @@ export default function EquipmentNeededTable({ gigId, gigStart, gigEnd, gigTimez
     placeholderData: keepPreviousData,
     staleTime: 0,
   });
+  // Which gig's full table is open: another gig opens collapsed again.
+  const [expandedFor, setExpandedFor] = useState<string | null>(null);
+  const expanded = expandedFor === gigId;
   const result = query.isError ? null : query.data ?? null;
   const failed = query.isError;
 
   if (failed) return <p className="text-xs text-gray-500">Couldn't load equipment counts.</p>;
   if (!result || result.rows.length === 0) return null;
   const others = result.overlapping;
+  const needAttention = result.rows.filter(flagged);
+  const allClear = needAttention.length === 0;
+  const shown = expanded || allClear ? result.rows : needAttention;
+  const showTable = !allClear || expanded;
+  const clearLine = others
+    ? `${others} other ${others === 1 ? 'gig overlaps' : 'gigs overlap'} this one; all gear is still covered.`
+    : 'No other gigs overlap this one; all gear is covered.';
 
   return (
     <section aria-labelledby="equipment-needed" className="space-y-2">
       <div>
-        <h3 id="equipment-needed" className="text-sm font-semibold text-gray-900">Equipment needed on {formatGigDay(gigStart, gigTimezone, gigAllDay)}</h3>
+        <h3 id="equipment-needed" className="text-sm font-semibold text-gray-900">Availability check for {formatGigDay(gigStart, gigTimezone, gigAllDay)}</h3>
         <p className="text-xs text-gray-500">
-          {others ? `this gig and the ${others} that ${others === 1 ? 'overlaps' : 'overlap'} it` : 'no other gig overlaps this one'}
+          This counts gear shared across overlapping gigs against what you own. The packing list below is what goes on the truck.
         </p>
       </div>
+      {allClear && <p className="text-sm text-green-700">{clearLine}</p>}
+      {!allClear && (
+        <>
+          <p className="text-xs text-gray-500">
+            {others ? `this gig and the ${others} that ${others === 1 ? 'overlaps' : 'overlap'} it` : 'no other gig overlaps this one'}
+          </p>
+          {!expanded && (
+            <p className="text-xs text-gray-500">Showing the {needAttention.length} of {result.rows.length} items that are short or have none spare.</p>
+          )}
+        </>
+      )}
+      {showTable && (
       <div className="border rounded-lg overflow-x-auto">
         <Table>
           <TableHeader>
@@ -74,7 +102,7 @@ export default function EquipmentNeededTable({ gigId, gigStart, gigEnd, gigTimez
             </TableRow>
           </TableHeader>
           <TableBody>
-            {result.rows.map((row) => (
+            {shown.map((row) => (
               <TableRow key={row.itemId}>
                 <TableCell>{row.name}</TableCell>
                 <TableCell className="text-right">{row.thisGig}</TableCell>
@@ -95,10 +123,24 @@ export default function EquipmentNeededTable({ gigId, gigStart, gigEnd, gigTimez
           </TableBody>
         </Table>
       </div>
+      )}
+      {others > 0 && allClear && !expanded && (
+        <button type="button" className="text-xs font-medium text-sky-700 underline" aria-expanded={false} onClick={() => setExpandedFor(gigId)}>Show all</button>
+      )}
+      {!allClear && (
+        <button type="button" className="text-xs font-medium text-sky-700 underline" aria-expanded={expanded} onClick={() => setExpandedFor(expanded ? null : gigId)}>
+          {expanded ? 'Show fewer' : 'Show all'}
+        </button>
+      )}
+      {expanded && allClear && (
+        <button type="button" className="text-xs font-medium text-sky-700 underline" aria-expanded onClick={() => setExpandedFor(null)}>Show fewer</button>
+      )}
+      {showTable && (
       <p className="text-xs text-gray-500">
         Counts units per item, whichever kits ask for them. A specific unit also conflicts if the same unit is booked twice.
         Pieces inside a container kit travel in it, and are never free for other kits.
       </p>
+      )}
     </section>
   );
 }

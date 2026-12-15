@@ -77,7 +77,7 @@ describe('EquipmentNeededTable: data loading (A10)', () => {
 
   it('loads again when the kits change (invalidateAfterGigKitsChange) and when the gig changes', async () => {
     vi.mocked(getEquipmentNeeded).mockClear();
-    vi.mocked(getEquipmentNeeded).mockResolvedValue({ overlapping: 0, rows: [row({ name: 'Cable' })] } as any);
+    vi.mocked(getEquipmentNeeded).mockResolvedValue({ overlapping: 0, rows: [row({ name: 'Cable', short: 1, status: 'short' })] } as any);
     const { rerender, queryClient } = renderWithQuery(<EquipmentNeededTable gigId="g1" {...base} />);
     await screen.findByText('Cable');
     await act(async () => { await invalidateAfterGigKitsChange(queryClient, { gigId: 'g1' }); });
