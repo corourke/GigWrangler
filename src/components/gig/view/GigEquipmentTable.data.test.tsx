@@ -1,4 +1,4 @@
-/** A10 characterization: how the gig page's Equipment card loads. */
+/** A10 characterization: how the gig page's Assigned Kits card loads. */
 import { renderWithQuery as render } from '../../../test/renderWithQuery'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, act, within } from '@testing-library/react'
@@ -33,10 +33,10 @@ describe('GigEquipmentTable data (A10 characterization)', () => {
     expect(getGigKits).toHaveBeenCalledWith('g1', 'org-1')
   })
 
-  it('a failed read shows no equipment', async () => {
+  it('a failed read shows no kits', async () => {
     vi.mocked(getGigKits).mockRejectedValueOnce(new Error('down'))
     render(<GigEquipmentTable gigId="g1" organizationId="org-1" showAmounts={false} />)
-    expect(await screen.findByText('No equipment assigned yet')).toBeInTheDocument()
+    expect(await screen.findByText('No kits assigned yet')).toBeInTheDocument()
   })
 
   it('another gig reads its kits; a slow earlier answer never shows', async () => {

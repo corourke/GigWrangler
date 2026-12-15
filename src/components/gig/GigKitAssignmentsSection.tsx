@@ -155,7 +155,7 @@ export default function GigKitAssignmentsSection({
   const handleSaveSuccess = useCallback((data: KitFormData) => {
     reset(data, { keepDirty: false, keepValues: true });
     checkCrossGigConflicts();
-    // Equipment needed, the Equipment card and the packing list read the saved kits again.
+    // Equipment needed, the Assigned Kits card and the packing list read the saved kits again.
     void invalidateAfterGigKitsChange(queryClient, { gigId });
   }, [reset, checkCrossGigConflicts, queryClient, gigId]);
 
@@ -255,7 +255,7 @@ export default function GigKitAssignmentsSection({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Package className="w-5 h-5 text-gray-600" />
-              <CardTitle>Equipment</CardTitle>
+              <CardTitle>Assigned Kits</CardTitle>
               <SaveStateIndicator state={saveState} />
             </div>
             <Select
@@ -371,7 +371,7 @@ export default function GigKitAssignmentsSection({
                 </Table>
               </div>
             ) : (
-              <p className="text-sm text-gray-500">No equipment assigned yet</p>
+              <p className="text-sm text-gray-500">No kits assigned yet</p>
             )}
             
             {availableKits.length === 0 && (

@@ -97,3 +97,29 @@ describe('GigEquipmentTable', () => {
     expect(within(screen.getByText('Mic Case').closest('tr')!).queryByText('Added at pack-out')).not.toBeInTheDocument();
   });
 });
+
+// Cameron 12-09: the gig page's kits card is "Assigned Kits"; the Equipment tab is unchanged.
+describe('GigEquipmentTable: the card is titled Assigned Kits (view mode)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    vi.mocked(getKitsFlattenedSummary).mockResolvedValue(new Map());
+    vi.mocked(getPackingListReport).mockResolvedValue([]);
+  });
+
+  it('titles the card "Assigned Kits", not "Equipment"', async () => {
+    vi.mocked(getGigKits).mockResolvedValue(KITS as any);
+    render(<GigEquipmentTable gigId="gig-1" organizationId="org-1" showAmounts={false} />);
+    expect(await screen.findByRole('heading', { name: /^Assigned Kits/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Equipment/ })).not.toBeInTheDocument();
+    await screen.findByText('Main PA');
+  });
+
+  it('says "No kits assigned yet" when there are none', async () => {
+    vi.mocked(getGigKits).mockResolvedValue([] as any);
+    render(<GigEquipmentTable gigId="gig-1" organizationId="org-1" showAmounts={false} />);
+    expect(await screen.findByText('No kits assigned yet')).toBeInTheDocument();
+    expect(screen.queryByText('No equipment assigned yet')).not.toBeInTheDocument();
+  });
+});
+
