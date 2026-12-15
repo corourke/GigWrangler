@@ -37,7 +37,7 @@ vi.mock('../ui/select', () => ({
 }));
 
 const open = () => renderWithQuery(<GigKitAssignmentsSection gigId="g1" currentOrganizationId={org} />);
-const option = (name: RegExp) => screen.getByRole('option', { name });
+const option = (name: RegExp) => screen.getByRole('option', { name: new RegExp('^' + name.source) });
 
 describe('GigKitAssignmentsSection: nested kits (#494)', () => {
   beforeEach(() => {
