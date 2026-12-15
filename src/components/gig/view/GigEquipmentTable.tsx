@@ -1,8 +1,10 @@
 import { kitLocationSummary, kitStatusSummary, type CellSummary } from '../../../utils/packingSummary';
 import { useGigEquipmentTableData, type KitRow } from './useGigEquipmentTableData';
+import { Fragment } from 'react';
 import ColumnsPicker from './ColumnsPicker';
 import GigSection from './GigSection';
 import { useColumnVisibility, type ColumnDef } from './useColumnVisibility';
+import { includedKits } from '../../../utils/kitNesting';
 
 interface GigEquipmentTableProps {
   gigId: string;
@@ -42,7 +44,7 @@ export default function GigEquipmentTable({ gigId, organizationId, showAmounts }
   // Status and Location count what the packing list counts, from the same report; read only
   // once one of them is shown, and once per gig.
   const wantPacking = cols.isVisible('status') || cols.isVisible('location');
-  const { rows, holds, packing } = useGigEquipmentTableData(gigId, organizationId, wantPacking);
+  const { rows, holds, packing, nesting } = useGigEquipmentTableData(gigId, organizationId, wantPacking);
   const kitPacking = (r: KitRow) => packing?.get(r.kit_id ?? r.kit?.id ?? '');
 
   return (
@@ -62,7 +64,8 @@ export default function GigEquipmentTable({ gigId, organizationId, showAmounts }
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-b border-border/40 last:border-0">
+              <Fragment key={r.id}>
+              <tr className="border-b border-border/40 last:border-0">
                 <td className="py-1.5 pr-3 font-semibold">
                   {r.kit?.name}
                   {r.added_at_pack_out && <span className="ml-2 rounded border border-amber-300 bg-amber-50 px-1.5 text-[11px] font-medium text-amber-800">Added at pack-out</span>}
@@ -82,6 +85,18 @@ export default function GigEquipmentTable({ gigId, organizationId, showAmounts }
                 )}
                 {cols.isVisible('notes') && <td className="py-1.5 text-muted-foreground">{r.notes}</td>}
               </tr>
+              {/* The kits this kit pulls in: read-only, they aren't separate assignments (#494). */}
+              {includedKits(r.kit_id ?? r.kit?.id ?? '', nesting.links).map((inc) => (
+                <tr key={inc.id} data-testid={`included-kit-${inc.id}`} data-depth={inc.depth} className="border-b border-border/40 text-muted-foreground">
+                  <td className="py-1 pr-3" colSpan={columns.filter((c) => cols.isVisible(c.key)).length}>
+                    <span style={{ paddingLeft: `${inc.depth * 1.25}rem` }}>
+                      <span className="sr-only">Included in {nesting.names.get(inc.parentId) ?? 'another kit'}: </span>
+                      {nesting.names.get(inc.id) ?? 'Unknown kit'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              </Fragment>
             ))}
           </tbody>
         </table>
