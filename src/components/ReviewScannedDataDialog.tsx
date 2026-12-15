@@ -388,7 +388,9 @@ export default function ReviewScannedDataDialog({
   const noPeriod = formData.items.filter(item => item.tax_treatment === 'depreciate' && !periodOf(item)).length;
   // Units need a serial or a tag each (#183).
   const noUnits = formData.items.filter(item => unitProblemOf(item)).length;
-  const canSave = !isSubmitting && formData.items.length > 0 && !!formData.vendor && undecided === 0 && noExpenseCategory === 0 && noEquipCategory === 0 && noPeriod === 0 && noUnits === 0 && !missingTotal;
+  // A scan with no date leaves the field empty: it is asked for, not saved empty. A filed year's date is locked.
+  const missingDate = !purchaseLocked && !formData.purchase_date;
+  const canSave = !isSubmitting && formData.items.length > 0 && !!formData.vendor && !missingDate && undecided === 0 && noExpenseCategory === 0 && noEquipCategory === 0 && noPeriod === 0 && noUnits === 0 && !missingTotal;
 
   const detailsItem = detailsIndex !== null ? formData.items[detailsIndex] : null;
   const saveDetails = (d: EquipmentDetails) => {
@@ -459,8 +461,12 @@ export default function ReviewScannedDataDialog({
                       value={formData.purchase_date}
                       disabled={purchaseLocked}
                       onChange={e => handleHeaderChange('purchase_date', e.target.value)}
+                      aria-describedby={missingDate ? 'purchase-date-missing' : undefined}
                       className="h-7 text-xs border-gray-300"
                     />
+                    {missingDate && (
+                      <span id="purchase-date-missing" style={{ fontSize: 10, color: '#b91c1c', display: 'block', marginTop: 1 }}>Enter the invoice date.</span>
+                    )}
                   </div>
                   <div style={{ width: '100%', display: 'flex', gap: 6 }}>
                     <div style={{ flex: '2 1 0' }}>
@@ -611,6 +617,8 @@ export default function ReviewScannedDataDialog({
                 noPeriod={noPeriod}
                 noUnits={noUnits}
                 noEquipCategory={noEquipCategory}
+                noDate={missingDate}
+                noAmounts={!!scannedData && !isEditMode && scannedData.total_inv_amount == null && !(formData.total_inv_amount > 0) && calculatedTotalCost <= 0.005}
               />
             </div>
           </div>

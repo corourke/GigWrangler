@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import * as Sentry from '@sentry/react';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Clock, FileText, Loader2, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Card } from '../../ui/card';
 import ReviewScannedDataDialog from '../../ReviewScannedDataDialog';
 import { getQueuedInvoiceFile, type ScanQueueItem } from '../../../services/purchaseScanQueue.service';
 import type { ScanQueue } from './useScanQueue';
+import { openAttachmentInNewTab } from '../../../utils/openAttachment';
 import { SCAN_FILE_ACCEPT } from '../../../utils/fileAccept';
 
 const STATUS: Record<ScanQueueItem['status'], { label: string; Icon: typeof Clock; className: string }> = {
@@ -33,6 +35,7 @@ export default function ScanInvoiceTab({ organizationId, queue, onSaved }: ScanI
 
   const ready = queue.items.filter((i) => i.status === 'ready');
   const current = ready.find((i) => i.id === chosenId) ?? ready[0] ?? null;
+  const nextReady = current ? ready.find((i) => i.id !== current.id) ?? null : null;
 
   const addFiles = (files: FileList | File[] | null) => {
     const list = Array.from(files ?? []);
@@ -40,6 +43,17 @@ export default function ScanInvoiceTab({ organizationId, queue, onSaved }: ScanI
   };
   const discard = (item: ScanQueueItem) => {
     if (confirm(`Discard ${item.file_name}? The file is deleted and no purchase is saved.`)) queue.discard(item);
+  };
+
+  // The uploaded document, to check beside what was read from it. Not offered without a stored file.
+  const viewOriginal = (item: ScanQueueItem, className = 'h-7 px-2 text-xs') => {
+    const path = item.attachments?.file_path;
+    if (!path) return null;
+    return (
+      <Button variant="ghost" size="sm" className={className} aria-label={`View original ${item.file_name}`} onClick={() => void openAttachmentInNewTab(path)}>
+        <FileText className="w-3.5 h-3.5 mr-1" />View original
+      </Button>
+    );
   };
 
   const addButton = (
@@ -87,6 +101,7 @@ export default function ScanInvoiceTab({ organizationId, queue, onSaved }: ScanI
                 <Icon className={`w-3.5 h-3.5 ${item.status === 'scanning' ? 'animate-spin' : ''}`} />
                 {item.status === 'failed' && item.error ? `Failed: ${item.error}` : label}
               </span>
+              {viewOriginal(item)}
               {item.status === 'ready' && !isCurrent && (
                 <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-sky-700" onClick={() => setChosenId(item.id)}>Review</Button>
               )}
@@ -119,6 +134,7 @@ export default function ScanInvoiceTab({ organizationId, queue, onSaved }: ScanI
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground min-w-0 truncate">
               Reviewing <span className="font-medium text-foreground">{current.file_name}</span>
+              {viewOriginal(current, 'h-7 px-2 text-xs ml-1 align-baseline')}
             </p>
             <div className="flex items-center gap-2 shrink-0">
               <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" aria-expanded={showQueue} onClick={() => setShowQueue((v) => !v)}>
@@ -129,13 +145,31 @@ export default function ScanInvoiceTab({ organizationId, queue, onSaved }: ScanI
             </div>
           </div>
           {showQueue && queueList}
-          <QueuedInvoiceReview
+          {/* A scan that can't be shown stays in this panel (reported), with a way past it. */}
+          <Sentry.ErrorBoundary
             key={current.id}
-            item={current}
-            organizationId={organizationId}
-            onDiscard={() => discard(current)}
-            onSaved={() => { queue.saved(current); setChosenId(null); onSaved(); }}
-          />
+            fallback={() => (
+              <Card role="alert" className="p-6 space-y-3">
+                <p className="font-semibold">This invoice couldn't be shown</p>
+                <p className="text-sm text-muted-foreground">
+                  {current.file_name} was read, but its review couldn't open. You can review another invoice or discard this one.
+                </p>
+                <div className="flex gap-2">
+                  {nextReady && (
+                    <Button variant="outline" onClick={() => setChosenId(nextReady.id)}>Review the next invoice</Button>
+                  )}
+                  <Button variant="outline" onClick={() => discard(current)}>Discard</Button>
+                </div>
+              </Card>
+            )}
+          >
+            <QueuedInvoiceReview
+              item={current}
+              organizationId={organizationId}
+              onDiscard={() => discard(current)}
+              onSaved={() => { queue.saved(current); setChosenId(null); onSaved(); }}
+            />
+          </Sentry.ErrorBoundary>
         </>
       ) : (
         <>

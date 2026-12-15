@@ -45,7 +45,10 @@ The bar's color is the gig's status:
 | Red with a dark outline | The gig has a [conflict](/gigs/conflict-detection/), whatever its status. |
 
 Select a gig to open it. On the gig page, the arrow to the left of the title goes
-**Back to Calendar**.
+**Back to Calendar**, which returns to the month or week you were looking at, in the
+same view. The calendar keeps its place while the browser tab is open, even if you
+reload it. It opens on today again after you close the tab, sign out or switch
+organization.
 
 ## Filtering the calendar
 
