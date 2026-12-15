@@ -21,6 +21,7 @@ const HARVEST_GALA = 'de000000-0000-4000-8000-000300000007';
 const SONGWRITER_SHOWCASE = 'de000000-0000-4000-8000-000300000008';
 // Riverside festival (Completed, two days): gear still out after it, for Not returned.
 const FESTIVAL = 'de000000-0000-4000-8000-000300000005';
+const ACOUSTIC_NIGHT = 'de000000-0000-4000-8000-000300000004';
 
 // The bounding box of a locator, as a plain object.
 const box = async (locator) => {
@@ -767,6 +768,22 @@ export const shots = [
     },
     target: (page) => gigSection(page, /^Assigned Kits(\d|\s|$)/),
     pad: 6,
+  },
+  // #494: the add-kit picker greys out kits already on the gig, directly or inside another kit.
+  {
+    id: 'equipment/assigning-to-a-gig-kit-picker',
+    page: 'equipment/assigning-to-a-gig.md',
+    user: 'admin',
+    sources: ['src/components/gig/GigKitAssignmentsSection.tsx', 'src/utils/kitNesting.ts'],
+    viewport: { width: 1200, height: 1200 },
+    prepare: async (page, ctx) => {
+      await page.goto(`${ctx.base}/gigs/${ACOUSTIC_NIGHT}/edit/equipment`);
+      await page.getByText('Select kit to assign...').click();
+      await page.getByRole('option', { name: /Included in/ }).first().waitFor();
+      await page.waitForTimeout(500);
+    },
+    target: (page) => [page.getByText('Select kit to assign...').first(), page.getByRole('listbox').first()],
+    pad: 10,
   },
   {
     id: 'equipment/assigning-to-a-gig-not-returned',

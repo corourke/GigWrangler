@@ -22,6 +22,8 @@ assigned, or "Included in Full Band Sound Package" for a kit that another assign
 holds, at any depth. A kit inside several assigned kits reads "Included in … and 1
 other" (or "and 2 others").
 
+![The Select kit to assign list on a gig with Full Band Sound Package assigned: Club Lighting Package can be chosen; Full Band Sound Package is greyed with "Already assigned", and FOH Console Package, Main PA, Mic Case and XLR Cable Box are greyed with "Included in Full Band Sound Package"](../../../assets/screenshots/equipment/assigning-to-a-gig-kit-picker.png)
+
 The kit is added and saved straight away. The table lists each kit's **Name**,
 **Tag #**, **Category** and **Rental Value**. In **Actions**, the notes button opens
 **Equipment Notes** for a note about that kit on this gig (select **Save Notes**), and
@@ -64,7 +66,7 @@ The columns are:
 Select **Columns** to choose which columns to show. GigWrangler remembers your choice in
 this browser.
 
-![The Assigned Kits card for Harvest Gala Dinner & Dance with Status and Location turned on: Full Band Sound Package, KIT-004, Audio, 62 pieces, Checked Out 6 of 29 at Staging Area; Club Lighting Package, KIT-003, Lighting, 25 pieces, Not packed](../../../assets/screenshots/equipment/assigning-to-a-gig-equipment-table.png)
+![The Assigned Kits card for Harvest Gala Dinner & Dance with Status and Location turned on: Full Band Sound Package, KIT-004, Audio, 62 pieces, Checked Out 6 of 29 at Staging Area, with the kits it holds (FOH Console Package, Main PA, Mic Case, XLR Cable Box) indented under it; Club Lighting Package, KIT-003, Lighting, 25 pieces, Not packed](../../../assets/screenshots/equipment/assigning-to-a-gig-equipment-table.png)
 
 ### Status and Location
 
