@@ -32,13 +32,14 @@ Gigs with no start time count as the whole day in the gig's time zone. **Cancell
 
 ## Availability check
 
-<!-- DRAFT (#484 branch): final strings come from the Engineering Lead's PR. Check the explainer, the one-line text and the Show all label before publishing. -->
+A gig's **Equipment** tab shows **Availability check for {day}**, with "This counts gear shared across overlapping gigs against what you own. The packing list below is what goes on the truck." It compares what this gig's kits need, plus what the gigs overlapping it need at the same time, with what you own. The [packing list](/equipment/inventory-reports/#packing-list) is further down the tab. The check appears once the gig has a start and an end time, and kits from your organization.
 
-A gig's **Equipment** tab shows **Availability check for {day}**. It adds up the gear this gig's kits need and what the gigs overlapping it need at the same time, and compares that with what you own. (The [packing list](/equipment/inventory-reports/#packing-list) below it is what actually goes on the truck.) It appears once the gig has a start and an end time, and kits from your organization.
+When nothing is short or has none spare, the check is a single line:
 
-When no other gig overlaps it and nothing is short or has none spare, the check is a single line: "No other gigs that day; all gear is covered".
+- "No other gigs overlap this one; all gear is covered." when no other gig overlaps it.
+- "1 other gig overlaps this one; all gear is still covered." (or "3 other gigs…") when others overlap. **Show all** opens the full table.
 
-Otherwise it lists only the items that need a look: those that are short, in red, and those with none spare, in amber. **Show all** lists every item the gig's kits ask for. The columns are:
+Otherwise it lists only the items that need a look: those that are short, in red, those with none spare, in amber, and those where a kit asks a lot for more than it holds. A caption counts them, such as "Showing the 2 of 7 items that are short or have none spare." **Show all** lists every item the gig's kits ask for, and **Show fewer** goes back. The columns are:
 
 - **This gig** and **Overlapping:** how many this gig needs, and the most the overlapping gigs need at any one moment.
 - **Needed:** the two together.
