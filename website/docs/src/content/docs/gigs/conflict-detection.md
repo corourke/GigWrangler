@@ -52,7 +52,7 @@ lot has been written off.
 
 Items that are short come first. For a gig over several days, the table is titled with its first day and covers the whole gig.
 
-![Availability check for Oct 17, 2026 for the Cedar Hall Fall Songwriter Showcase, which one other gig overlaps: HS-18 subwoofers, HX-12P speakers, tripod stands and Speakon cables are short, wedges, the console, stage box and power distro have none spare, and the rest have enough](../../../assets/screenshots/gigs/conflict-detection-equipment-needed.png)
+![Availability check for Dec 26, 2026 for the Cedar Hall Fall Songwriter Showcase, which one other gig overlaps: "Showing the 8 of 11 items that are short or have none spare." HS-18 subwoofers, HX-12P speakers, tripod stands and Speakon cables are short in red; the floor monitors, console, stage box and power distro have none spare in amber; Show all is below](../../../assets/screenshots/gigs/conflict-detection-availability-check.png)
 
 The gig list and calendar compare only the gigs in your list. The gig page and
 Equipment tab check this gig against other gigs you have access to.

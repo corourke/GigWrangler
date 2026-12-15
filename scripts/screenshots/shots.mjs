@@ -644,7 +644,7 @@ export const shots = [
     pad: 8,
   },
   {
-    id: 'gigs/conflict-detection-equipment-needed',
+    id: 'gigs/conflict-detection-availability-check',
     page: 'gigs/conflict-detection.md',
     user: 'admin',
     sources: ['src/components/gig/EquipmentNeededTable.tsx', 'src/utils/equipmentNeeds.ts'],
@@ -652,7 +652,7 @@ export const shots = [
     prepare: async (page, ctx) => {
       await page.goto(`${ctx.base}/gigs/${SONGWRITER_SHOWCASE}/equipment`);
       await page.locator('#equipment-needed').waitFor();
-      await page.getByText(/ short| spare|Enough/).first().waitFor();
+      await page.getByText(/Showing the \d+ of \d+ items/).first().waitFor();
     },
     target: (page) => page.locator('section[aria-labelledby="equipment-needed"]'),
     pad: 12,
