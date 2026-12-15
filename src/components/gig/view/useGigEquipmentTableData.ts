@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../../../lib/queryKeys';
 import { getGigKits } from '../../../services/gig.service';
 import { getKitsFlattenedSummary } from '../../../services/kit.service';
+import { getKitNesting, type KitNesting } from '../../../services/kitNesting.service';
 import { getPackingListReport } from '../../../services/inventoryManagement.service';
 import { summarizeKitPacking, type KitPackingSummary } from '../../../utils/packingSummary';
 
@@ -16,16 +17,17 @@ export interface KitRow {
 }
 
 const NO_HOLDS = new Map<string, number>();
+const NO_NESTING: KitNesting = { links: new Map(), names: new Map() };
 
 /** The gig's kits, then how many pieces each holds ("any" lines included, #185), as one load. */
-async function loadGigKits(gigId: string, organizationId: string): Promise<{ rows: KitRow[]; holds: Map<string, number> }> {
-  const rows = (await getGigKits(gigId, organizationId)) as KitRow[];
+async function loadGigKits(gigId: string, organizationId: string): Promise<{ rows: KitRow[]; holds: Map<string, number>; nesting: KitNesting }> {
+  const [rows, nesting] = await Promise.all([getGigKits(gigId, organizationId) as Promise<KitRow[]>, getKitNesting(organizationId)]);
   const kitIds = rows.map((r) => r.kit_id ?? r.kit?.id).filter((id): id is string => !!id);
   // A failed count shows no pieces, as before; the kits still show.
   const holds = await getKitsFlattenedSummary(kitIds)
     .then((summary) => new Map([...summary].map(([id, s]) => [id, s.totalItems])))
     .catch(() => NO_HOLDS);
-  return { rows, holds };
+  return { rows, holds, nesting };
 }
 
 /**
@@ -59,6 +61,7 @@ export function useGigEquipmentTableData(gigId: string, organizationId: string, 
   return useMemo(() => ({
     rows: kits.isError ? [] : (kits.data?.rows ?? null),
     holds: kits.data?.holds ?? NO_HOLDS,
+    nesting: kits.data?.nesting ?? NO_NESTING,
     packing: packingByKit,
     isLoading: kits.isPending && !kits.isError,
     error: null as string | null,
