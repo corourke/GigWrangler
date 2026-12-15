@@ -757,7 +757,7 @@ export const shots = [
     viewport: { width: 1200, height: 1800 },
     prepare: async (page, ctx) => {
       await page.goto(`${ctx.base}/gigs/${HARVEST_GALA}/equipment`);
-      const card = gigSection(page, /^Equipment(\d|\s|$)/);
+      const card = gigSection(page, /^Assigned Kits(\d|\s|$)/);
       await card.getByRole('button', { name: 'Columns' }).click();
       await page.getByText('Status', { exact: true }).last().click();
       await page.getByText('Location', { exact: true }).last().click();
@@ -765,7 +765,7 @@ export const shots = [
       await page.evaluate(() => document.activeElement?.blur());
       await page.waitForTimeout(1500);
     },
-    target: (page) => gigSection(page, /^Equipment(\d|\s|$)/),
+    target: (page) => gigSection(page, /^Assigned Kits(\d|\s|$)/),
     pad: 6,
   },
   {
