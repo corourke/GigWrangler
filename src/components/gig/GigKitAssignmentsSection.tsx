@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { Fragment, useState, useEffect, useCallback } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -23,6 +23,9 @@ import SaveStateIndicator from './SaveStateIndicator';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys, invalidateAfterGigKitsChange } from '../../lib/queryKeys';
 import { findSameGigOverlaps, type SameGigOverlap } from './sameGigOverlaps';
+import { getKitNesting, type KitNesting } from '../../services/kitNesting.service';
+import { includedKits, includedVia, redundantDirects } from '../../utils/kitNesting';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
 
 const kitAssignmentSchema = z.object({
   id: z.string(),
@@ -63,6 +66,7 @@ interface GigKitAssignmentsSectionProps {
 const NO_KITS: Kit[] = [];
 const NO_CONFLICTS: Conflict[] = [];
 const NO_OVERLAPS: SameGigOverlap[] = [];
+const NO_NESTING: KitNesting = { links: new Map(), names: new Map() };
 
 export default function GigKitAssignmentsSection({
   gigId,
@@ -78,18 +82,19 @@ export default function GigKitAssignmentsSection({
   const kitsQuery = useQuery({
     queryKey: queryKeys.gigKitAssignments(gigId, currentOrganizationId),
     queryFn: async () => {
-      const [assignmentsData, kitsData] = await Promise.all([getGigKits(gigId), getKits(currentOrganizationId)]);
+      const [assignmentsData, kitsData, nesting] = await Promise.all([getGigKits(gigId), getKits(currentOrganizationId), getKitNesting(currentOrganizationId)]);
       const assignments = assignmentsData
         .filter((a: any) => a.kit?.organization_id === currentOrganizationId)
         .map((a: any) => ({ id: a.id, kit_id: a.kit_id, notes: a.notes || '', kit: a.kit }));
       const kits = kitsData.filter((k: any) => k.organization_id === currentOrganizationId) as Kit[];
-      return { assignments, kits };
+      return { assignments, kits, nesting };
     },
     staleTime: 0,
     gcTime: 0,
   });
   const isLoading = kitsQuery.isPending;
   const availableKits = kitsQuery.data?.kits ?? NO_KITS;
+  const nesting = kitsQuery.data?.nesting ?? NO_NESTING;
   const [showNotesDialog, setShowNotesDialog] = useState<number | null>(null);
   const [currentNotes, setCurrentNotes] = useState('');
   // Bumped after each save, so the Equipment needed table reloads (#184).
@@ -204,7 +209,39 @@ export default function GigKitAssignmentsSection({
   const sameGigOverlaps: SameGigOverlap[] =
     assignedKitIds.length >= 2 && overlapQuery.data ? findSameGigOverlaps(assignedKitIds, overlapQuery.data) : NO_OVERLAPS;
 
+  // Kits already on the gig, directly or through another kit (#494): shown greyed out in the picker.
+  const directIds = fields.map((f) => f.kit_id);
+  const kitNameOf = (id: string) => nesting.names.get(id) ?? availableKits.find((k) => k.id === id)?.name ?? 'Unknown kit';
+  const includedBy = includedVia(directIds, nesting.links);
+  const pickerNote = (kitId: string): string | null => {
+    if (directIds.includes(kitId)) return 'Already assigned';
+    const parents = includedBy.get(kitId);
+    if (!parents?.length) return null;
+    const names = parents.map(kitNameOf).sort((a, b) => a.localeCompare(b));
+    return `Included in ${names[0]}${names.length > 1 ? ` and ${names.length - 1} other${names.length > 2 ? 's' : ''}` : ''}`;
+  };
+  // Adding a kit that holds one assigned directly asks first (#494).
+  const [redundantQuestion, setRedundantQuestion] = useState<{ kitId: string; directIds: string[] } | null>(null);
+
   const handleAssignKit = (kitId: string) => {
+    const redundant = redundantDirects(kitId, directIds, nesting.links);
+    if (redundant.length > 0) setRedundantQuestion({ kitId, directIds: redundant });
+    else addKit(kitId);
+  };
+
+  // One edit: dropping the redundant direct rows and adding the kit save together.
+  const answerRedundant = (removeDirect: boolean) => {
+    const q = redundantQuestion;
+    setRedundantQuestion(null);
+    if (!q) return;
+    if (removeDirect) {
+      const indexes = fields.map((f, i) => (q.directIds.includes(f.kit_id) ? i : -1)).filter((i) => i >= 0);
+      remove(indexes);
+    }
+    addKit(q.kitId);
+  };
+
+  const addKit = (kitId: string) => {
     const kit = availableKits.find(k => k.id === kitId);
     if (!kit) return;
 
@@ -266,13 +303,15 @@ export default function GigKitAssignmentsSection({
                 <SelectValue placeholder="Select kit to assign..." />
               </SelectTrigger>
               <SelectContent>
-                {availableKits
-                  .filter(kit => !fields.some(a => a.kit_id === kit.id))
-                  .map((kit) => (
-                    <SelectItem key={kit.id} value={kit.id}>
+                {availableKits.map((kit) => {
+                  const note = pickerNote(kit.id);
+                  return (
+                    <SelectItem key={kit.id} value={kit.id} disabled={!!note}>
                       {kit.name} {kit.tag_number && `(${kit.tag_number})`}
+                      {note && <span className="text-muted-foreground"> · {note}</span>}
                     </SelectItem>
-                  ))}
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
@@ -318,7 +357,8 @@ export default function GigKitAssignmentsSection({
                         .filter((o) => o.kitA === field.kit_id || o.kitB === field.kit_id)
                         .map((o) => `${kitName(o.kitA === field.kit_id ? o.kitB : o.kitA)} (${o.shared.join(', ')})`);
                       return (
-                      <TableRow key={field.id}>
+                      <Fragment key={field.id}>
+                      <TableRow>
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             {field.kit?.name || 'Unknown Kit'}
@@ -365,6 +405,18 @@ export default function GigKitAssignmentsSection({
                           </div>
                         </TableCell>
                       </TableRow>
+                      {/* The kits this kit pulls in: read-only, they aren't separate assignments (#494). */}
+                      {includedKits(field.kit_id, nesting.links).map((inc) => (
+                        <TableRow key={inc.id} data-testid={`included-kit-${inc.id}`} data-depth={inc.depth} className="text-muted-foreground bg-gray-50/60">
+                          <TableCell colSpan={5}>
+                            <span style={{ paddingLeft: `${inc.depth * 1.25}rem` }}>
+                              <span className="sr-only">Included in {kitNameOf(inc.parentId)}: </span>
+                              {kitNameOf(inc.id)}
+                            </span>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      </Fragment>
                       );
                     })}
                   </TableBody>
@@ -383,6 +435,27 @@ export default function GigKitAssignmentsSection({
           </div>
         </CardContent>
       </Card>
+
+      <AlertDialog open={redundantQuestion !== null} onOpenChange={(o) => { if (!o) setRedundantQuestion(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove the direct assignment?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {redundantQuestion && (() => {
+                const names = redundantQuestion.directIds.map(kitNameOf).join(' and ');
+                const many = redundantQuestion.directIds.length > 1;
+                return `${kitNameOf(redundantQuestion.kitId)} already includes ${names}, which ${many ? 'are' : 'is'} also assigned directly. Remove the direct assignment${many ? 's' : ''}?`;
+              })()}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => answerRedundant(false)}>Keep both</AlertDialogCancel>
+            <AlertDialogAction onClick={() => answerRedundant(true)}>
+              {redundantQuestion && (redundantQuestion.directIds.length > 1 ? 'Remove them' : `Remove ${kitNameOf(redundantQuestion.directIds[0])}`)}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={showNotesDialog !== null} onOpenChange={(open) => {
         if (!open) {

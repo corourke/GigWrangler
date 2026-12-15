@@ -40,7 +40,7 @@ describe('GigKitAssignmentsSection: Equipment needed after a save (A10 character
   it('reads Equipment needed once, then again after the kits save', async () => {
     renderWithQuery(<GigKitAssignmentsSection gigId="g1" currentOrganizationId="org-1"
       gigStart="2026-10-11T03:00:00Z" gigEnd="2026-10-11T06:00:00Z" gigTimezone="America/Los_Angeles" />)
-    await waitFor(() => expect(screen.getByText('Test Kit')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('cell', { name: 'Test Kit' })).toBeInTheDocument())
     await waitFor(() => expect(getEquipmentNeeded).toHaveBeenCalledTimes(1))
     fireEvent.change(screen.getByLabelText('Assign kit'), { target: { value: 'kit-2' } })
     await waitFor(() => expect(updateGigKitAssignments).toHaveBeenCalledTimes(1), { timeout: 3000 })
