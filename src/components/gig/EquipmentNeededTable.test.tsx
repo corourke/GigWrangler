@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { screen, within, waitFor, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import EquipmentNeededTable from './EquipmentNeededTable';
 import { renderWithQuery } from '../../test/renderWithQuery';
 import { getEquipmentNeeded } from '../../services/conflictDetection.service';
@@ -24,10 +25,12 @@ describe('EquipmentNeededTable (#184)', () => {
     } as any);
     renderWithQuery(<EquipmentNeededTable gigId="g1" gigStart="2026-10-11T03:00:00Z" gigEnd="2026-10-11T06:00:00Z" gigTimezone="America/Los_Angeles" organizationId="org-1" />);
     // 8 PM on Oct 10 in Los Angeles, though already Oct 11 in UTC.
-    expect(await screen.findByText('Equipment needed on Oct 10, 2026')).toBeInTheDocument();
+    expect(await screen.findByText('Availability check for Oct 10, 2026')).toBeInTheDocument();
     expect(screen.getByText('this gig and the 1 that overlaps it')).toBeInTheDocument();
     const trio = screen.getByText('Chauvet Intimidator Trio').closest('tr')!;
     expect(trio).toHaveTextContent('Chauvet Intimidator Trio448606 2 short');
+    expect(screen.queryByText('QSC K12.2')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
     expect(within(screen.getByText('QSC K12.2').closest('tr')!).getByText('Enough')).toBeInTheDocument();
     expect(within(screen.getByText('XLR Cable, 50 ft').closest('tr')!).getByText('none spare · 4 are in container kits')).toBeInTheDocument();
     expect(getEquipmentNeeded).toHaveBeenCalledWith('g1', '2026-10-11T03:00:00Z', '2026-10-11T06:00:00Z', 'America/Los_Angeles', 'org-1', undefined);
@@ -37,7 +40,7 @@ describe('EquipmentNeededTable (#184)', () => {
     vi.mocked(getEquipmentNeeded).mockResolvedValue({ overlapping: 0, rows: [row({})] } as any);
     // Date-only gigs are stored at noon UTC: midnight next day in Auckland (UTC+13 in October).
     renderWithQuery(<EquipmentNeededTable organizationId="org-1" gigId="g1" gigStart="2026-10-10T12:00:00.000Z" gigEnd="2026-10-10T12:00:00.000Z" gigTimezone="Pacific/Auckland" />);
-    expect(await screen.findByText('Equipment needed on Oct 10, 2026')).toBeInTheDocument();
+    expect(await screen.findByText('Availability check for Oct 10, 2026')).toBeInTheDocument();
   });
 
   it('says so when the counts can\'t be loaded, instead of hiding the table', async () => {
@@ -81,5 +84,84 @@ describe('EquipmentNeededTable: data loading (A10)', () => {
     await waitFor(() => expect(getEquipmentNeeded).toHaveBeenCalledTimes(2));
     rerender(<EquipmentNeededTable gigId="g2" {...base} />);
     await waitFor(() => expect(getEquipmentNeeded).toHaveBeenLastCalledWith('g2', base.gigStart, base.gigEnd, base.gigTimezone, 'org-1', undefined));
+  });
+});
+
+// 12-15 (#492): quiet when nothing is wrong; only what needs attention otherwise.
+describe('EquipmentNeededTable: availability check (#492)', () => {
+  const props = { gigId: 'g1', gigStart: '2026-10-10T19:00:00Z', gigEnd: '2026-10-10T23:00:00Z', organizationId: 'org-1' };
+  const EXPLAINER = 'This counts gear shared across overlapping gigs against what you own. The packing list below is what goes on the truck.';
+  const give = (overlapping: number, rows: any[]) => vi.mocked(getEquipmentNeeded).mockResolvedValue({ overlapping, rows } as any);
+
+  it('all clear: one line, no table, no toggle', async () => {
+    give(0, [row({ itemId: 'a', name: 'Cable' }), row({ itemId: 'b', name: 'Stand' })]);
+    renderWithQuery(<EquipmentNeededTable {...props} />);
+    expect(await screen.findByText('No other gigs overlap this one; all gear is covered.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Availability check for/ })).toBeInTheDocument();
+    expect(screen.getByText(EXPLAINER)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Show/ })).not.toBeInTheDocument();
+  });
+
+  it('another gig overlaps but nothing is flagged: says so truthfully, with Show all', async () => {
+    give(1, [row({ itemId: 'a', name: 'Cable', overlapping: 1, needed: 2, owned: 5, free: 5 })]);
+    renderWithQuery(<EquipmentNeededTable {...props} />);
+    expect(await screen.findByText('1 other gig overlaps this one; all gear is still covered.')).toBeInTheDocument();
+    expect(screen.queryByText(/No other gigs/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(screen.getByText('Cable')).toBeInTheDocument();
+  });
+
+  it('says "gigs overlap" for several', async () => {
+    give(3, [row({ itemId: 'a', name: 'Cable' })]);
+    renderWithQuery(<EquipmentNeededTable {...props} />);
+    expect(await screen.findByText('3 other gigs overlap this one; all gear is still covered.')).toBeInTheDocument();
+  });
+
+  it('shows only short and none-spare rows, says how many, and Show all / Show fewer toggles the rest', async () => {
+    give(1, [
+      row({ itemId: 'a', name: 'Trio', needed: 8, owned: 6, short: 2, status: 'short' }),
+      row({ itemId: 'b', name: 'K12', status: 'enough' }),
+      row({ itemId: 'c', name: 'XLR', status: 'none-spare' }),
+    ]);
+    renderWithQuery(<EquipmentNeededTable {...props} />);
+    await screen.findByText('Trio');
+    expect(screen.getByText('XLR')).toBeInTheDocument();
+    expect(screen.queryByText('K12')).not.toBeInTheDocument();
+    expect(screen.getByText('Showing the 2 of 3 items that are short or have none spare.')).toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: 'Show all' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    expect(screen.getByText('K12')).toBeInTheDocument();
+    const fewer = screen.getByRole('button', { name: 'Show fewer' });
+    expect(fewer).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(fewer);
+    expect(screen.queryByText('K12')).not.toBeInTheDocument();
+  });
+
+  it('the status is text, not colour alone', async () => {
+    give(1, [row({ itemId: 'a', name: 'Trio', short: 2, status: 'short' }), row({ itemId: 'c', name: 'XLR', status: 'none-spare' })]);
+    renderWithQuery(<EquipmentNeededTable {...props} />);
+    expect(within((await screen.findByText('Trio')).closest('tr')!).getByText('2 short')).toBeInTheDocument();
+    expect(within(screen.getByText('XLR').closest('tr')!).getByText('none spare')).toBeInTheDocument();
+  });
+
+  it('a kit asking a lot for more than it holds counts as flagged, so "covered" stays true', async () => {
+    give(0, [row({ itemId: 'a', name: 'XLR', lotShortfalls: [{ asked: 6, has: 4 }] }), row({ itemId: 'b', name: 'Stand' })]);
+    renderWithQuery(<EquipmentNeededTable {...props} />);
+    expect(await screen.findByText('asks for 6, lot has 4')).toBeInTheDocument();
+    expect(screen.queryByText(/all gear is covered/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Stand')).not.toBeInTheDocument();
+  });
+
+  it('opens collapsed again for another gig', async () => {
+    give(1, [row({ itemId: 'a', name: 'Trio', short: 2, status: 'short' }), row({ itemId: 'b', name: 'K12' })]);
+    const { rerender } = renderWithQuery(<EquipmentNeededTable {...props} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Show all' }));
+    expect(screen.getByText('K12')).toBeInTheDocument();
+    rerender(<EquipmentNeededTable {...props} gigId="g2" />);
+    await waitFor(() => expect(screen.queryByText('K12')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Show all' })).toBeInTheDocument();
   });
 });
