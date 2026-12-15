@@ -15,7 +15,7 @@ repair.
 The packing list shows every piece of your organization's equipment a gig needs, kit
 by kit, and how much of it is packed. To open it, open the gig and select the
 **Equipment** tab. The **Packing list** card is at the bottom, below the
-**Assigned Kits** card, **Equipment needed** and **Not returned**.
+**Assigned Kits** card, the **Availability check** and **Not returned**.
 
 ![A gig's packing list: Columns, "54 pieces · 6 packed", then each kit's lines with Tag #, Qty, Status and the last scan, including Any lines at "0 of 2" and the Mic Case with its contents](../../../assets/screenshots/equipment/inventory-reports-packing-list.png)
 
@@ -201,7 +201,7 @@ From Locations or a phone, something still out at a gig is flagged and goes in w
 comes home.
 
 Equipment in maintenance isn't counted as available in a kit's **Availability**, and a
-gig's [Equipment needed](/gigs/conflict-detection/#equipment-needed) table counts it
+gig's [Availability check](/gigs/conflict-detection/#availability-check) counts it
 under **In maintenance**, not **Free**. Pack-Out on the phone asks before packing it.
 
 ### Reading the list

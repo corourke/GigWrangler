@@ -30,9 +30,15 @@ Gigs with no start time count as the whole day in the gig's time zone. **Cancell
 
 - **The Equipment tab in edit mode.** The same warnings appear above the kits, and update after each change to the gig's kits. They also list gigs within four hours of this one that share a specific unit. Only gigs that overlap count toward "Not enough equipment".
 
-## Equipment needed
+## Availability check
 
-A gig's **Equipment** tab shows **Equipment needed on {day}**: one row for each item the gig's kits ask for, compared with the gigs that overlap it. It appears once the gig has a start and an end time, and kits from your organization. The columns are:
+<!-- DRAFT (#484 branch): final strings come from the Engineering Lead's PR. Check the explainer, the one-line text and the Show all label before publishing. -->
+
+A gig's **Equipment** tab shows **Availability check for {day}**. It adds up the gear this gig's kits need and what the gigs overlapping it need at the same time, and compares that with what you own. (The [packing list](/equipment/inventory-reports/#packing-list) below it is what actually goes on the truck.) It appears once the gig has a start and an end time, and kits from your organization.
+
+When no other gig overlaps it and nothing is short or has none spare, the check is a single line: "No other gigs that day; all gear is covered".
+
+Otherwise it lists only the items that need a look: those that are short, in red, and those with none spare, in amber. **Show all** lists every item the gig's kits ask for. The columns are:
 
 - **This gig** and **Overlapping:** how many this gig needs, and the most the overlapping gigs need at any one moment.
 - **Needed:** the two together.
@@ -45,7 +51,7 @@ lot has been written off.
 
 Items that are short come first. For a gig over several days, the table is titled with its first day and covers the whole gig.
 
-![Equipment needed on Oct 17, 2026 for the Cedar Hall Fall Songwriter Showcase, which one other gig overlaps: HS-18 subwoofers, HX-12P speakers, tripod stands and Speakon cables are short, wedges, the console, stage box and power distro have none spare, and the rest have enough](../../../assets/screenshots/gigs/conflict-detection-equipment-needed.png)
+![Availability check for Oct 17, 2026 for the Cedar Hall Fall Songwriter Showcase, which one other gig overlaps: HS-18 subwoofers, HX-12P speakers, tripod stands and Speakon cables are short, wedges, the console, stage box and power distro have none spare, and the rest have enough](../../../assets/screenshots/gigs/conflict-detection-equipment-needed.png)
 
 The gig list and calendar compare only the gigs in your list. The gig page and
 Equipment tab check this gig against other gigs you have access to.

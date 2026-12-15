@@ -83,7 +83,7 @@ Package as "Checked Out 6 of 29" at "Staging Area", and the Club Lighting Packag
 ## The Not returned list
 
 Open a gig and select the **Equipment** tab. The **Not returned** card sits below
-**Equipment needed** and above the **Packing list**. It lists your organization's
+the **Availability check** and above the **Packing list**. It lists your organization's
 equipment that was scanned out to the gig and hasn't been scanned back in. Next to the
 title you see how many pieces are still out, such as "3 pieces still out".
 
