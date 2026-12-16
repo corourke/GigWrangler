@@ -410,6 +410,8 @@ The `ai-scan` edge function uses Claude to extract structured data from invoices
 
 Transactional email (organization invitations) from the `server` function, via a raw `fetch` rather than an SDK.
 
+Supabase Auth's own emails (sign-up, invitation, password reset, sign-in link, email change) go through Resend's SMTP, set in the Supabase dashboard. See [Branded sign-in emails: dashboard checklist](./auth-email-setup.md).
+
 - Edge function secrets: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
 - **Both are set in dev and prod, and delivery is confirmed working.**
 - Sends are **best-effort**: if `RESEND_API_KEY` is unset the call logs a warning and returns `{ sent: false }` rather than failing the request that triggered it. An unconfigured environment drops invitation emails silently — which is why `RESEND_API_KEY` belongs on any post-deploy verification pass.
