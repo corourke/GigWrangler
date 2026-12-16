@@ -26,6 +26,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(true);
   const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
   const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [passwordChosen, setPasswordChosen] = useState(false);
   const [twoFactorPending, setTwoFactorPending] = useState(false);
   const [twoFactorSetupRequired, setTwoFactorSetupRequired] = useState(false);
   const [twoFactorReminderUntil, setTwoFactorReminderUntil] = useState<string | null>(null);
@@ -73,6 +74,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         claimQueryCache(session.user.id);
         
         setMustChangePassword((session.user as any).app_metadata?.must_change_password === true);
+        setPasswordChosen((session.user as any).app_metadata?.password_chosen === true);
 
         // Two-factor sign-in (#361): a session that hasn't entered the code, or an Admin past the
         // grace period with no authenticator, does that first. Until then the database returns
@@ -299,6 +301,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     releaseQueryCache();
     clearAllListViewState();
     setMustChangePassword(false);
+    setPasswordChosen(false);
     setTwoFactorPending(false);
     setTwoFactorSetupRequired(false);
     setTwoFactorReminderUntil(null);
@@ -327,7 +330,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setOrganizations,
     setUser,
     mustChangePassword,
-    passwordChanged: () => setMustChangePassword(false),
+    passwordChosen,
+    passwordChanged: () => { setMustChangePassword(false); setPasswordChosen(true); },
     twoFactorPending,
     twoFactorSetupRequired,
     twoFactorReminderUntil,

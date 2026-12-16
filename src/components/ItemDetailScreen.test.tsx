@@ -4,7 +4,8 @@ import {screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ItemDetailScreen from './ItemDetailScreen'
 import { makeUser, makeOrganization } from '../test/factories'
-import { updateItem, getContainerPieces, getItem } from '../services/equipmentItem.service'
+import { updateItem, getContainerPieces, getItem, getItemKitLines, deleteEquipmentItem } from '../services/equipmentItem.service'
+import { toast } from 'sonner'
 
 
 
@@ -45,7 +46,9 @@ vi.mock('../services/equipmentItem.service', () => ({
     { id: 'l2', quantity: 1, asset_id: 'k12-5', equipment_item_id: null, kit: { id: 'side', name: 'Monitor Pair, Side Fill', tag_number: 'KIT-007', is_container: false } },
   ])),
   updateItem: vi.fn(() => Promise.resolve({})),
+  deleteEquipmentItem: vi.fn(() => Promise.resolve()),
 }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }))
 
 vi.mock('../services/inventoryManagement.service', () => ({
   getAssetTrackingSummary: vi.fn().mockResolvedValue(new Map([['k12-4', { status: 'In Warehouse', location: 'Repair Bench' }]])),
@@ -199,5 +202,78 @@ describe('ItemDetailScreen (#182)', () => {
     await screen.findByText('DSL-0101')
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Add unit or lot/ })).not.toBeInTheDocument()
+  })
+})
+
+// #516: an item with nothing left in it can be deleted.
+describe('ItemDetailScreen: delete an empty item (#516)', () => {
+  const empty = { ...item, records: [] as unknown[] }
+  const anyLine = { id: 'l1', quantity: 2, asset_id: null, equipment_item_id: 'item-k12', kit: { id: 'pa', name: 'Main PA', tag_number: null, is_container: false } }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(getItem).mockResolvedValue(empty as never)
+    vi.mocked(getItemKitLines).mockResolvedValue([])
+  })
+
+  it('an item with no units or lots and no kit line is deleted after a confirm, and goes back to the list', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const ue = userEvent.setup()
+    render(<ItemDetailScreen {...props} />)
+    const button = await screen.findByRole('button', { name: 'Delete item' })
+    expect(button).toBeEnabled()
+    await ue.click(button)
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('QSC K12.2'))
+    await waitFor(() => expect(deleteEquipmentItem).toHaveBeenCalledWith('item-k12'))
+    await waitFor(() => expect(props.onBack).toHaveBeenCalled())
+    expect(toast.success).toHaveBeenCalledWith('Item deleted')
+    confirm.mockRestore()
+  })
+
+  it('cancelling the confirm deletes nothing', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const ue = userEvent.setup()
+    render(<ItemDetailScreen {...props} />)
+    await ue.click(await screen.findByRole('button', { name: 'Delete item' }))
+    expect(deleteEquipmentItem).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('an item that still has units or lots can\'t be deleted, and says why', async () => {
+    vi.mocked(getItem).mockResolvedValue(item as never)
+    render(<ItemDetailScreen {...props} />)
+    const button = await screen.findByRole('button', { name: 'Delete item' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('title', expect.stringMatching(/Move or delete its 6 units or lots first/))
+  })
+
+  it('an item a kit line asks for can\'t be deleted, and says why', async () => {
+    vi.mocked(getItemKitLines).mockResolvedValue([anyLine] as never)
+    render(<ItemDetailScreen {...props} />)
+    const button = await screen.findByRole('button', { name: 'Delete item' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('title', expect.stringMatching(/kit/i))
+  })
+
+  it('a kit line for one specific unit does not count (the unit is a record)', async () => {
+    vi.mocked(getItemKitLines).mockResolvedValue([{ ...anyLine, equipment_item_id: null, asset_id: 'gone' }] as never)
+    render(<ItemDetailScreen {...props} />)
+    expect(await screen.findByRole('button', { name: 'Delete item' })).toBeEnabled()
+  })
+
+  it('shows the database\'s reason when the delete is refused', async () => {
+    vi.mocked(deleteEquipmentItem).mockRejectedValueOnce(new Error('A kit uses this item (1 kit line(s) ask for any of it). Remove those lines first.'))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const ue = userEvent.setup()
+    render(<ItemDetailScreen {...props} />)
+    await ue.click(await screen.findByRole('button', { name: 'Delete item' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/A kit uses this item/)))
+    expect(props.onBack).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it.each(['Staff', 'Viewer'] as const)('%s has no Delete item button', async (role) => {
+    render(<ItemDetailScreen {...props} userRole={role} />)
+    await screen.findByRole('heading', { level: 1, name: 'QSC K12.2' })
+    expect(screen.queryByRole('button', { name: 'Delete item' })).not.toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, Layers, Loader2, Pencil, Plus, Tag } from 'lucide-react';
+import { Check, Layers, Loader2, Pencil, Plus, Tag, Trash2 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import AppHeader from './AppHeader';
 import { PageHeader } from './layout/PageHeader';
@@ -13,7 +14,8 @@ import { cn } from './ui/utils';
 import { EditSaveStatus } from './gig/edit/GigEditParts';
 import { KindPill, StatusBadge } from './equipment/ItemsTable';
 import { TrackingStatusBadge } from './inventory/TrackingStatusBadge';
-import type { ItemFields } from '../services/equipmentItem.service';
+import { deleteEquipmentItem, type ItemFields } from '../services/equipmentItem.service';
+import { invalidateAfterItemChange, queryKeys } from '../lib/queryKeys';
 import { useItemDetailData } from './equipment/useItemDetailData';
 import { whereTheyAreLines } from '../utils/whereaboutText';
 import { recordKind, summarizeItem } from '../utils/equipmentItems';
@@ -83,6 +85,26 @@ export default function ItemDetailScreen({
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<Required<ItemFields>>({ category: '', manufacturer_model: '', type: '', description: '', insurance_class: '' });
   const canEdit = canManage(userRole);
+  const queryClient = useQueryClient();
+
+  // An item with nothing left in it can be deleted (#516). The database checks again and says why not.
+  const deleteBlocked = !item ? null
+    : item.records.length > 0 ? `Move or delete its ${item.records.length} units or lots first.`
+    : kitLines.some((l) => l.equipment_item_id === itemId) ? 'A kit uses this item ("any" lines). Remove those lines first.'
+    : null;
+  const handleDelete = async () => {
+    if (!item || !window.confirm(`Delete the item "${item.manufacturer_model}"? It has no units or lots left.`)) return;
+    try {
+      await deleteEquipmentItem(itemId);
+      toast.success('Item deleted');
+      queryClient.removeQueries({ queryKey: queryKeys.equipmentItem(itemId, organization.id) });
+      void invalidateAfterItemChange(queryClient, { organizationId: organization.id });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseItemOptions(organization.id) });
+      onBack();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete the item');
+    }
+  };
 
   // Whether the latest save failed; Done keeps the page in edit mode if so.
   const saveFailedRef = useRef(false);
@@ -208,6 +230,10 @@ export default function ItemDetailScreen({
         ) : (
           <>
             <Button variant="outline" onClick={startEditing}><Pencil className="w-4 h-4" />Edit</Button>
+            <Button variant="outline" onClick={handleDelete} disabled={!!deleteBlocked} title={deleteBlocked ?? undefined}
+              className="text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50">
+              <Trash2 className="w-4 h-4" />Delete item
+            </Button>
             {addButton('primary')}
           </>
         ))}

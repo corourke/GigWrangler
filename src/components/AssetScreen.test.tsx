@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { toast } from 'sonner'
 import { render as rtlRender, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -19,9 +20,15 @@ const k12Item = {
   id: 'item-k12', organization_id: 'org-1', manufacturer_model: 'QSC K12.2', category: 'Audio',
   type: 'Speaker, Powered, Full-Range', description: null, insurance_class: 'Class B', records: [],
 }
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }))
+const otherItem = {
+  id: 'item-sub', organization_id: 'org-1', manufacturer_model: 'QSC KS118', category: 'Audio',
+  type: 'Subwoofer', description: null, insurance_class: 'Class B', records: [],
+}
 vi.mock('../services/equipmentItem.service', () => ({
   getItem: vi.fn(() => Promise.resolve(k12Item)),
-  getItems: vi.fn(() => Promise.resolve([k12Item])),
+  getItems: vi.fn(() => Promise.resolve([k12Item, otherItem])),
+  moveEquipmentToItem: vi.fn().mockResolvedValue(undefined),
 }))
 
 // Mock all dependencies
@@ -111,6 +118,53 @@ describe('AssetScreen', () => {
     expect(screen.getByRole('radio', { name: /Unit/ })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByDisplayValue('S1')).toBeInTheDocument()
     confirm.mockRestore()
+    vi.mocked(svc.getAsset).mockResolvedValue({} as any)
+  })
+
+  // #516: Change item on a saved unit or lot moves it with the database function (which checks the
+  // organization and a filed year), not by writing the item's fields into the record.
+  it('editing a unit: Change item moves it through the move function, then saves the rest', async () => {
+    const svc = await import('../services/asset.service')
+    const items = await import('../services/equipmentItem.service')
+    vi.mocked(svc.getAsset).mockResolvedValue({
+      id: 'u1', organization_id: 'org-1', equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio',
+      serial_number: 'S1', tag_number: 'T1', quantity: 1, status: 'Active', acquisition_date: '2026-03-01',
+    } as any)
+    vi.mocked(svc.updateAsset).mockResolvedValue({} as any)
+    const ue = userEvent.setup()
+    render(<AssetScreen {...mockProps} assetId="u1" />)
+    expect(await screen.findByDisplayValue('S1')).toBeInTheDocument()
+    await ue.click(await screen.findByRole('button', { name: 'Change item' }))
+    await ue.click(await screen.findByRole('radio', { name: /An item we already have/ }))
+    await ue.selectOptions(await screen.findByLabelText('Item'), 'item-sub')
+    await ue.click(screen.getByRole('button', { name: 'Update Unit' }))
+    await waitFor(() => expect(items.moveEquipmentToItem).toHaveBeenCalledWith('u1', 'item-sub'))
+    await waitFor(() => expect(svc.updateAsset).toHaveBeenCalled())
+    const data = vi.mocked(svc.updateAsset).mock.calls.at(-1)![1] as Record<string, unknown>
+    expect(data).not.toHaveProperty('equipment_item_id')
+    expect(data).not.toHaveProperty('manufacturer_model')
+    expect(data).not.toHaveProperty('category')
+    vi.mocked(svc.getAsset).mockResolvedValue({} as any)
+  })
+
+  it('editing a unit: a refused move shows why and saves nothing else', async () => {
+    const svc = await import('../services/asset.service')
+    const items = await import('../services/equipmentItem.service')
+    vi.mocked(svc.getAsset).mockResolvedValue({
+      id: 'u1', organization_id: 'org-1', equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio',
+      serial_number: 'S1', tag_number: 'T1', quantity: 1, status: 'Active', acquisition_date: '2026-03-01',
+    } as any)
+    vi.mocked(svc.updateAsset).mockClear()
+    vi.mocked(items.moveEquipmentToItem).mockRejectedValueOnce(new Error('This equipment is depreciated in the filed 2025 tax year, so it can\'t move to an item in another category.'))
+    const ue = userEvent.setup()
+    render(<AssetScreen {...mockProps} assetId="u1" />)
+    expect(await screen.findByDisplayValue('S1')).toBeInTheDocument()
+    await ue.click(await screen.findByRole('button', { name: 'Change item' }))
+    await ue.click(await screen.findByRole('radio', { name: /An item we already have/ }))
+    await ue.selectOptions(await screen.findByLabelText('Item'), 'item-sub')
+    await ue.click(screen.getByRole('button', { name: 'Update Unit' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/filed 2025 tax year/)))
+    expect(svc.updateAsset).not.toHaveBeenCalled()
     vi.mocked(svc.getAsset).mockResolvedValue({} as any)
   })
 

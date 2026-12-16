@@ -32,3 +32,18 @@ describe('UserProfileCompletionScreen — password', () => {
     expect(await screen.findByText('Password must be at least 10 characters')).toBeInTheDocument();
   });
 });
+
+describe('UserProfileCompletionScreen — password already chosen (#506)', () => {
+  it('leaves out the password fields and says only the name is needed', () => {
+    render(<UserProfileCompletionScreen user={user('sam@example.com')} onProfileCompleted={vi.fn()} askPassword={false} />);
+    expect(screen.queryByLabelText('Set Password')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Confirm Password')).not.toBeInTheDocument();
+    expect(screen.getByText(/provide your name to complete your account setup/i)).toBeInTheDocument();
+  });
+
+  it('still asks for the password by default', () => {
+    render(<UserProfileCompletionScreen user={user('sam@example.com')} onProfileCompleted={vi.fn()} />);
+    expect(screen.getByLabelText('Set Password')).toBeInTheDocument();
+  });
+});
+

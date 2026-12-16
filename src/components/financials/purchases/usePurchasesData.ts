@@ -7,11 +7,14 @@ import { lineTaxTreatment } from '../../../utils/taxTreatment';
 import {
   getPurchases,
   trackPurchaseLineAsEquipment,
+  type TrackUnderItem,
   deletePurchase,
   getLinkedGigExpenses,
   setPurchaseLineGig,
   createLedgerEntryForPurchaseLine,
 } from '../../../services/purchase.service';
+import { getItems } from '../../../services/equipmentItem.service';
+import type { ItemOption } from '../../equipment/form/itemDraft';
 import { getEntityAttachments, uploadAttachment, linkAttachmentToEntity } from '../../../services/attachment.service';
 import { getGigOptionsForOrganization, getGigFinancialsByPurchaseId, getPurchaseIdsWithLedgerEntry } from '../../../services/gig.service';
 
@@ -103,7 +106,8 @@ export function usePurchasesMutations(organizationId: string) {
     invalidateAfterPurchaseChange(queryClient, { organizationId, gigIds, allGigs });
 
   const trackAsEquipment = useMutation({
-    mutationFn: (itemId: string) => trackPurchaseLineAsEquipment(itemId),
+    mutationFn: (vars: { lineId: string; existing?: TrackUnderItem | null }) =>
+      vars.existing ? trackPurchaseLineAsEquipment(vars.lineId, vars.existing) : trackPurchaseLineAsEquipment(vars.lineId),
     // Not waited for: the button frees up as soon as the line is tracked, as before.
     onSuccess: () => { void written(); },
   });
@@ -155,4 +159,18 @@ export function usePurchasesMutations(organizationId: string) {
     /** Reads the report again (after a failed write, or a purchase saved in the editor). */
     refresh: () => queryClient.invalidateQueries({ queryKey: queryKeys.purchasesReport(organizationId) }),
   };
+}
+
+/** The organization's equipment items, for "Track as equipment" to put a line's lot under one (#516). */
+export function usePurchaseItemOptions(organizationId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.purchaseItemOptions(organizationId),
+    queryFn: async (): Promise<ItemOption[]> =>
+      ((await getItems(organizationId)) ?? []).map((i) => ({
+        id: i.id, manufacturer_model: i.manufacturer_model, category: i.category,
+        type: i.type, insurance_class: i.insurance_class, description: i.description,
+      })),
+    enabled: enabled && !!organizationId,
+    staleTime: 0,
+  });
 }
