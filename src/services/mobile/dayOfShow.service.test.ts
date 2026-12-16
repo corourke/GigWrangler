@@ -93,6 +93,11 @@ describe('buildDayOfShowSheet', () => {
     expect(sheet.documents).toEqual([{ id: 'att-1', file_name: 'stage-plot.pdf', file_path: 'org/att-1.pdf' }]);
   });
 
+  it('carries each entry\'s type, so the phone can label it (#501)', () => {
+    const sheet = buildDayOfShowSheet({ ...GIG, schedule_entries: [{ ...(GIG as any).schedule_entries[0], entry_type: 'prep' }] } as any, CONTACTS as any, DOCS, 1000);
+    expect(sheet.schedule[0].entry_type).toBe('prep');
+  });
+
   it('saves no money, rates, fees or internal notes', () => {
     const text = JSON.stringify(buildDayOfShowSheet(GIG, CONTACTS as any, DOCS, 1000));
     expect(text).not.toMatch(/financials|"rate"|"fee"|"amount"|slot secret|assignment secret|internal/);

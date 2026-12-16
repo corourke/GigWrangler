@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '../ui/button';
 import { cn } from '../ui/utils';
 import { SCHEDULE_DEFAULT_ITEMS } from '../../utils/supabase/constants';
+import { DEFAULT_ENTRY_TYPE, SCHEDULE_ENTRY_TYPES, defaultEntryTypeFor, isEntryType, type ScheduleEntryType } from '../../utils/scheduleEntryTypes';
 import { detectScheduleConflicts } from '../../utils/scheduleConflicts';
 import { formatForDateTimeInput, parseLocalToUTC } from '../../utils/dateUtils';
 import { updateGigScheduleEntries } from '../../services/gigSchedule.service';
@@ -35,6 +36,7 @@ interface Row {
   start: string; // HH:MM, or '' while unscheduled
   end: string;
   item: string;
+  type: ScheduleEntryType;
   act: string;
   notes: string;
 }
@@ -70,12 +72,14 @@ function entryToRow(entry: GigScheduleEntry, timeZone: string): Row {
     end: splitLocal(entry.end_time, timeZone).time,
     // Before #12 a custom item was the "Other" type plus a label.
     item: entry.label || entry.activity_type,
+    // Saved before entry types: Other.
+    type: isEntryType(entry.entry_type) ? entry.entry_type : DEFAULT_ENTRY_TYPE,
     act: entry.act_participant_id || '',
     notes: entry.notes || '',
   };
 }
 
-const blankRow = (date: string, item = ''): Row => ({ key: makeKey(), date, start: '', end: '', item, act: '', notes: '' });
+const blankRow = (date: string, item = ''): Row => ({ key: makeKey(), date, start: '', end: '', item, type: defaultEntryTypeFor(item) ?? DEFAULT_ENTRY_TYPE, act: '', notes: '' });
 
 const INPUT = 'h-8 w-full px-2 text-sm bg-background rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring/30';
 
@@ -125,6 +129,7 @@ export default function GigScheduleEditor({ gigId, gigStart, timeZone, actPartic
         toSave.map(({ row, times }) => ({
           id: row.id,
           activity_type: row.item.trim(),
+          entry_type: row.type,
           label: null,
           start_time: times.start,
           end_time: times.end,
@@ -214,7 +219,7 @@ export default function GigScheduleEditor({ gigId, gigStart, timeZone, actPartic
     onEntriesChangeRef.current?.(
       next.flatMap((row) => {
         const times = rowTimes(row, timeZoneRef.current);
-        return times ? [{ start_time: times.start, end_time: times.end }] : [];
+        return times ? [{ start_time: times.start, end_time: times.end, entry_type: row.type }] : [];
       }),
     );
   };
@@ -248,13 +253,14 @@ export default function GigScheduleEditor({ gigId, gigStart, timeZone, actPartic
         {SCHEDULE_DEFAULT_ITEMS.map((item) => <option key={item} value={item} />)}
       </datalist>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[46rem] border-collapse text-sm">
+        <table className="w-full min-w-[54rem] border-collapse text-sm">
           <thead>
             <tr>
               <th className={cn(th, 'w-40')}>Date</th>
               <th className={cn(th, 'w-28')}>Start</th>
               <th className={cn(th, 'w-28')}>End</th>
               <th className={cn(th, 'w-48')}>Item</th>
+              <th className={cn(th, 'w-32')}>Type</th>
               <th className={cn(th, 'w-44')}>Act</th>
               <th className={th}>Notes</th>
               <th className={cn(th, 'w-8')}><span className="sr-only">Remove</span></th>
@@ -283,9 +289,15 @@ export default function GigScheduleEditor({ gigId, gigStart, timeZone, actPartic
                         placeholder="Custom item…"
                         className={cn(INPUT, 'font-semibold')}
                         value={row.item}
-                        onChange={(e) => update(row.key, { item: e.target.value })}
+                        // A stock name picks its type; any other name leaves the type as chosen.
+                        onChange={(e) => update(row.key, { item: e.target.value, type: defaultEntryTypeFor(e.target.value) ?? row.type })}
                       />
                     </div>
+                  </td>
+                  <td className="px-1.5 py-1">
+                    <select aria-label="Type" className={INPUT} value={row.type} onChange={(e) => update(row.key, { type: e.target.value as ScheduleEntryType })}>
+                      {SCHEDULE_ENTRY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                    </select>
                   </td>
                   <td className="px-1.5 py-1">
                     <select aria-label="Act" className={INPUT} value={row.act} onChange={(e) => update(row.key, { act: e.target.value })}>

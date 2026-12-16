@@ -911,6 +911,7 @@ export type Database = {
           activity_type: string
           created_at: string
           end_time: string | null
+          entry_type: string
           gig_id: string
           id: string
           label: string | null
@@ -924,6 +925,7 @@ export type Database = {
           activity_type: string
           created_at?: string
           end_time?: string | null
+          entry_type?: string
           gig_id: string
           id?: string
           label?: string | null
@@ -937,6 +939,7 @@ export type Database = {
           activity_type?: string
           created_at?: string
           end_time?: string | null
+          entry_type?: string
           gig_id?: string
           id?: string
           label?: string | null
