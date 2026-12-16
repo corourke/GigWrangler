@@ -253,14 +253,14 @@ export default function GigScheduleEditor({ gigId, gigStart, timeZone, actPartic
         {SCHEDULE_DEFAULT_ITEMS.map((item) => <option key={item} value={item} />)}
       </datalist>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[54rem] border-collapse text-sm">
+        <table className="w-full min-w-[58rem] border-collapse text-sm">
           <thead>
             <tr>
               <th className={cn(th, 'w-40')}>Date</th>
               <th className={cn(th, 'w-28')}>Start</th>
               <th className={cn(th, 'w-28')}>End</th>
               <th className={cn(th, 'w-48')}>Item</th>
-              <th className={cn(th, 'w-32')}>Type</th>
+              <th className={cn(th, 'w-40')}>Type</th>
               <th className={cn(th, 'w-44')}>Act</th>
               <th className={th}>Notes</th>
               <th className={cn(th, 'w-8')}><span className="sr-only">Remove</span></th>

@@ -340,8 +340,10 @@ SELECT gp.gig_id, gp.organization_id, pg_temp.d(2, c.usr), true, c.title
 
 -- Schedule, per day: load-in (day one), soundcheck, doors, set (or program), load-out (last day).
 -- Gigs on hold or cancelled have no schedule yet.
-INSERT INTO public.gig_schedule_entries (gig_id, activity_type, label, start_time, end_time, act_participant_id, sort_order, notes)
-SELECT pg_temp.d(3, g.n), e.activity_type, e.label,
+INSERT INTO public.gig_schedule_entries (gig_id, activity_type, entry_type, label, start_time, end_time, act_participant_id, sort_order, notes)
+SELECT pg_temp.d(3, g.n), e.activity_type,
+       CASE e.activity_type WHEN 'Load-In' THEN 'load_in' WHEN 'Soundcheck' THEN 'soundcheck' WHEN 'Set' THEN 'show' WHEN 'Load-Out' THEN 'load_out' ELSE 'other' END,
+       e.label,
        pg_temp.at(g.gd + dd.i, e.s), pg_temp.at(g.gd + dd.i, e.s + e.len),
        CASE WHEN e.act_linked THEN pg_temp.d(10, g.n * 10 + 2) END,
        dd.i * 10 + e.sort_order, e.notes

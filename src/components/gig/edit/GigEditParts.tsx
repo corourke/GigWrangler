@@ -53,8 +53,8 @@ interface WhenAndScheduleProps {
 
 /**
  * All day, start, end and time zone above the schedule table. A schedule item
- * outside the gig widens the gig's start or end to cover it, except for an
- * all-day gig.
+ * outside the gig widens the gig's start or end to cover it, except for a
+ * Prep entry and for an all-day gig (#503).
  */
 export function WhenAndScheduleCard({ gigId, gigStart, actParticipants, readOnly = false, scheduleView }: WhenAndScheduleProps) {
   const { getValues, setValue, watch } = useFormContext<BasicInfoFormData>();
@@ -78,7 +78,7 @@ export function WhenAndScheduleCard({ gigId, gigStart, actParticipants, readOnly
       title="When & schedule"
       actions={
         <span className="text-xs text-muted-foreground hidden md:inline">
-          A schedule time outside the gig moves its start or end to include it (not for all-day gigs).
+          A schedule time outside the gig moves its start or end to include it, except for a Prep entry (and for all-day gigs).
         </span>
       }
     >
