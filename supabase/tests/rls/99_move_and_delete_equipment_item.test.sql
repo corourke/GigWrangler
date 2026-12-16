@@ -1,6 +1,12 @@
 -- #516: moving a lot or unit to another equipment item, and deleting an item that has nothing left.
 -- Checks read as: rls_test.expect(label, <1 = it went through, -1 = refused, or a row count>, expected).
 
+INSERT INTO rls_test.ids VALUES
+  ('mh', '00000000-0000-0000-0000-0000000010c1'),
+  ('ml', '00000000-0000-0000-0000-0000000010c2'),
+  ('dh', '00000000-0000-0000-0000-0000000010c3'),
+  ('dl', '00000000-0000-0000-0000-0000000010c4');
+
 CREATE FUNCTION rls_test.add_asset(p_org text, p_model text, p_cat text, p_qty int DEFAULT 1, p_serial text DEFAULT NULL)
 RETURNS uuid LANGUAGE sql AS $$
   INSERT INTO assets (organization_id, acquisition_date, category, manufacturer_model, quantity, serial_number, type,
