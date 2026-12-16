@@ -15,7 +15,8 @@ import {
   type LedgerPrompt, type ClearLedgerConfirm, type DeleteConfirm,
 } from './PurchaseConfirmDialogs';
 import { usePurchaseFilters } from './usePurchaseFilters';
-import { usePurchasesReport, usePurchasesMutations, useGigNames, useLinkedGigExpenses } from './usePurchasesData';
+import type { ItemOption } from '../../equipment/form/itemDraft';
+import { usePurchasesReport, usePurchasesMutations, usePurchaseItemOptions, useGigNames, useLinkedGigExpenses } from './usePurchasesData';
 import { ATTACHMENT_FILE_ACCEPT } from '../../../utils/fileAccept';
 
 interface PurchasesTabProps {
@@ -125,10 +126,10 @@ export default function PurchasesTab({
   };
 
   // Start tracking a line as equipment (#133). Its tax treatment doesn't change.
-  const handleTrackAsEquipment = async (itemId: string) => {
+  const handleTrackAsEquipment = async (itemId: string, existing: ItemOption | null = null) => {
     setTrackingItemId(itemId);
     try {
-      await mutations.trackAsEquipment.mutateAsync(itemId);
+      await mutations.trackAsEquipment.mutateAsync({ lineId: itemId, existing });
       toast.success('Now tracked as equipment');
     } catch (err: any) {
       toast.error(err.message || 'Failed to track the item as equipment');
@@ -273,6 +274,7 @@ export default function PurchasesTab({
   };
 
   const isAdmin = userRole === 'Admin' || userRole === 'Manager';
+  const itemOptions = usePurchaseItemOptions(organization.id, isAdmin);
 
   // Saved in the editor: the report is read again.
   const handlePurchaseCreated = async (_purchaseId: string) => {
@@ -320,6 +322,7 @@ export default function PurchasesTab({
     onAssignGig: handleAssignGig,
     onAddToLedger: handleAddLineToLedger,
     onTrackAsEquipment: handleTrackAsEquipment,
+    itemOptions: itemOptions.data ?? [],
   };
 
   return (

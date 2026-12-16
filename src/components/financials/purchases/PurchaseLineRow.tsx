@@ -1,22 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, Music, Package, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Badge } from '../../ui/badge';
 import { TableCell, TableRow } from '../../ui/table';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '../../ui/alert-dialog';
 import type { DbPurchase, UserRole } from '../../../utils/supabase/types';
 import { lineTaxTreatment } from '../../../utils/taxTreatment';
 import GigCombobox from './GigCombobox';
+import TrackAsEquipmentDialog from './TrackAsEquipmentDialog';
+import type { ItemOption } from '../../equipment/form/itemDraft';
 
 /** What a line's row can do; the report owns the writes. */
 export interface PurchaseLineActions {
@@ -33,7 +24,9 @@ export interface PurchaseLineActions {
   onOpenGig: (gigId: string, item: DbPurchase) => void;
   onAssignGig: (item: DbPurchase, gigId: string | null, gigTitle?: string) => void;
   onAddToLedger: (item: DbPurchase) => void;
-  onTrackAsEquipment: (itemId: string) => void;
+  onTrackAsEquipment: (lineId: string, existing: ItemOption | null) => void;
+  /** The organization's items, for "An item we already have" (#516). */
+  itemOptions: ItemOption[];
 }
 
 interface PurchaseLineRowProps {
@@ -46,6 +39,7 @@ interface PurchaseLineRowProps {
 /** A purchase line, and when opened its details and actions (gig, ledger, equipment, delete). */
 export default function PurchaseLineRow({ item, expanded, onToggle, actions }: PurchaseLineRowProps) {
   const { isAdmin, userRole, assigningGigItemId, trackingItemId } = actions;
+  const [trackOpen, setTrackOpen] = useState(false);
   return (
     <React.Fragment>
       <TableRow
@@ -169,32 +163,21 @@ export default function PurchaseLineRow({ item, expanded, onToggle, actions }: P
             )}
             {!item.asset_id && (userRole === 'Admin' || userRole === 'Manager') && (
               <div role="presentation" className="mt-3 pt-3 border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-7 px-3 text-xs text-blue-600 border-blue-200 hover:bg-blue-50 hover:text-blue-700">
-                      <Package className="w-3 h-3 mr-1.5" />
-                      Track as equipment
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Track as equipment?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Creates an equipment record for this item, so you can tag it and put it in kits. Its tax treatment stays {lineTaxTreatment(item) === 'depreciate' ? 'Depreciate' : 'Expense'}, and a gig it's linked to keeps it as an expense.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={() => actions.onTrackAsEquipment(item.id)}
-                        disabled={trackingItemId === item.id}
-                      >
-                        {trackingItemId === item.id && <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
-                        Track it
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                <Button variant="outline" size="sm" className="h-7 px-3 text-xs text-blue-600 border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                  onClick={() => setTrackOpen(true)}>
+                  <Package className="w-3 h-3 mr-1.5" />
+                  Track as equipment
+                </Button>
+                <TrackAsEquipmentDialog
+                  open={trackOpen}
+                  onOpenChange={setTrackOpen}
+                  lineName={item.description ?? ''}
+                  lineCategory={item.category}
+                  taxLabel={lineTaxTreatment(item) === 'depreciate' ? 'Depreciate' : 'Expense'}
+                  items={actions.itemOptions}
+                  busy={trackingItemId === item.id}
+                  onConfirm={(existing) => { setTrackOpen(false); actions.onTrackAsEquipment(item.id, existing); }}
+                />
               </div>
             )}
           </TableCell>

@@ -39,6 +39,9 @@ vi.mock('../../../services/gig.service', () => ({
   getGigFinancialsByPurchaseId: vi.fn(async () => []),
   getPurchaseIdsWithLedgerEntry: vi.fn(async () => new Set()),
 }));
+vi.mock('../../../services/equipmentItem.service', () => ({
+  getItems: vi.fn(async () => [{ id: 'it-1', manufacturer_model: 'XLR cable 25 ft', category: 'Cables', records: [] }]),
+}));
 vi.mock('./PurchaseDetailPanel', () => ({ default: () => null }));
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }) }));
 vi.mock('../../ReviewScannedDataDialog', () => ({ default: () => null }));
@@ -143,6 +146,17 @@ describe('Purchases report: tax treatment and equipment (#133)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Track as equipment' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Track it' }));
     await waitFor(() => expect(svc.trackPurchaseLineAsEquipment).toHaveBeenCalledWith('i1'));
+  });
+
+  it('tracks a line under an item we already have (#516)', async () => {
+    const svc = await import('../../../services/purchase.service');
+    await open('Cables');
+    fireEvent.click(screen.getByRole('button', { name: 'Track as equipment' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /An item we already have/ }));
+    await waitFor(() => expect(screen.getByRole('option', { name: /XLR cable 25 ft/ })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Item'), { target: { value: 'it-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Track it' }));
+    await waitFor(() => expect(svc.trackPurchaseLineAsEquipment).toHaveBeenCalledWith('i1', expect.objectContaining({ id: 'it-1' })));
   });
 
   it('a depreciated line can\'t be assigned to a gig', async () => {
