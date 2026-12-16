@@ -39,6 +39,10 @@ When nothing is short or has none spare, the check is a single line:
 - "No other gigs overlap this one; all gear is covered." when no other gig overlaps it.
 - "1 other gig overlaps this one; all gear is still covered." (or "3 other gigs…") when others overlap. **Show all** opens the full table, and **Show fewer** brings back the one line.
 
+![Availability check for Feb 27, 2027, collapsed to one green line: "No other gigs overlap this one; all gear is covered."](../../../assets/screenshots/gigs/conflict-detection-availability-covered.png)
+
+![Availability check for Mar 25, 2027, collapsed to one green line, "1 other gig overlaps this one; all gear is still covered.", with Show all under it](../../../assets/screenshots/gigs/conflict-detection-availability-covered-overlap.png)
+
 Otherwise it lists only the items that need a look: those that are short, in red, those with none spare, in amber, and those where a kit asks a lot for more than it holds (even when their status reads **Enough**). A caption counts them, such as "Showing the 2 of 7 items that are short or have none spare." **Show all** lists every item the gig's kits ask for, and **Show fewer** goes back. The columns are:
 
 - **This gig** and **Overlapping:** how many this gig needs, and the most the overlapping gigs need at any one moment.
