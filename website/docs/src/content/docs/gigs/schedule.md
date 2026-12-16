@@ -40,7 +40,7 @@ Saved items are ordered by start time. The table keeps your order on screen unti
 
 Schedule times are always shown in the gig's **Timezone**. If you change the timezone in the **When & schedule** card, each item keeps the same moment in time and the table shows it in the new zone.
 
-A gig's start and end cover its whole time on the road: from when the crew or gear leaves, or is first due, to when load-out is done and everyone is back. So if you schedule an item before the gig's start or after its end, GigWrangler moves the gig's start or end to include it. **Prep** items are the exception: an equipment check or rehearsal days before never moves the gig. Nothing moves for **All day** gigs.
+A gig's start and end cover its whole time on the road: from when the crew or gear leaves, or is first due, to when load-out is done and everyone is back. So if you schedule an item before the gig's start or after its end, GigWrangler moves the gig's start or end to include it. **Prep** items are the exception: an equipment check or rehearsal days before never moves the gig. Nothing moves for **All day** gigs. On the [calendar](/gigs/calendar-view/#prep-items), a Prep item outside the gig's start and end shows on its own day.
 
 ## Overlap warnings
 
