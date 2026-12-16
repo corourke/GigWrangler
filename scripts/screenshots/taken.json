@@ -325,8 +325,30 @@
       "src/utils/equipmentNeeds.ts"
     ],
     "anchor": "2026-12-15",
-    "taken": "2026-12-15",
-    "appCommit": "5c433718"
+    "taken": "2026-12-16",
+    "appCommit": "8d0c6c53"
+  },
+  "gigs/conflict-detection-availability-covered": {
+    "page": "gigs/conflict-detection.md",
+    "user": "admin",
+    "sources": [
+      "src/components/gig/EquipmentNeededTable.tsx",
+      "src/utils/equipmentNeeds.ts"
+    ],
+    "anchor": "2026-12-15",
+    "taken": "2026-12-16",
+    "appCommit": "8d0c6c53"
+  },
+  "gigs/conflict-detection-availability-covered-overlap": {
+    "page": "gigs/conflict-detection.md",
+    "user": "admin",
+    "sources": [
+      "src/components/gig/EquipmentNeededTable.tsx",
+      "src/utils/equipmentNeeds.ts"
+    ],
+    "anchor": "2026-12-15",
+    "taken": "2026-12-16",
+    "appCommit": "8d0c6c53"
   },
   "gigs/conflict-detection-banner": {
     "page": "gigs/conflict-detection.md",
