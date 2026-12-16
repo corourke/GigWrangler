@@ -7,6 +7,7 @@ function makeEntry(overrides: Partial<GigScheduleEntry> & { start_time: string; 
     id: crypto.randomUUID(),
     gig_id: 'gig-1',
     activity_type: 'Set',
+    entry_type: 'show',
     label: null,
     sort_order: 0,
     notes: null,

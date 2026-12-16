@@ -2,6 +2,8 @@ import { SCHEDULE_ACTIVITY_CONFIG } from '../../../utils/supabase/constants';
 import { formatInTimeZone } from '../../../utils/dateUtils';
 import type { GigScheduleEntry } from '../../../utils/supabase/types';
 import GigSection from './GigSection';
+import { entryTypeBadge } from '../../../utils/scheduleEntryTypes';
+
 
 interface GigScheduleViewProps {
   entries: GigScheduleEntry[];
@@ -32,6 +34,8 @@ export default function GigScheduleView({ entries, timeZone, actNames = {} }: Gi
           <tbody>
             {sorted.map((e, i) => {
               const newDay = days.length > 1 && (i === 0 || day(sorted[i - 1].start_time, timeZone) !== day(e.start_time, timeZone));
+              const name = e.label || SCHEDULE_ACTIVITY_CONFIG[e.activity_type]?.label || e.activity_type;
+              const badge = entryTypeBadge(e.entry_type, name);
               const who = [e.act_participant_id ? actNames[e.act_participant_id] : null, e.notes].filter(Boolean).join(' · ');
               return [
                 newDay ? (
@@ -46,7 +50,10 @@ export default function GigScheduleView({ entries, timeZone, actNames = {} }: Gi
                     {time(e.start_time, timeZone)}
                     {e.end_time ? ` – ${time(e.end_time, timeZone)}` : ''}
                   </td>
-                  <td className="py-1 pr-3 w-40">{e.label || SCHEDULE_ACTIVITY_CONFIG[e.activity_type]?.label || e.activity_type}</td>
+                  <td className="py-1 pr-3 w-40">
+                    {name}
+                    {badge && <span className="ml-2 rounded border border-border px-1.5 text-[11px] font-medium text-muted-foreground">{badge}</span>}
+                  </td>
                   <td className="py-1 text-muted-foreground">{who}</td>
                 </tr>,
               ];
