@@ -45,4 +45,11 @@ describe('account email templates', () => {
     expect(config).not.toMatch(/^\[auth\.email\.smtp\]/m);
     expect(config).not.toMatch(/^\s*(pass|admin_email)\s*=/m);
   });
+
+  // #506: an invited person is asked to choose a password, and the email says so.
+  it('the invitation says the link leads to choosing a password', () => {
+    const html = readFileSync(resolve(root, 'supabase/templates/invite.html'), 'utf8');
+    expect(html).toMatch(/Accept the invitation and choose a password/);
+    expect(html).toMatch(/choose a password/i);
+  });
 });
