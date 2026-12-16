@@ -9,6 +9,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { Loader2, DollarSign, Receipt, FileText, ChevronRight, History, Paperclip } from 'lucide-react';
 import QuickActionButtons from '../gig/QuickActionButtons';
+import CaptureReceiptButton from './receipts/CaptureReceiptButton';
 import AttachmentManager from '../AttachmentManager';
 import { cn } from '../ui/utils';
 
@@ -20,6 +21,8 @@ interface MobileGigFinancialsProps {
   gigStartDate?: string;
   /** When the gig ends; an unpaid booking with no due date is due after it. */
   gigEnd?: string | null;
+  /** Names the gig on the receipt capture sheet. */
+  gigTitle?: string;
 }
 
 export default function MobileGigFinancials({
@@ -29,6 +32,7 @@ export default function MobileGigFinancials({
   isEditing,
   gigStartDate,
   gigEnd,
+  gigTitle,
 }: MobileGigFinancialsProps) {
   const [showTransactions, setShowTransactions] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<any>(null);
@@ -97,6 +101,8 @@ export default function MobileGigFinancials({
               />
             </div>
           )}
+
+          <CaptureReceiptButton gigId={gigId} gigTitle={gigTitle} labelled />
 
           <Button 
             variant="ghost" 

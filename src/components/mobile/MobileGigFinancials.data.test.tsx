@@ -8,6 +8,7 @@ import { getGigFinancials, getGigProfitabilitySummary } from '../../services/gig
 vi.mock('../../services/gig.service', () => ({ getGigFinancials: vi.fn(), getGigProfitabilitySummary: vi.fn() }))
 vi.mock('../gig/QuickActionButtons', () => ({ default: ({ onSuccess }: any) => <button onClick={onSuccess}>record added</button> }))
 vi.mock('../AttachmentManager', () => ({ default: () => null }))
+vi.mock('./receipts/CaptureReceiptButton', () => ({ default: () => null }))
 
 const props = { gigId: 'g1', organizationId: 'org-1', userRole: 'Admin' as const, isEditing: true }
 const summary = (expectedIn: number) => ({ expectedIn, receivedIn: 0, totalCosts: 7, profit: expectedIn - 7 })
