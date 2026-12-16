@@ -301,7 +301,10 @@ SELECT g.*, pg_temp.day(g.wk, g.dow) AS gd FROM (VALUES
   (16, 'Brightwave Annual Summit',             'Proposed',  14, 3, 2,  7.0,  9.0, 2, NULL, NULL,      6, 'program', 'none',  ARRAY[]::int[],   ARRAY['Corporate'],            'Two-day summit. Quoted for both days; staffing once the agenda is final.'),
   -- A deliberate conflict: the same Saturday as gig 8, sharing Sam (stagehand) and the
   -- Main PA (inside gig 8's Full Band Sound Package). For the conflict-detection shots.
-  (17, 'Brightwave Rooftop Mixer',             'Proposed',   1, 5, 1, 15.0, 19.0, 2, NULL, NULL,      6, 'program', 'near',  ARRAY[1,4],       ARRAY['Corporate'],            'Same night as the Songwriter Showcase: crew and PA need sorting before we confirm.')
+  (17, 'Brightwave Rooftop Mixer',             'Proposed',   1, 5, 1, 15.0, 19.0, 2, NULL, NULL,      6, 'program', 'near',  ARRAY[1,4],       ARRAY['Corporate'],            'Same night as the Songwriter Showcase: crew and PA need sorting before we confirm.'),
+  -- Overlaps gig 16 on its first morning, both with only the Solo Singer Kit: the gig page's
+  -- Availability check collapses to its one-line "others overlap, all covered" state (#493).
+  (18, 'Brightwave Summit Welcome Breakfast',  'Proposed',  14, 3, 1,  7.0,  9.0, 2, NULL, NULL,      6, 'program', 'none',  ARRAY[]::int[],   ARRAY['Corporate'],            'Short welcome session before the summit opens. One singer and a speaker.')
 ) AS g(n, title, status, wk, dow, days, loadin, show, venue, act, act2, client, kind, fill, slots, tags, notes);
 
 -- Every gig is owned by the demo organization (#175), which is a participant on each.
@@ -403,7 +406,7 @@ SELECT pg_temp.d(9, (w.seat - 1) * 500 + g.n * 10 + w.k), pg_temp.d(8, g.n * 10 
 
 -- -----------------------------------------------------------------------------
 -- 7. EQUIPMENT: 26 items; serialized gear as tagged units, the rest as counted lots;
---    6 kits (one nested, two containers); kit assignments; scan locations.
+--    7 kits (one nested, two containers); kit assignments; scan locations.
 --    pur: 0 = bought outside the tracked invoices, else the purchase it came on (section 8)
 -- -----------------------------------------------------------------------------
 CREATE TEMP TABLE _a ON COMMIT DROP AS
@@ -498,7 +501,10 @@ VALUES
   (pg_temp.d(5,3), pg_temp.d(1,1), 'Club Lighting Package',         'Lighting', 'LED pars, moving heads, controller and truss.',              ARRAY['Lighting'],       'KIT-003', 900.00,  pg_temp.d(2,1), pg_temp.d(2,1), false),
   (pg_temp.d(5,4), pg_temp.d(1,1), 'Full Band Sound Package',       'Audio',    'FOH package, main PA, monitors, mic case and cable box: everything for a five-piece band.', ARRAY['Band','Sound'], 'KIT-004', 2200.00, pg_temp.d(2,1), pg_temp.d(2,1), false),
   (pg_temp.d(5,5), pg_temp.d(1,1), 'Mic Case',                      'Audio',    'Road case with vocal, instrument and kick mics plus DI boxes.', ARRAY['Mics'],         'CASE-01', 150.00,  pg_temp.d(2,1), pg_temp.d(2,1), true),
-  (pg_temp.d(5,6), pg_temp.d(1,1), 'XLR Cable Box',                 'Audio',    'Tote of 25 ft and 50 ft XLR cables.',                        ARRAY['Cables'],         'CASE-02', 60.00,   pg_temp.d(2,1), pg_temp.d(2,1), true);
+  (pg_temp.d(5,6), pg_temp.d(1,1), 'XLR Cable Box',                 'Audio',    'Tote of 25 ft and 50 ft XLR cables.',                        ARRAY['Cables'],         'CASE-02', 60.00,   pg_temp.d(2,1), pg_temp.d(2,1), true),
+  -- K7 asks for little, all of it gear the demo owns with spares: with only this kit (alone, or
+  -- with one other gig that has it too) the Availability check has nothing short.
+  (pg_temp.d(5,7), pg_temp.d(1,1), 'Solo Singer Kit',               'Audio',    'One wedge, a stand and two XLR cables for a solo set.',      ARRAY['Solo'],           'KIT-005', 120.00,  pg_temp.d(2,1), pg_temp.d(2,1), false);
 
 -- A kit line is one of three things (#180): a specific unit or lot (item, unit; unit 0
 -- = the lot), "N x any" unit of an item (any), or another kit (child).
@@ -525,7 +531,9 @@ SELECT pg_temp.d(5, c.kit),
     -- K4 Full Band Sound Package (nested: K1, K2 and both containers, plus any four wedges)
     (4, NULL, NULL, NULL, 1, 1, NULL), (4, NULL, NULL, NULL, 2, 1, NULL),
     (4, NULL, NULL, NULL, 5, 1, NULL), (4, NULL, NULL, NULL, 6, 1, NULL),
-    (4, NULL, NULL, 3,    NULL, 4, 'Four monitor mixes')
+    (4, NULL, NULL, 3,    NULL, 4, 'Four monitor mixes'),
+    -- K7 Solo Singer Kit: any one wedge, a stand and two 25 ft XLR cables
+    (7, NULL, NULL, 3,    NULL, 1, NULL), (7, 25, 0, NULL, NULL, 1, NULL), (7, 18, 0, NULL, NULL, 2, NULL)
   ) AS c(kit, item, unit, anyof, child, qty, notes);
 
 -- Kits per gig: band gigs get the full band package (bigger ones add lighting),
@@ -539,6 +547,14 @@ SELECT pg_temp.d(1,1), pg_temp.d(3, g.n), pg_temp.d(5, k.kit), NULL, pg_temp.d(2
     (CASE WHEN 3 = ANY (g.slots) THEN 3 END)
  ) AS k(kit)
  WHERE k.kit IS NOT NULL AND g.status NOT IN ('DateHold','Cancelled') AND g.fill <> 'none';
+
+-- The Solo Singer Kit goes to three gigs that otherwise have no kit: a held date alone, and
+-- two gigs on the same morning (the Summit and its welcome breakfast).
+INSERT INTO public.gig_kit_assignments (organization_id, gig_id, kit_id, notes, assigned_by, assigned_at)
+SELECT pg_temp.d(1,1), pg_temp.d(3, g.n), pg_temp.d(5, 7), NULL, pg_temp.d(2,2),
+       pg_temp.at(LEAST(g.gd - 10, pg_temp.anchor() - 1), 15)
+  FROM _g g
+ WHERE g.n IN (14, 16, 18);
 
 -- Last known locations (Location Explorer; every scan belongs to a gig). A unit scans
 -- as one; a lot scans as a count (quantity). The FOH package was staged yesterday for
