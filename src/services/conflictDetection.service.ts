@@ -53,13 +53,19 @@ function getTimezoneOffsetMs(date: Date, timeZone: string): number {
 export function effectiveRange(start: string, end: string, timezone?: string, allDay?: boolean | null): { effectiveStart: Date; effectiveEnd: Date } {
   const isDateOnly = typeof allDay === 'boolean' ? allDay : isNoonUTC(start) || isNoonUTC(end);
   if (isDateOnly) {
-    const d = new Date(start);
-    const calendarDate = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
     const tz = timezone || 'UTC';
-    const midnightLocal = new Date(`${calendarDate}T00:00:00Z`);
-    const offsetMs = getTimezoneOffsetMs(midnightLocal, tz);
-    const effectiveStart = new Date(midnightLocal.getTime() + offsetMs);
-    const effectiveEnd = new Date(effectiveStart.getTime() + 24 * 60 * 60 * 1000 - 1);
+    const calendarDateOf = (iso: string) => {
+      const d = new Date(iso);
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+    };
+    const localMidnight = (calendarDate: string) => {
+      const midnight = new Date(`${calendarDate}T00:00:00Z`);
+      return new Date(midnight.getTime() + getTimezoneOffsetMs(midnight, tz));
+    };
+    const effectiveStart = localMidnight(calendarDateOf(start));
+    // Every day through the end date (a one-day gig, or an end before the start, is its start day).
+    const lastDay = new Date(end).getTime() > new Date(start).getTime() ? calendarDateOf(end) : calendarDateOf(start);
+    const effectiveEnd = new Date(localMidnight(lastDay).getTime() + 24 * 60 * 60 * 1000 - 1);
     return { effectiveStart, effectiveEnd };
   }
   return { effectiveStart: new Date(start), effectiveEnd: new Date(end) };
