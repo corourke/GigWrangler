@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { gigWindows, bestClash, prepInfo, loadPrepContext, type GigWindow } from './prepWindows';
 
 const gig = { id: 'g1', title: 'Show', start: '2026-07-12T19:00:00.000Z', end: '2026-07-13T04:00:00.000Z', timezone: 'America/New_York', all_day: false };
-const entry = (id: string, start: string, end: string | null, gig_id = 'g1') => ({ id, gig_id, activity_type: 'Equipment check', start_time: start, end_time: end });
+const entry = (id: string, start: string, end: string | null, gig_id = 'g1') => ({ id, gig_id, entry_type: 'prep', activity_type: 'Equipment check', start_time: start, end_time: end });
 const win = (s: string, e: string, prep = false): GigWindow => ({ start: new Date(s), end: new Date(e), prep });
 
 describe('gigWindows (#503)', () => {
