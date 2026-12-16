@@ -22,7 +22,7 @@ assigned, or "Included in Full Band Sound Package" for a kit that another assign
 holds, at any depth. A kit inside several assigned kits reads "Included in … and 1
 other" (or "and 2 others").
 
-![The Select kit to assign list on a gig with Full Band Sound Package assigned: Club Lighting Package can be chosen; Full Band Sound Package is greyed with "Already assigned", and FOH Console Package, Main PA, Mic Case and XLR Cable Box are greyed with "Included in Full Band Sound Package"](../../../assets/screenshots/equipment/assigning-to-a-gig-kit-picker.png)
+![The Select kit to assign list on a gig with Full Band Sound Package assigned: Club Lighting Package and Solo Singer Kit can be chosen; Full Band Sound Package is greyed with "Already assigned", and FOH Console Package, Main PA, Mic Case and XLR Cable Box are greyed with "Included in Full Band Sound Package"](../../../assets/screenshots/equipment/assigning-to-a-gig-kit-picker.png)
 
 The kit is added and saved straight away. The table lists each kit's **Name**,
 **Tag #**, **Category** and **Rental Value**. In **Actions**, the notes button opens

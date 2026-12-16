@@ -7,8 +7,8 @@
       "src/utils/packingSummary.ts"
     ],
     "anchor": "2026-12-15",
-    "taken": "2026-12-15",
-    "appCommit": "0f1894e8"
+    "taken": "2026-12-16",
+    "appCommit": "08c84210"
   },
   "equipment/assigning-to-a-gig-kit-picker": {
     "page": "equipment/assigning-to-a-gig.md",
@@ -18,8 +18,8 @@
       "src/utils/kitNesting.ts"
     ],
     "anchor": "2026-12-15",
-    "taken": "2026-12-15",
-    "appCommit": "0f1894e8"
+    "taken": "2026-12-16",
+    "appCommit": "08c84210"
   },
   "equipment/assigning-to-a-gig-not-returned": {
     "page": "equipment/assigning-to-a-gig.md",
