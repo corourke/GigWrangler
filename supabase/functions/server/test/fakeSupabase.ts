@@ -10,7 +10,7 @@ type Filter = (r: Row) => boolean;
 export interface FakeOptions {
   tables?: Record<string, Row[]>;
   /** Bearer token → user. */
-  users?: Record<string, { id: string; email?: string }>;
+  users?: Record<string, { id: string; email?: string; app_metadata?: Record<string, unknown> }>;
   rpc?: Record<string, (args: any) => unknown>;
   /** Make auth.admin.updateUserById fail (for the invitation's password step). */
   failUpdateUserById?: boolean;

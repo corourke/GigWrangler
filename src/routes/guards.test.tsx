@@ -377,5 +377,37 @@ describe('AcceptInvitationRoute: choosing a password', () => {
     renderRoute();
     expect(await screen.findByText('Profile screen, password asked')).toBeInTheDocument();
   });
+
+  it('never asks again for a password the person already chose (it is on the account, not just this visit)', async () => {
+    mockUseAuth.mockReturnValue(auth({ user: unnamed, mustChangePassword: false, passwordChosen: true }));
+    renderRoute();
+    expect(await screen.findByText('Profile screen, password not asked')).toBeInTheDocument();
+  });
+});
+
+// #506: signing in later with a name still to give must not ask for the password a second time.
+describe('RequireAuth: the profile step after a password was chosen', () => {
+  const unnamed = { id: 'u1', first_name: '', last_name: '', email: 'test@example.test' };
+  function renderGuard() {
+    render(
+      <Suspense fallback={null}>
+        <MemoryRouter initialEntries={['/gigs']}>
+          <Routes><Route element={<RequireAuth />}><Route path="/gigs" element={<div>Gigs</div>} /></Route></Routes>
+        </MemoryRouter>
+      </Suspense>
+    );
+  }
+
+  it('asks for the name only when a password was chosen', async () => {
+    mockUseAuth.mockReturnValue({ isLoading: false, user: unnamed, mustChangePassword: false, passwordChosen: true });
+    renderGuard();
+    expect(await screen.findByText('Profile screen, password not asked')).toBeInTheDocument();
+  });
+
+  it('still asks for the password of an account with none recorded (an invitation from before)', async () => {
+    mockUseAuth.mockReturnValue({ isLoading: false, user: unnamed, mustChangePassword: false, passwordChosen: false });
+    renderGuard();
+    expect(await screen.findByText('Profile screen, password asked')).toBeInTheDocument();
+  });
 });
 

@@ -197,3 +197,31 @@ Deno.test('an invitation marks the invitee as still to choose a password', async
   });
 });
 
+// #506: choosing the password is recorded on the account, so later sign-ins never ask for one again.
+Deno.test('choosing a password ends the pending step and records that it was chosen', async (t) => {
+  const PENDING = token('pending-invitee');
+  const world2 = (metadata: Record<string, unknown>) => {
+    const fake = fakeSupabase({ users: { [PENDING]: { id: 'u-pending', email: 'test@example.test', app_metadata: metadata } }, tables: { users: [{ id: 'u-pending' }] } });
+    setSupabaseAdminForTests(fake.client);
+    return fake;
+  };
+
+  await t.step('clears the flag and sets the marker, keeping the rest of app_metadata', async () => {
+    const fake = world2({ provider: 'email', must_change_password: true });
+    const res = await call('PUT', '/me/password', { bearer: PENDING, body: { password: 'a-long-new-password' } });
+    assert(res.status === 200, `unexpected ${res.status}`);
+    const update = fake.adminCalls.find((c) => c.fn === 'updateUserById');
+    const attrs = update!.args[1] as { password: string; app_metadata: Record<string, unknown> };
+    assert(attrs.app_metadata.must_change_password === false, 'the flag is cleared');
+    assert(attrs.app_metadata.password_chosen === true, 'the marker is set');
+    assert(attrs.app_metadata.provider === 'email', 'the rest is kept');
+  });
+
+  await t.step('is refused when no password step is pending, and changes nothing', async () => {
+    const fake = world2({ password_chosen: true });
+    const res = await call('PUT', '/me/password', { bearer: PENDING, body: { password: 'a-long-new-password' } });
+    assert(res.status === 403, `unexpected ${res.status}`);
+    assert(!fake.adminCalls.some((c) => c.fn === 'updateUserById'), 'nothing is changed');
+  });
+});
+

@@ -501,6 +501,18 @@ describe('AuthContext: a temporary password', () => {
     expect(result.current.mustChangePassword).toBe(false);
   });
 
+  // #506: the server marks an account that has chosen its own password; the profile step then never asks again.
+  it('says so when the session carries the "password chosen" marker, and not otherwise', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => {
+      authChangeHandler('SIGNED_IN', { user: { id: 'user-1', app_metadata: { must_change_password: false, password_chosen: true } } });
+    });
+    await vi.waitFor(() => expect(result.current.passwordChosen).toBe(true), { timeout: 1000 });
+    expect(result.current.mustChangePassword).toBe(false);
+    await act(async () => { authChangeHandler('SIGNED_IN', { user: { id: 'user-1', app_metadata: {} } }); });
+    await vi.waitFor(() => expect(result.current.passwordChosen).toBe(false), { timeout: 1000 });
+  });
+
   it('asks for the two-factor code before loading anything, then loads once it is entered (#361)', async () => {
     getTwoFactorStatus.mockResolvedValueOnce({ factors: [{ id: 'f1' }], needsCode: true, signedInWithGoogle: false, required: false, requiredAfter: null, setupRequired: false });
     const { result } = renderHook(() => useAuth(), { wrapper });
