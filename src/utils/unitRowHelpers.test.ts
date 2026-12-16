@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { numberTags, fillTags, splitPasted, fillSerials, suggestItems } from './unitRowHelpers';
+import { numberTags, fillTags, splitPasted, fillSerials, suggestItems, closeMatch } from './unitRowHelpers';
 
 const rows = (n: number) => Array.from({ length: n }, () => ({ serial_number: '', tag_number: '' }));
 
@@ -72,3 +72,43 @@ describe('suggestItems', () => {
     expect(suggestItems([...items, ...items.map((i) => ({ ...i, id: i.id + 'b' }))], 'Chauvet Intimidator Spot Trio')).toHaveLength(3);
   });
 });
+
+// #523: "Track as equipment" offers a match only when the distinguishing words agree.
+describe('closeMatch', () => {
+  const item = (id: string, manufacturer_model: string, category = 'Cables') => ({ id, manufacturer_model, category })
+  const items = [item('xlr', 'XLR cable 25 ft'), item('dmx', 'DMX cable 25 ft'), item('xlr10', 'XLR cable 10 ft'), item('spk', 'Speakon cable'), item('mic', 'Wireless mic', 'Audio')]
+
+  it.each([
+    ['XLR Cable 25ft Black', 'xlr'],
+    ['xlr cable, 25 ft', 'xlr'],
+    ['DMX 3-pin cable 25 ft', 'dmx'],
+    ['Wireless mic', 'mic'],
+  ])('%s -> %s', (line, expected) => {
+    expect(closeMatch(items, line)?.id).toBe(expected)
+  })
+
+  it.each([
+    ['DMX cable 25 ft', 'XLR cable 25 ft'],
+    ['XLR cable 25 ft', 'DMX cable 25 ft'],
+    ['XLR cable 50 ft', 'XLR cable 25 ft'],
+    ['Cat6 cable 25 ft', 'XLR cable 25 ft'],
+    ['Speakon cable 25 ft', 'XLR cable 25 ft'],
+    ['Wireless handheld', 'Wireless mic'],
+    ['Cable', 'XLR cable 25 ft'],
+  ])('never offers %s for %s', (line, item) => {
+    expect(closeMatch([{ id: 'x', manufacturer_model: item, category: 'Cables' }], line)).toBeUndefined()
+  })
+
+  it('offers an item whose words are all in the line (a plainer name)', () => {
+    expect(closeMatch([item('plain', 'XLR cable')], 'XLR cable 25 ft')?.id).toBe('plain')
+  })
+
+  it('prefers the same category, then the closer name', () => {
+    const two = [item('a', 'XLR cable', 'Audio'), item('b', 'XLR cable 25 ft', 'Cables')]
+    expect(closeMatch(two, 'XLR cable 25 ft', 'Cables')?.id).toBe('b')
+  })
+
+  it('returns nothing for a blank line', () => {
+    expect(closeMatch(items, '  ')).toBeUndefined()
+  })
+})
