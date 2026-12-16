@@ -37,27 +37,32 @@ export function useGigListData(organizationId: string) {
     staleTime: 0,
   });
 
+  // The Prep schedule entries of the listed gigs (#503), read once per list load: the calendar shows the
+  // ones outside a gig's span, and the conflict flags count them. Non-fatal: without them the calendar
+  // shows only the gigs and the flags only the spans.
+  const loadPrepEntries = async (): Promise<PrepEntry[]> => {
+    const ids = (queryClient.getQueryData<Gig[]>(queryKeys.gigList(organizationId)) ?? NO_GIGS).map((g) => g.id);
+    return ((await getPrepEntriesForGigs(ids).catch((err) => {
+      console.error('Error loading prep entries:', err);
+      return NO_PREP;
+    })) ?? NO_PREP) as PrepEntry[];
+  };
+  const prepQuery = useQuery({
+    queryKey: queryKeys.gigListPrepEntries(organizationId),
+    queryFn: loadPrepEntries,
+    enabled: list.isSuccess && !list.isFetching,
+    staleTime: 0,
+  });
+
   // After the list, and again when the list is refetched. A failed check leaves the list as it is.
   const conflictsQuery = useQuery({
     queryKey: queryKeys.gigListConflicts(organizationId),
     queryFn: async () => {
       const covered = gigsForConflictCheck(queryClient.getQueryData<Gig[]>(queryKeys.gigList(organizationId)) ?? NO_GIGS);
-      return covered.length > 0 ? await checkAllConflictsForGigs(covered, organizationId) : NO_CONFLICTS;
-    },
-    enabled: list.isSuccess && !list.isFetching,
-    staleTime: 0,
-  });
-
-  // The Prep schedule entries of the listed gigs, for the calendar (#503). Non-fatal: without them the
-  // calendar shows only the gigs.
-  const prepQuery = useQuery({
-    queryKey: queryKeys.gigListPrepEntries(organizationId),
-    queryFn: async () => {
-      const ids = (queryClient.getQueryData<Gig[]>(queryKeys.gigList(organizationId)) ?? NO_GIGS).map((g) => g.id);
-      return ((await getPrepEntriesForGigs(ids).catch((err) => {
-        console.error('Error loading prep entries:', err);
-        return NO_PREP;
-      })) ?? NO_PREP) as PrepEntry[];
+      if (covered.length === 0) return NO_CONFLICTS;
+      // The same read as the calendar's (one request, shared while it is in flight).
+      const prep = await queryClient.fetchQuery({ queryKey: queryKeys.gigListPrepEntries(organizationId), queryFn: loadPrepEntries, staleTime: 5_000 });
+      return await checkAllConflictsForGigs(covered, organizationId, prep);
     },
     enabled: list.isSuccess && !list.isFetching,
     staleTime: 0,

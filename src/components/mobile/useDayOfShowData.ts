@@ -24,6 +24,8 @@ import { canCheckInOwn, canManageArrival, type CrewArrival, type MyArrival } fro
 import type { UserRole } from '../../utils/supabase/types';
 
 import { hasTodayTab } from './todayTab';
+import { getPrepEntriesForGigs } from '../../services/gigSchedule.service';
+import type { PrepEntry } from '../../utils/prepCalendarItems';
 
 export { hasTodayTab };
 
@@ -41,6 +43,24 @@ export function useTodayGigs({ userId, orgId, role }: { userId?: string; orgId?:
     // Mounted with every phone screen (to save sheets ahead), so not refetched on each one.
     staleTime: 5 * 60 * 1000,
     networkMode: 'always',
+  });
+}
+
+const NO_PREP: PrepEntry[] = [];
+
+/**
+ * The Prep entries of the gigs on the Today tab (#503). Not saved on the phone: without a signal (or
+ * on any failure) there are none to show, and the gigs themselves still do.
+ */
+export function useTodayPrep({ userId, orgId, gigIds }: { userId?: string; orgId?: string; gigIds: readonly string[] }) {
+  return useQuery<PrepEntry[]>({
+    queryKey: queryKeys.todayPrep(userId ?? '', orgId ?? '', gigIds),
+    queryFn: async () => ((await getPrepEntriesForGigs(gigIds).catch((err) => {
+      console.error('Error loading prep entries:', err);
+      return NO_PREP;
+    })) ?? NO_PREP) as PrepEntry[],
+    enabled: !!userId && !!orgId && gigIds.length > 0,
+    staleTime: 5 * 60 * 1000,
   });
 }
 

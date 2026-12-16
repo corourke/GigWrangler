@@ -10,9 +10,11 @@ vi.mock('../../services/gig.service', () => ({
   getGigExportAggregates: vi.fn(),
 }));
 vi.mock('../../services/conflictDetection.service', () => ({ checkAllConflictsForGigs: vi.fn() }));
+vi.mock('../../services/gigSchedule.service', () => ({ getPrepEntriesForGigs: vi.fn() }));
 
 import { getGigsForOrganization, getGigExportAggregates } from '../../services/gig.service';
 import { checkAllConflictsForGigs } from '../../services/conflictDetection.service';
+import { getPrepEntriesForGigs } from '../../services/gigSchedule.service';
 import { useGigListData } from './useGigListData';
 
 const DAY = 86_400_000;
@@ -34,15 +36,36 @@ describe('useGigListData (A10, #453)', () => {
     vi.mocked(getGigsForOrganization).mockResolvedValue([gig] as any);
     vi.mocked(getGigExportAggregates).mockResolvedValue(new Map([['g1', { revenue: 10 } as any]]));
     vi.mocked(checkAllConflictsForGigs).mockResolvedValue([{ gig_id: 'g1' } as any]);
+    vi.mocked(getPrepEntriesForGigs).mockResolvedValue([]);
   });
 
   it("loads the organization's gigs, then their conflicts", async () => {
     const { result, queryClient } = setup();
     await waitFor(() => expect(result.current.gigs).toHaveLength(1));
     await waitFor(() => expect(result.current.conflicts).toEqual([{ gig_id: 'g1' }]));
-    expect(checkAllConflictsForGigs).toHaveBeenCalledWith([gig], 'org-1');
+    expect(checkAllConflictsForGigs).toHaveBeenCalledWith([gig], 'org-1', expect.any(Array));
     expect(queryClient.getQueryData(queryKeys.gigList('org-1'))).toEqual([gig]);
     expect(queryClient.getQueryData(queryKeys.gigListConflicts('org-1'))).toEqual([{ gig_id: 'g1' }]);
+  });
+
+  // #503: the calendar's Prep entries and the conflict flags share one read per list load.
+  it('reads the Prep entries once for the whole list, and gives them to the conflicts check', async () => {
+    const entries = [{ id: 'p1', gig_id: 'g1', activity_type: 'Equipment check', start_time: at(1), end_time: at(1.1) }];
+    vi.mocked(getPrepEntriesForGigs).mockResolvedValue(entries as any);
+    const { result } = setup();
+    await waitFor(() => expect(result.current.conflicts).toEqual([{ gig_id: 'g1' }]));
+    await waitFor(() => expect(result.current.prepEntries).toEqual(entries));
+    expect(getPrepEntriesForGigs).toHaveBeenCalledTimes(1);
+    expect(getPrepEntriesForGigs).toHaveBeenCalledWith(['g1']);
+    expect(checkAllConflictsForGigs).toHaveBeenCalledWith([gig], 'org-1', entries);
+  });
+
+  it('still checks conflicts (on the spans) when the Prep entries can\'t be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(getPrepEntriesForGigs).mockRejectedValue(new Error('down'));
+    const { result } = setup();
+    await waitFor(() => expect(result.current.conflicts).toEqual([{ gig_id: 'g1' }]));
+    expect(checkAllConflictsForGigs).toHaveBeenCalledWith([gig], 'org-1', []);
   });
 
   it('shows the list before the conflicts check has finished', async () => {

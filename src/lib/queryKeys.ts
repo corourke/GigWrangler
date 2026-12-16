@@ -219,6 +219,8 @@ export const queryKeys = {
   pushHideDetails: (userId: string) => ['pushSettings', userId, 'hideDetails'] as const,
   /** The gigs the Today tab chooses from (§3e): Staff's own, or the organization's. */
   todayGigs: (userId: string, orgId: string) => ['todayGigs', userId, orgId] as const,
+  /** The Prep entries of the gigs on the Today tab (#503). */
+  todayPrep: (userId: string, orgId: string, gigIds: readonly string[]) => ['todayPrep', userId, orgId, ...gigIds] as const,
   /** One gig's day-of-show sheet; under gig(gigId), so a change to the gig refreshes it. */
   dayOfShow: (gigId: string) => ['gig', gigId, 'dayOfShow'] as const,
   /** Which of its documents are saved on the phone (size and type by attachment id). */

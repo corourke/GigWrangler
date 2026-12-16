@@ -22,7 +22,9 @@ export interface PrepEntry {
 export interface PrepCalendarItem {
   id: string;
   gigId: string;
+  /** "{gig name} · {entry name}" */
   title: string;
+  entryName: string;
   start: Date;
   end: Date;
 }
@@ -54,7 +56,7 @@ export function prepCalendarItems(gigs: readonly PrepGig[], entries: readonly Pr
     const { start, end } = entryRange(e);
     const span = gigRange(gig);
     if (start >= span.start && end <= span.end) continue;
-    items.push({ id: `prep-${e.id}`, gigId: gig.id, title: `${gig.title} · ${e.activity_type}`, start, end });
+    items.push({ id: `prep-${e.id}`, gigId: gig.id, title: `${gig.title} · ${e.activity_type}`, entryName: e.activity_type, start, end });
   }
   return items;
 }
