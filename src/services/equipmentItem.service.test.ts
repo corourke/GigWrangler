@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getItems, getItem, updateItem, getContainerPieces, getItemKitLines } from './equipmentItem.service';
+import { getItems, getItem, updateItem, getContainerPieces, getItemKitLines, moveEquipmentToItem, deleteEquipmentItem } from './equipmentItem.service';
 import { createClient } from '../utils/supabase/client';
 import { requireAuth } from '../utils/supabase/auth-utils';
 
@@ -183,6 +183,32 @@ describe('equipmentItem.service', () => {
       supabase.from.mockReturnValue(chain);
       await getItemKitLines('k12', []);
       expect(chain.or).toHaveBeenCalledWith('equipment_item_id.eq.k12');
+    });
+  });
+
+  describe('moveEquipmentToItem and deleteEquipmentItem (#516)', () => {
+    beforeEach(() => { supabase.rpc = vi.fn(); });
+
+    it('moves a lot or unit with the database function', async () => {
+      supabase.rpc.mockResolvedValue({ data: null, error: null });
+      await expect(moveEquipmentToItem('asset-1', 'item-2')).resolves.toBeUndefined();
+      expect(supabase.rpc).toHaveBeenCalledWith('move_equipment_to_item', { p_asset_id: 'asset-1', p_item_id: 'item-2' });
+    });
+
+    it('passes on why a move was refused', async () => {
+      supabase.rpc.mockResolvedValue({ data: null, error: { message: 'Equipment can only move to an item of its own organization' } });
+      await expect(moveEquipmentToItem('asset-1', 'item-2')).rejects.toMatchObject({ message: expect.stringContaining('own organization') });
+    });
+
+    it('deletes an empty item with the database function', async () => {
+      supabase.rpc.mockResolvedValue({ data: null, error: null });
+      await expect(deleteEquipmentItem('item-1')).resolves.toBeUndefined();
+      expect(supabase.rpc).toHaveBeenCalledWith('delete_equipment_item', { p_item_id: 'item-1' });
+    });
+
+    it('passes on why a delete was refused', async () => {
+      supabase.rpc.mockResolvedValue({ data: null, error: { message: 'This item still has 2 record(s), retired ones included.' } });
+      await expect(deleteEquipmentItem('item-1')).rejects.toMatchObject({ message: expect.stringContaining('still has 2 record') });
     });
   });
 });
