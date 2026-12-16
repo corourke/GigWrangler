@@ -12,6 +12,7 @@ import AppHeader from './AppHeader';
 import { PageHeader } from './layout/PageHeader';
 import { Organization, User, UserRole } from '../utils/supabase/types';
 import { updateAsset } from '../services/asset.service';
+import { moveEquipmentToItem } from '../services/equipmentItem.service';
 import { useAssetData, useAssetMutations, useAssetFormLookups } from './asset/useAssetData';
 import type { DbInventoryTracking, ActivityLogEntry } from '../utils/supabase/types';
 import ActivityFeed from './ActivityFeed';
@@ -340,6 +341,15 @@ export default function AssetScreen({
     // (only Undo changes them), so a save never carries them.
     if (formData.status === 'Missing') {
       for (const f of WRITE_OFF_LOCKED_FIELDS) delete normalizedData[f];
+    }
+    // Another item (#516): the database moves the record (same organization only; a filed year keeps a
+    // depreciated record's category) and sets its copy of the item's name, so the save below leaves those out.
+    const originalItemId = (changeDetection.originalData as Record<string, any> | undefined)?.equipment_item_id;
+    const newItemId = normalizedData.equipment_item_id;
+    const itemChanged = !!newItemId && !!originalItemId && newItemId !== originalItemId;
+    if (itemChanged) {
+      await moveEquipmentToItem(assetId as string, newItemId);
+      for (const f of ['equipment_item_id', 'category', 'manufacturer_model', 'type', 'insurance_class']) delete normalizedData[f];
     }
     const changed = changeDetection.hasChanges
       ? createSubmissionPayload(normalizedData, changeDetection.originalData)
