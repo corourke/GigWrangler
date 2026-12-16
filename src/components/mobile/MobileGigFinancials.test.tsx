@@ -18,6 +18,10 @@ vi.mock('../gig/QuickActionButtons', () => ({
   ),
 }));
 
+vi.mock('./receipts/CaptureReceiptButton', () => ({
+  default: ({ gigId, labelled }: any) => <button data-testid="capture-receipt" data-gig={gigId} data-labelled={String(!!labelled)}>Capture receipt</button>,
+}));
+
 describe('MobileGigFinancials', () => {
   const defaultProps = {
     gigId: 'test-gig-id',
@@ -145,5 +149,18 @@ describe('MobileGigFinancials', () => {
       expect(screen.getByText('Money in')).toBeInTheDocument();
       expect(screen.getByText('Contracted')).toBeInTheDocument();
     });
+  });
+
+  // Forge, 12-16: the Capture receipt button is a clear button inside the expense card, in edit mode too.
+  it.each([[false], [true]])('has a labelled Capture receipt button for this gig in the card (editing: %s)', async (isEditing) => {
+    render(<MobileGigFinancials {...defaultProps} isEditing={isEditing} />);
+    const button = await screen.findByTestId('capture-receipt');
+    expect(button).toHaveAttribute('data-gig', 'test-gig-id');
+    expect(button).toHaveAttribute('data-labelled', 'true');
+  });
+
+  it('shows no Capture receipt button to someone who is not an Admin or Manager (the card is hidden)', () => {
+    const { container } = render(<MobileGigFinancials {...defaultProps} userRole="Staff" />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
