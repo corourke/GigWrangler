@@ -236,7 +236,8 @@ Many gigs involve multiple acts performing at scheduled times, plus logistical a
 - A gig can have multiple schedule entries, each with a type, start time, end time, and optional notes.
 - Schedule entries are stored in a separate `gig_schedule_entries` table — participants define who is involved, schedule entries define when things happen.
 - **Schedule items**: free text. The UI offers the defaults Load-In, Act Arrival, Soundcheck, Doors, Set, Load-Out and Return (Set and Soundcheck can be linked to an act participant), and any custom item can be added (#12).
-- Schedule entry times must fall within the gig's start/end window.
+- Each entry has a type: Prep, Travel, Load-in, Soundcheck, Show, Load-out or Other (#503).
+- A gig's start and end are its on-site span, travel included: from when crew or gear departs or is first due, to when load-out and the travel back are done. An entry outside that span stretches the gig to include it, except a Prep entry, which never moves the gig's start or end (not for all-day gigs).
 
 **Act Time Slots**:
 - Acts added as gig participants can each have a scheduled performance time via a Set-type schedule entry.
