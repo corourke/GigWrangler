@@ -65,6 +65,9 @@ whenever an invitation is waiting. It shows **Email**, **Role**, **Invited By** 
 
 - **To resend:** invite the same email address again. GigWrangler shows "Invitation
   resent!", sends another email and extends the expiry by 7 days from now.
+  To change their role before they accept, invite them again with the new role: the
+  invitation and their place on the team both take it. This also works after you've
+  cancelled the invitation. A Manager can't change the role of a pending Admin.
 - **To cancel:** open the row's **⋯** menu → **Cancel Invitation**, then select
   **Yes, Cancel** (or **No, Keep It**).
 
