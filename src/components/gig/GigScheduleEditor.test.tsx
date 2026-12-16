@@ -18,9 +18,9 @@ const entry = (over: Record<string, unknown>) => ({
   gig_id: 'g', label: null, end_time: null, act_participant_id: null, notes: null, sort_order: 0, ...over,
 });
 const EXISTING = [
-  entry({ id: 'e1', activity_type: 'Load-In', start_time: '2026-07-12T16:00:00Z' }),
-  entry({ id: 'e2', activity_type: 'Rehearsal', start_time: '2026-07-12T20:00:00Z', end_time: '2026-07-12T21:30:00Z' }),
-  // Written before #12, when a custom item was an "Other" type plus a label.
+  entry({ id: 'e1', activity_type: 'Load-In', entry_type: 'load_in', start_time: '2026-07-12T16:00:00Z' }),
+  entry({ id: 'e2', activity_type: 'Rehearsal', entry_type: 'prep', start_time: '2026-07-12T20:00:00Z', end_time: '2026-07-12T21:30:00Z' }),
+  // Written before #12, when a custom item was an "Other" type plus a label (and before entry types).
   entry({ id: 'e3', activity_type: 'Other', label: 'Meet & greet', start_time: '2026-07-13T02:00:00Z' }),
 ];
 
@@ -118,8 +118,8 @@ describe('GigScheduleEditor table (#12)', () => {
     const [loadIn] = await rows();
     act(() => { fireEvent.change(cell(loadIn, 'Start'), { target: { value: '09:00' } }); });
     expect(onEntriesChange).toHaveBeenLastCalledWith(expect.arrayContaining([
-      { start_time: '2026-07-12T13:00:00.000Z', end_time: null },
-      { start_time: '2026-07-12T20:00:00.000Z', end_time: '2026-07-12T21:30:00.000Z' },
+      { start_time: '2026-07-12T13:00:00.000Z', end_time: null, entry_type: 'load_in' },
+      { start_time: '2026-07-12T20:00:00.000Z', end_time: '2026-07-12T21:30:00.000Z', entry_type: 'prep' },
     ]));
   });
 });
@@ -175,3 +175,69 @@ describe('GigScheduleEditor deletes only rows it loaded (#92)', () => {
     expect(lastLoadedIds()).not.toContain('theirs');
   });
 });
+
+// A gig's start/end and typed schedule entries (#501): the type is chosen per entry.
+describe('GigScheduleEditor entry types', () => {
+  const typeOf = (row: HTMLElement) => (within(row).getByLabelText('Type') as HTMLSelectElement).value;
+
+  it('shows each entry\'s type; an entry saved before types is Other', async () => {
+    renderEditor();
+    const [loadIn, rehearsal, meet] = await rows();
+    expect(typeOf(loadIn)).toBe('load_in');
+    expect(typeOf(rehearsal)).toBe('prep');
+    expect(typeOf(meet)).toBe('other');
+  });
+
+  it('offers the seven types by name', async () => {
+    renderEditor();
+    const [loadIn] = await rows();
+    const options = [...(within(loadIn).getByLabelText('Type') as HTMLSelectElement).options].map((o) => o.textContent);
+    expect(options).toEqual(['Prep', 'Travel', 'Load-in', 'Soundcheck', 'Show', 'Load-out', 'Other']);
+  });
+
+  it('pre-selects a type for each stock item of an empty schedule', async () => {
+    vi.mocked(getGigScheduleEntries).mockResolvedValue([]);
+    renderEditor();
+    const all = await rows();
+    expect(all.map(typeOf)).toEqual(['load_in', 'travel', 'soundcheck', 'other', 'show', 'load_out', 'travel']);
+  });
+
+  it('a new custom row is Other', async () => {
+    renderEditor();
+    await rows();
+    fireEvent.click(screen.getByRole('button', { name: /add custom item/i }));
+    expect(typeOf((await rows())[3])).toBe('other');
+  });
+
+  it('typing a stock name picks its type; any other name leaves the type alone', async () => {
+    const view = renderEditor();
+    const [, rehearsal, meet] = await rows();
+    fireEvent.change(cell(meet, 'Item'), { target: { value: 'Soundcheck' } });
+    expect(typeOf(meet)).toBe('soundcheck');
+    fireEvent.change(cell(rehearsal, 'Item'), { target: { value: 'Line check' } });
+    expect(typeOf(rehearsal)).toBe('prep');
+    view.unmount();
+  });
+
+  it('saves the chosen type with the entry', async () => {
+    const view = renderEditor();
+    const [, rehearsal] = await rows();
+    fireEvent.change(within(rehearsal).getByLabelText('Type'), { target: { value: 'travel' } });
+    view.unmount();
+    const saved = lastSaved();
+    expect(saved.find((e) => e.id === 'e2')).toEqual(expect.objectContaining({ entry_type: 'travel' }));
+    expect(saved.find((e) => e.id === 'e1')).toEqual(expect.objectContaining({ entry_type: 'load_in' }));
+    expect(saved.find((e) => e.id === 'e3')).toEqual(expect.objectContaining({ entry_type: 'other' }));
+  });
+
+  it('reports each entry\'s type with its times, so only non-Prep entries widen the gig', async () => {
+    const onEntriesChange = vi.fn();
+    renderEditor({ onEntriesChange });
+    const [, rehearsal] = await rows();
+    act(() => { fireEvent.change(cell(rehearsal, 'Start'), { target: { value: '08:00' } }); });
+    expect(onEntriesChange).toHaveBeenLastCalledWith(expect.arrayContaining([
+      expect.objectContaining({ start_time: '2026-07-12T12:00:00.000Z', entry_type: 'prep' }),
+    ]));
+  });
+});
+
