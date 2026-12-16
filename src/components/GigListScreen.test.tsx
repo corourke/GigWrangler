@@ -65,6 +65,8 @@ vi.mock('../services/gig.service', () => ({
   getGigExportAggregates: vi.fn().mockResolvedValue(new Map()),
 }));
 
+vi.mock('../services/gigSchedule.service', () => ({ getPrepEntriesForGigs: vi.fn().mockResolvedValue([]) }));
+
 vi.mock('../utils/gigExport', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/gigExport')>()),
   downloadGigCsv: vi.fn(),
@@ -75,6 +77,7 @@ vi.mock('../services/conflictDetection.service', () => ({
 }));
 
 import { getGigsForOrganization } from '../services/gig.service';
+import { getPrepEntriesForGigs } from '../services/gigSchedule.service';
 import { downloadGigCsv } from '../utils/gigExport';
 import { checkAllConflictsForGigs } from '../services/conflictDetection.service';
 import { readGigNavContext, saveGigNavContext } from '../utils/listViewState';
@@ -678,4 +681,59 @@ describe('GigListScreen: records the order a gig was opened from (#477)', () => 
     expect(readGigNavContext('user-1', 'org-1')).toBeNull()
   })
 })
+
+// #503: a Prep entry outside the gig's span shows on the calendar as its own, lighter item.
+describe('GigListScreen calendar: Prep entries (#503)', () => {
+  const hours = (h: number) => new Date(new Date(futureGig.start).getTime() + h * 3600000).toISOString();
+  const entry = (id: string, name: string, from: number, to: number) => ({ id, gig_id: 'gig-future', activity_type: name, start_time: hours(from), end_time: hours(to) });
+
+  const renderCalendar = (onViewGig = vi.fn()) => {
+    renderWithQuery(
+      <GigListScreen organization={organization} user={user} userRole="Admin" viewMode="calendar" onBack={noop} onCreateGig={noop}
+        onViewGig={onViewGig} onEditGig={noop} onNavigateToDashboard={noop} onNavigateToGigs={noop} onNavigateToAssets={noop}
+        onSwitchOrganization={noop} onLogout={noop} />,
+    );
+    return onViewGig;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    // Open the calendar on the month of the Prep entry (an hour before the gig starts).
+    sessionStorage.setItem('gw.gigListView.user-1.org-1', JSON.stringify({ calendarDate: hours(-5), calendarView: 'month' }));
+    vi.mocked(getGigsForOrganization).mockResolvedValue([futureGig, pastGig]);
+    vi.mocked(getPrepEntriesForGigs).mockResolvedValue([
+      entry('p-out', 'Equipment check', -6, -4),
+      entry('p-in', 'Cable check', 0.5, 1),
+    ] as any);
+  });
+
+  it('shows an off-span Prep entry as "gig name · entry name", and opens the gig from it', async () => {
+    const ue = userEvent.setup();
+    const onViewGig = renderCalendar();
+    const item = await screen.findByText('Upcoming Show · Equipment check');
+    expect(item.closest('[data-prep]')).toHaveAttribute('data-prep', 'true');
+    await ue.click(item);
+    expect(onViewGig).toHaveBeenCalledWith('gig-future', true);
+  });
+
+  it('shows no separate item for a Prep entry inside the span', async () => {
+    renderCalendar();
+    await screen.findByText('Upcoming Show · Equipment check');
+    expect(screen.queryByText('Upcoming Show · Cable check')).not.toBeInTheDocument();
+  });
+
+  it('asks for the Prep entries of the listed gigs only', async () => {
+    renderCalendar();
+    await screen.findByText('Upcoming Show · Equipment check');
+    expect(getPrepEntriesForGigs).toHaveBeenCalledWith(expect.arrayContaining(['gig-future', 'gig-past']));
+  });
+
+  it('still shows the calendar when the Prep entries can\'t be read', async () => {
+    vi.mocked(getPrepEntriesForGigs).mockRejectedValue(new Error('down'));
+    renderCalendar();
+    expect((await screen.findAllByText('Upcoming Show')).length).toBeGreaterThan(0);
+  });
+});
 

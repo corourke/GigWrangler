@@ -191,3 +191,28 @@ export async function duplicateGigScheduleEntries(
     return handleApiError(err, 'duplicate schedule entries') as never;
   }
 }
+
+/** The Prep entries of these gigs (#503), for the calendar and the availability checks. */
+export async function getPrepEntriesForGigs(
+  gigIds: readonly string[],
+): Promise<Array<Pick<GigScheduleEntry, 'id' | 'gig_id' | 'activity_type' | 'start_time' | 'end_time'>>> {
+  if (gigIds.length === 0) return [];
+  const supabase = getSupabase();
+  try {
+    const out: any[] = [];
+    // Ids go in the request's address: ask in batches.
+    for (let i = 0; i < gigIds.length; i += 100) {
+      const { data, error } = await supabase
+        .from('gig_schedule_entries')
+        .select('id, gig_id, activity_type, start_time, end_time')
+        .eq('entry_type', 'prep')
+        .in('gig_id', gigIds.slice(i, i + 100));
+      if (error) throw error;
+      out.push(...(data ?? []));
+    }
+    return out;
+  } catch (err) {
+    return handleApiError(err, 'fetch prep entries') as never;
+  }
+}
+

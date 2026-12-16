@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { prepCalendarItems, type PrepGig } from '../utils/prepCalendarItems';
 import { useGigListFilters } from '../hooks/useGigListFilters';
 import { Calendar as BigCalendar, dateFnsLocalizer } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, addDays } from 'date-fns';
@@ -96,6 +97,8 @@ interface CalendarEvent {
   end: Date;
   allDay?: boolean;
   resource: Gig;
+  /** A Prep entry outside its gig's span (#503): a lighter item that opens the gig. */
+  prep?: boolean;
 }
 
 const statusPillConfig: Record<string, { label: string; color: string }> = Object.fromEntries(
@@ -127,7 +130,7 @@ export default function GigListScreen({
 }: GigListScreenProps) {
   // A10: the list, its conflicts and the money totals come from react-query.
   const {
-    gigs, conflicts, financialsByGigId, isLoading, error,
+    gigs, conflicts, financialsByGigId, prepEntries, isLoading, error,
     reload: loadGigs, afterListChange, setGigs, setConflicts,
   } = useGigListData(organization.id);
   const [localViewMode, setLocalViewMode] = useState<ViewMode>(initialViewMode);
@@ -535,7 +538,7 @@ export default function GigListScreen({
   ], [canEdit, canDelete, openGig, onEditGig, handleGigDuplicate, handleGigDelete, organization.id, userRole]);
 
   const calendarEvents: CalendarEvent[] = useMemo(() => {
-    return filteredGigs.map(gig => {
+    const gigEvents = filteredGigs.map((gig): CalendarEvent => {
       const isAllDay = isGigAllDay(gig);
       if (isAllDay) {
         const startDateStr = gig.start.substring(0, 10);
@@ -561,7 +564,13 @@ export default function GigListScreen({
         resource: gig,
       };
     });
-  }, [filteredGigs]);
+    // Prep entries outside their gig's span, as separate lighter items on their own days (#503).
+    const byId = new Map(filteredGigs.map((g) => [g.id, g]));
+    const prepEvents = prepCalendarItems(filteredGigs as PrepGig[], prepEntries).map((item): CalendarEvent => ({
+      id: item.gigId, title: item.title, start: item.start, end: item.end, resource: byId.get(item.gigId)!, prep: true,
+    }));
+    return [...gigEvents, ...prepEvents];
+  }, [filteredGigs, prepEntries]);
 
   const STATUS_HEX_COLORS: Record<string, string> = {
     DateHold: '#6b7280',
@@ -573,6 +582,17 @@ export default function GigListScreen({
   };
 
   const eventStyleGetter = (event: CalendarEvent) => {
+    if (event.prep) {
+      return {
+        style: {
+          backgroundColor: STATUS_HEX_COLORS[event.resource.status] || '#6b7280',
+          borderRadius: '4px',
+          opacity: 0.45,
+          color: 'white',
+          border: '1px dashed rgba(0,0,0,0.35)',
+        },
+      };
+    }
     const hasConflicts = conflicts.some(conflict => conflict.gig_id === event.resource.id);
     const bgColor = hasConflicts ? '#dc2626' : (STATUS_HEX_COLORS[event.resource.status] || '#6b7280');
 
@@ -589,6 +609,14 @@ export default function GigListScreen({
 
   const EventComponent = ({ event }: { event: CalendarEvent }) => {
     const gig = event.resource;
+
+    if (event.prep) {
+      return (
+        <div className="p-0.5 cursor-pointer text-xs leading-tight" data-prep="true">
+          <div className="font-medium truncate">{event.title}</div>
+        </div>
+      );
+    }
 
     const parts: string[] = [];
     if (!event.allDay && calendarView === 'month') {

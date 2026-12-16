@@ -20,6 +20,8 @@ export const queryKeys = {
   gigList: (orgId: string) => ['gigs', orgId, 'list'] as const,
   /** The conflicts among the list's recent and upcoming gigs, loaded after the list (#453). */
   gigListConflicts: (orgId: string) => ['gigs', orgId, 'list', 'conflicts'] as const,
+  /** The Prep schedule entries of the listed gigs, for the calendar (#503). */
+  gigListPrepEntries: (orgId: string) => ['gigs', orgId, 'list', 'prep'] as const,
   /** Per-gig money totals for the list's optional columns and the export. */
   gigAggregates: (orgId: string) => ['gigs', orgId, 'aggregates'] as const,
   gig: (gigId: string) => ['gig', gigId] as const,

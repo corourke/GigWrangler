@@ -257,3 +257,18 @@ describe('schedule entry types are saved and copied (#503)', () => {
   });
 });
 
+
+describe('getPrepEntriesForGigs (#503)', () => {
+  it('reads the Prep entries of the given gigs, and nothing for no gigs', async () => {
+    const { getPrepEntriesForGigs } = await import('./gigSchedule.service');
+    const chain = makeChain({ data: [{ id: 'p1', gig_id: 'g1', activity_type: 'Rehearsal', start_time: 'x', end_time: null }], error: null });
+    const mockSupabase = { from: vi.fn(() => chain) };
+    signIn(mockSupabase, { id: 'user-1' });
+    expect(await getPrepEntriesForGigs([])).toEqual([]);
+    expect(mockSupabase.from).not.toHaveBeenCalled();
+    expect(await getPrepEntriesForGigs(['g1'])).toEqual([expect.objectContaining({ id: 'p1' })]);
+    expect(mockSupabase.from).toHaveBeenCalledWith('gig_schedule_entries');
+    expect(chain.eq).toHaveBeenCalledWith('entry_type', 'prep');
+    expect(chain.in).toHaveBeenCalledWith('gig_id', ['g1']);
+  });
+});
