@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { entryTypeBadge } from '../../utils/scheduleEntryTypes';
+import { scheduleByDay } from '../../utils/scheduleDays';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import AttachmentManager from '../AttachmentManager';
@@ -36,7 +37,7 @@ import { queryKeys } from '../../lib/queryKeys';
 import OtherOrganizationsCrew from './OtherOrganizationsCrew';
 import { rosterToCrew } from '../../services/mobile/crewRoster.service';
 import { GIG_STATUS_CONFIG, ORG_ROLE_CONFIG } from '../../utils/supabase/constants';
-import { formatDateTimeDisplay, formatGigDateTimeForInput, gigStartDay, isGigAllDay, parseGigDateTimeFromInput } from '../../utils/dateUtils';
+import { formatDateTimeDisplay, formatGigDateTimeForInput, formatInTimeZone, gigStartDay, isGigAllDay, parseGigDateTimeFromInput } from '../../utils/dateUtils';
 import { getAllTimezones } from '../../utils/timezones';
 import { useOrganizationSearch } from '../useOrganizationSelectorData';
 import { useAuth } from '../../contexts/AuthContext';
@@ -889,26 +890,32 @@ export default function MobileGigDetail({ gigId, onBack, onViewPackingList, onVi
               </button>
               {showSchedule && (
                 <div className="mt-2 divide-y divide-border/50">
-                  {gig.schedule_entries.map((entry: any) => {
+                  {scheduleByDay<any>(gig.schedule_entries, gig.timezone || undefined).rows.map(({ entry, dayHeading }) => {
                     const config = SCHEDULE_ACTIVITY_CONFIG[entry.activity_type as ScheduleActivityType];
                     const actName = entry.act_participant?.organization?.name;
-                    const startStr = new Date(entry.start_time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-                    const endStr = entry.end_time ? new Date(entry.end_time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null;
+                    const clock = (iso: string) => formatInTimeZone(iso, gig.timezone || undefined, { hour: 'numeric', minute: '2-digit', hour12: true });
+                    const startStr = clock(entry.start_time);
+                    const endStr = entry.end_time ? clock(entry.end_time) : null;
                     return (
-                      <div key={entry.id} className="py-1.5 first:pt-0 last:pb-0 flex items-center gap-2">
-                        <span className="text-[10px] text-muted-foreground w-24 shrink-0 text-right tabular-nums">
-                          {startStr}{endStr ? ` – ${endStr}` : ''}
-                        </span>
-                        <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded', config?.color || 'bg-gray-100 text-gray-700')}>
-                          {entry.label || config?.label || entry.activity_type}
-                        </span>
-                        {(() => {
-                          const badge = entryTypeBadge(entry.entry_type, entry.label || config?.label || entry.activity_type);
-                          return badge ? <span className="text-[10px] font-medium text-muted-foreground border rounded px-1">{badge}</span> : null;
-                        })()}
-                        {actName && (
-                          <span className="text-xs text-muted-foreground truncate">{actName}</span>
+                      <div key={entry.id}>
+                        {dayHeading && (
+                          <p className="pt-2 pb-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{dayHeading}</p>
                         )}
+                        <div className="py-1.5 first:pt-0 last:pb-0 flex items-center gap-2">
+                          <span className="text-[10px] text-muted-foreground w-24 shrink-0 text-right tabular-nums">
+                            {startStr}{endStr ? ` – ${endStr}` : ''}
+                          </span>
+                          <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded', config?.color || 'bg-gray-100 text-gray-700')}>
+                            {entry.label || config?.label || entry.activity_type}
+                          </span>
+                          {(() => {
+                            const badge = entryTypeBadge(entry.entry_type, entry.label || config?.label || entry.activity_type);
+                            return badge ? <span className="text-[10px] font-medium text-muted-foreground border rounded px-1">{badge}</span> : null;
+                          })()}
+                          {actName && (
+                            <span className="text-xs text-muted-foreground truncate">{actName}</span>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
