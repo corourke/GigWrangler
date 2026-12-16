@@ -176,3 +176,6 @@ export function pieceValue(records: readonly ItemRecord[]): number {
 export function itemMatchKey(s: string | null | undefined): string {
   return (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
+
+/** What an item's page says when the item no longer exists (#523). */
+export const ITEM_NOT_FOUND_MESSAGE = 'This item wasn’t found. It may have been deleted.';
