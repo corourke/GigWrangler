@@ -84,6 +84,30 @@ export async function updateItem(itemId: string, fields: ItemFields): Promise<Db
 }
 
 /**
+ * Moves one lot or unit to another item of the same organization (#516). Its purchase line, cost,
+ * dates, tax treatment and its kit and scan references stay as they are; the database refuses
+ * another organization's item and, for depreciated equipment in a filed year, another category.
+ */
+export async function moveEquipmentToItem(assetId: string, itemId: string): Promise<void> {
+  try {
+    const { error } = await getSupabase().rpc('move_equipment_to_item', { p_asset_id: assetId, p_item_id: itemId });
+    if (error) throw error;
+  } catch (err) {
+    return handleApiError(err, 'move equipment to another item');
+  }
+}
+
+/** Deletes an item with no units or lots left that no kit line uses (#516); the database says why not. */
+export async function deleteEquipmentItem(itemId: string): Promise<void> {
+  try {
+    const { error } = await getSupabase().rpc('delete_equipment_item', { p_item_id: itemId });
+    if (error) throw error;
+  } catch (err) {
+    return handleApiError(err, 'delete equipment item');
+  }
+}
+
+/**
  * How many pieces of each item sit inside container kits, which are never
  * free for other kits (#162 Q8): all of them (shown as "in container kits"),
  * and the available ones (the only ones "available" loses, #230).

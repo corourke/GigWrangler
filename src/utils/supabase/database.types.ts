@@ -2388,6 +2388,14 @@ export type Database = {
         Args: { p_line_id: string; p_units: Json[] }
         Returns: string[]
       }
+      delete_equipment_item: {
+        Args: { p_item_id: string }
+        Returns: undefined
+      }
+      move_equipment_to_item: {
+        Args: { p_asset_id: string; p_item_id: string }
+        Returns: undefined
+      }
       asset_depreciated_line_date: {
         Args: { p_asset: string }
         Returns: string
