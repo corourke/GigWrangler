@@ -153,3 +153,47 @@ describe('ConflictWarning: items short (#184)', () => {
     expect(screen.getByText(/Equipment conflict$/)).toBeInTheDocument();
   });
 });
+
+// #503: a clash through a Prep window is labelled Prep, with the Prep window's own time.
+describe('ConflictWarning: Prep clashes (#503)', () => {
+  const prepClash = (prep: Conflict['prep'], details: Record<string, any> = {}): Conflict => ({
+    level: 'conflict', type: 'staff', gig_id: 'gig-9', gig_title: 'Spring Show',
+    start: '2026-07-10T15:00:00.000Z', end: '2026-07-10T17:00:00.000Z',
+    details: { conflicting_staff: [{ user_id: 'u1', name: 'Sam Roadie' }], ...details },
+    prep,
+  });
+  const window = { start: '2026-07-10T15:00:00.000Z', end: '2026-07-10T17:00:00.000Z' };
+
+  it('says the other gig\'s Prep time clashes, in the card, with a Prep badge', () => {
+    render(<ConflictWarning showAsCard conflicts={[prepClash({ other_gig: window })]} />);
+    expect(screen.getByText('Prep')).toBeInTheDocument();
+    expect(screen.getByText(/Clash in Spring Show's Prep time \(/)).toBeInTheDocument();
+  });
+
+  it('says this gig\'s Prep time clashes when it is the checked gig\'s window', () => {
+    render(<ConflictWarning showAsCard conflicts={[prepClash({ this_gig: window })]} />);
+    expect(screen.getByText(/Clash in this gig's Prep time \(/)).toBeInTheDocument();
+  });
+
+  it('in the gig list, names the other gig whose Prep time clashes', () => {
+    render(<ConflictWarning showAsCard conflicts={[prepClash({ this_gig: window }, { other_gig_title: 'Winter Gala' })]} />);
+    expect(screen.getByText(/Clash in Winter Gala's Prep time \(/)).toBeInTheDocument();
+  });
+
+  it('says both when both sides are Prep time', () => {
+    render(<ConflictWarning showAsCard conflicts={[prepClash({ this_gig: window, other_gig: window })]} />);
+    expect(screen.getByText(/Clash between Prep times: this gig's \(.*\) and Spring Show's \(/)).toBeInTheDocument();
+  });
+
+  it('in the compact banner too', () => {
+    render(<ConflictWarning conflicts={[prepClash({ other_gig: window })]} />);
+    expect(screen.getByText(/Prep: clash in Spring Show's Prep time/)).toBeInTheDocument();
+  });
+
+  it('a clash on the gigs\' own days has no Prep label', () => {
+    render(<ConflictWarning showAsCard conflicts={[prepClash(undefined)]} />);
+    expect(screen.queryByText('Prep')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Prep time/)).not.toBeInTheDocument();
+  });
+});
+
