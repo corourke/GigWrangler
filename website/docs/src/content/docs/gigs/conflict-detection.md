@@ -30,9 +30,20 @@ Gigs with no start time count as the whole day in the gig's time zone. **Cancell
 
 - **The Equipment tab in edit mode.** The same warnings appear above the kits, and update after each change to the gig's kits. They also list gigs within four hours of this one that share a specific unit. Only gigs that overlap count toward "Not enough equipment".
 
-## Equipment needed
+## Availability check
 
-A gig's **Equipment** tab shows **Equipment needed on {day}**: one row for each item the gig's kits ask for, compared with the gigs that overlap it. It appears once the gig has a start and an end time, and kits from your organization. The columns are:
+A gig's **Equipment** tab shows **Availability check for {day}**, with "This counts gear shared across overlapping gigs against what you own. The packing list below is what goes on the truck." It compares what this gig's kits need, plus what the gigs overlapping it need at the same time, with what you own. The [packing list](/equipment/inventory-reports/#packing-list) is further down the tab. The check appears once the gig has a start and an end time, and kits from your organization.
+
+When nothing is short or has none spare, the check is a single line:
+
+- "No other gigs overlap this one; all gear is covered." when no other gig overlaps it.
+- "1 other gig overlaps this one; all gear is still covered." (or "3 other gigs…") when others overlap. **Show all** opens the full table, and **Show fewer** brings back the one line.
+
+![Availability check for Feb 27, 2027, collapsed to one green line: "No other gigs overlap this one; all gear is covered."](../../../assets/screenshots/gigs/conflict-detection-availability-covered.png)
+
+![Availability check for Mar 25, 2027, collapsed to one green line, "1 other gig overlaps this one; all gear is still covered.", with Show all under it](../../../assets/screenshots/gigs/conflict-detection-availability-covered-overlap.png)
+
+Otherwise it lists only the items that need a look: those that are short, in red, those with none spare, in amber, and those where a kit asks a lot for more than it holds (even when their status reads **Enough**). A caption counts them, such as "Showing the 2 of 7 items that are short or have none spare." **Show all** lists every item the gig's kits ask for, and **Show fewer** goes back. The columns are:
 
 - **This gig** and **Overlapping:** how many this gig needs, and the most the overlapping gigs need at any one moment.
 - **Needed:** the two together.
@@ -45,7 +56,7 @@ lot has been written off.
 
 Items that are short come first. For a gig over several days, the table is titled with its first day and covers the whole gig.
 
-![Equipment needed on Oct 17, 2026 for the Cedar Hall Fall Songwriter Showcase, which one other gig overlaps: HS-18 subwoofers, HX-12P speakers, tripod stands and Speakon cables are short, wedges, the console, stage box and power distro have none spare, and the rest have enough](../../../assets/screenshots/gigs/conflict-detection-equipment-needed.png)
+![Availability check for Dec 26, 2026 for the Cedar Hall Fall Songwriter Showcase, which one other gig overlaps: "Showing the 8 of 11 items that are short or have none spare." HS-18 subwoofers, HX-12P speakers, tripod stands and Speakon cables are short in red; the floor monitors, console, stage box and power distro have none spare in amber; Show all is below](../../../assets/screenshots/gigs/conflict-detection-availability-check.png)
 
 The gig list and calendar compare only the gigs in your list. The gig page and
 Equipment tab check this gig against other gigs you have access to.

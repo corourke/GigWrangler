@@ -58,7 +58,7 @@ Additions are listed under **Added at pack-out** on the Scanning screen.
   such as **Load-In** and **Unload**.
 
 On the gig's page, an added kit has an **Added at pack-out** label on the
-**Equipment** card and the packing list. Units and lots added on their own are in a
+**Assigned Kits** card and the packing list. Units and lots added on their own are in a
 group of the same name at the end of the packing list.
 
 Kits added at pack-out stay on the gig. To change what's in a kit, edit the kit

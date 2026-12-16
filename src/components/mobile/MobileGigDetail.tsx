@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { entryTypeBadge } from '../../utils/scheduleEntryTypes';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import AttachmentManager from '../AttachmentManager';
@@ -901,6 +902,10 @@ export default function MobileGigDetail({ gigId, onBack, onViewPackingList, onVi
                         <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded', config?.color || 'bg-gray-100 text-gray-700')}>
                           {entry.label || config?.label || entry.activity_type}
                         </span>
+                        {(() => {
+                          const badge = entryTypeBadge(entry.entry_type, entry.label || config?.label || entry.activity_type);
+                          return badge ? <span className="text-[10px] font-medium text-muted-foreground border rounded px-1">{badge}</span> : null;
+                        })()}
                         {actName && (
                           <span className="text-xs text-muted-foreground truncate">{actName}</span>
                         )}
