@@ -239,5 +239,12 @@ describe('GigScheduleEditor entry types', () => {
       expect.objectContaining({ start_time: '2026-07-12T12:00:00.000Z', entry_type: 'prep' }),
     ]));
   });
+
+  it('gives the Type column room for its longest option', async () => {
+    renderEditor();
+    await rows();
+    const header = screen.getByRole('columnheader', { name: 'Type' });
+    expect(header.className).toMatch(/\bw-40\b/);
+  });
 });
 
