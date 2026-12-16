@@ -21,6 +21,8 @@ const HARVEST_GALA = 'de000000-0000-4000-8000-000300000007';
 const SONGWRITER_SHOWCASE = 'de000000-0000-4000-8000-000300000008';
 // Riverside festival (Completed, two days): gear still out after it, for Not returned.
 const FESTIVAL = 'de000000-0000-4000-8000-000300000005';
+const WINTER_STREET_FAIR = 'de000000-0000-4000-8000-000300000014';
+const SUMMIT_BREAKFAST = 'de000000-0000-4000-8000-000300000018';
 
 // The bounding box of a locator, as a plain object.
 const box = async (locator) => {
@@ -644,7 +646,7 @@ export const shots = [
     pad: 8,
   },
   {
-    id: 'gigs/conflict-detection-equipment-needed',
+    id: 'gigs/conflict-detection-availability-check',
     page: 'gigs/conflict-detection.md',
     user: 'admin',
     sources: ['src/components/gig/EquipmentNeededTable.tsx', 'src/utils/equipmentNeeds.ts'],
@@ -652,7 +654,34 @@ export const shots = [
     prepare: async (page, ctx) => {
       await page.goto(`${ctx.base}/gigs/${SONGWRITER_SHOWCASE}/equipment`);
       await page.locator('#equipment-needed').waitFor();
-      await page.getByText(/ short| spare|Enough/).first().waitFor();
+      await page.getByText(/Showing the \d+ of \d+ items/).first().waitFor();
+    },
+    target: (page) => page.locator('section[aria-labelledby="equipment-needed"]'),
+    pad: 12,
+  },
+  // The availability check collapsed to one line (#493): a gig alone, and one with an overlapping gig.
+  {
+    id: 'gigs/conflict-detection-availability-covered',
+    page: 'gigs/conflict-detection.md',
+    user: 'admin',
+    sources: ['src/components/gig/EquipmentNeededTable.tsx', 'src/utils/equipmentNeeds.ts'],
+    viewport: { width: 1200, height: 1200 },
+    prepare: async (page, ctx) => {
+      await page.goto(`${ctx.base}/gigs/${WINTER_STREET_FAIR}/equipment`);
+      await page.getByText(/No other gigs overlap this one; all gear is covered\./).first().waitFor();
+    },
+    target: (page) => page.locator('section[aria-labelledby="equipment-needed"]'),
+    pad: 12,
+  },
+  {
+    id: 'gigs/conflict-detection-availability-covered-overlap',
+    page: 'gigs/conflict-detection.md',
+    user: 'admin',
+    sources: ['src/components/gig/EquipmentNeededTable.tsx', 'src/utils/equipmentNeeds.ts'],
+    viewport: { width: 1200, height: 1200 },
+    prepare: async (page, ctx) => {
+      await page.goto(`${ctx.base}/gigs/${SUMMIT_BREAKFAST}/equipment`);
+      await page.getByText(/other gigs? overlaps? this one; all gear is still covered\./).first().waitFor();
     },
     target: (page) => page.locator('section[aria-labelledby="equipment-needed"]'),
     pad: 12,
