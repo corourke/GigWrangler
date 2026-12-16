@@ -1,4 +1,5 @@
 import React from 'react';
+import { entryTypeBadge } from '../../utils/scheduleEntryTypes';
 import {
   Check,
   Clock,
@@ -191,6 +192,10 @@ function ScheduleSection({ sheet }: { sheet: DayOfShowSheet }) {
                     <span className={cn('text-xs font-semibold px-1.5 py-0.5 rounded', config?.color || 'bg-gray-100 text-gray-700')}>
                       {e.label || config?.label || e.activity_type}
                     </span>
+                    {(() => {
+                      const badge = entryTypeBadge(e.entry_type, e.label || config?.label || e.activity_type);
+                      return badge ? <span className="text-[10px] font-medium text-muted-foreground border rounded px-1">{badge}</span> : null;
+                    })()}
                     {e.act_name && <span className="text-xs text-muted-foreground truncate">{e.act_name}</span>}
                     {e.end_time && <span className="ml-auto text-[10px] text-muted-foreground tabular-nums">to {formatTimeDisplay(e.end_time, tz)}</span>}
                   </div>
