@@ -4,11 +4,15 @@
 -- step sees them: 1 when it went through, -1 when it was refused.
 CREATE FUNCTION rls_test.invite(p_actor text, p_org text, p_email text, p_role text) RETURNS int
 LANGUAGE plpgsql AS $$
+DECLARE
+  -- Looked up first: the signed-in role can't read the test's id table.
+  v_actor uuid := rls_test.u(p_actor);
+  v_org uuid := rls_test.u(p_org);
 BEGIN
   BEGIN
-    PERFORM set_config('request.jwt.claim.sub', rls_test.u(p_actor)::text, true);
+    PERFORM set_config('request.jwt.claim.sub', v_actor::text, true);
     SET LOCAL ROLE authenticated;
-    PERFORM public.invite_user_to_organization(rls_test.u(p_org), p_email, p_role, NULL, NULL, NULL::uuid);
+    PERFORM public.invite_user_to_organization(v_org, p_email, p_role, NULL, NULL, NULL::uuid);
     RESET ROLE;
     RETURN 1;
   EXCEPTION WHEN OTHERS THEN
