@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Building2, Lock, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import { createClient } from '../utils/supabase/client';
 import { validatePassword, MIN_PASSWORD_LENGTH } from '../utils/passwordValidation';
+import { replaceTemporaryPassword } from '../services/user.service';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -34,8 +35,15 @@ export default function ResetPasswordScreen({ onComplete }: ResetPasswordScreenP
     setIsSubmitting(true);
     try {
       const supabase = createClient();
-      const { error: updateError } = await supabase.auth.updateUser({ password });
-      if (updateError) throw updateError;
+      // A reset link proves control of the email, so it also ends a pending "choose your password"
+      // (an invitation, or an Admin-created account): the server sets the password and clears it.
+      const { data: current } = await supabase.auth.getUser();
+      if (current?.user?.app_metadata?.must_change_password === true) {
+        await replaceTemporaryPassword(password);
+      } else {
+        const { error: updateError } = await supabase.auth.updateUser({ password });
+        if (updateError) throw updateError;
+      }
       // Sign out so the user re-authenticates with their new password.
       await supabase.auth.signOut();
       setDone(true);

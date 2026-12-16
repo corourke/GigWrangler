@@ -219,9 +219,11 @@ export function ResetPasswordRoute() {
  * show the acceptance screen. Surface a clear error if no session establishes.
  */
 export function AcceptInvitationRoute() {
-  const { isLoading, user, organizations, setUser } = useAuth();
+  const { isLoading, user, organizations, setUser, mustChangePassword, passwordChanged } = useAuth();
   const navigate = useNavigate();
   const [timedOut, setTimedOut] = useState(false);
+  // The invitee chose a password in this visit: the profile step then doesn't ask for it again.
+  const [passwordChosen, setPasswordChosen] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -235,10 +237,17 @@ export function AcceptInvitationRoute() {
   if (isLoading) return <LoadingSpinner />;
 
   if (user) {
+    // An invitation link signs the person in without a password: they choose one first (#506).
+    if (mustChangePassword) {
+      return (
+        <TemporaryPasswordScreen onComplete={() => { setPasswordChosen(true); passwordChanged(); }} />
+      );
+    }
     if (profileIncomplete(user)) {
       return (
         <UserProfileCompletionScreen
           user={user}
+          askPassword={!passwordChosen}
           onProfileCompleted={(updatedUser) => setUser(updatedUser)}
         />
       );
