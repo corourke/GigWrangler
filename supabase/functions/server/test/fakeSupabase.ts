@@ -12,6 +12,8 @@ export interface FakeOptions {
   /** Bearer token → user. */
   users?: Record<string, { id: string; email?: string }>;
   rpc?: Record<string, (args: any) => unknown>;
+  /** Make auth.admin.updateUserById fail (for the invitation's password step). */
+  failUpdateUserById?: boolean;
   /** Make every query on this table throw (to exercise the error handler). */
   throwOn?: string;
 }
@@ -19,6 +21,8 @@ export interface FakeOptions {
 let nextId = 1;
 
 export function fakeSupabase(opts: FakeOptions = {}) {
+  /** Every auth.admin call the code under test made, in order. */
+  const adminCalls: { fn: string; args: unknown[] }[] = [];
   const tables: Record<string, Row[]> = {};
   for (const [name, rows] of Object.entries(opts.tables ?? {})) tables[name] = rows.map((r) => ({ ...r }));
   const table = (name: string) => (tables[name] ??= []);
@@ -108,12 +112,20 @@ export function fakeSupabase(opts: FakeOptions = {}) {
         return Promise.resolve(user ? { data: { user }, error: null } : { data: { user: null }, error: { message: 'invalid token' } });
       },
       admin: {
+        inviteUserByEmail: (...args: unknown[]) => {
+          adminCalls.push({ fn: 'inviteUserByEmail', args });
+          return Promise.resolve({ data: { user: { id: 'u-invited', app_metadata: { provider: 'email' } } }, error: null });
+        },
+        updateUserById: (...args: unknown[]) => {
+          adminCalls.push({ fn: 'updateUserById', args });
+          return Promise.resolve(opts.failUpdateUserById ? { data: null, error: { message: 'down' } } : { data: { user: {} }, error: null });
+        },
         getUserById: (id: string) => Promise.resolve({ data: { user: { id, last_sign_in_at: null } }, error: null }),
         mfa: { listFactors: () => Promise.resolve({ data: { factors: [] }, error: null }), deleteFactor: () => Promise.resolve({ error: null }) },
       },
     },
   };
-  return { client, tables: () => tables };
+  return { client, tables: () => tables, adminCalls };
 }
 
 /** A JWT-shaped bearer token carrying the claims requireUser reads (aal, amr). */

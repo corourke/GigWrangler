@@ -160,3 +160,40 @@ Deno.test('place search has an hourly allowance', async () => {
   const res = await call('GET', '/integrations/google-places/search?query=venue', { bearer: ADMIN });
   assertEquals(res.status, 429);
 });
+
+// #506: an invited person chooses a password before using the app.
+Deno.test('an invitation marks the invitee as still to choose a password', async (t) => {
+  const invite = { email: 'test@example.test', role: 'Staff', first_name: 'Ann', last_name: 'Lee' };
+  const rpc = { invite_user_to_organization: () => ({ invitation: { id: 'i1' }, user: { id: 'u-invited' } }) };
+
+  await t.step('marks the invited account, keeping what it already carries', async () => {
+    const fake = world({ rpc });
+    const res = await call('POST', '/organizations/o1/invitations', { bearer: ADMIN, body: invite });
+    const body = await res.json();
+    assert(res.status === 200 && body.email_sent === true && body.password_step_set === true, `unexpected ${res.status} ${JSON.stringify(body)}`);
+    const update = fake.adminCalls.find((c) => c.fn === 'updateUserById');
+    assert(update?.args[0] === 'u-invited', 'the invited account is updated');
+    const attrs = update!.args[1] as { app_metadata: Record<string, unknown> };
+    assert(attrs.app_metadata.must_change_password === true, 'the flag is set');
+    assert(attrs.app_metadata.provider === 'email', 'existing app_metadata is kept');
+  });
+
+  await t.step('says so when the mark could not be set, instead of staying silent', async () => {
+    world({ rpc, failUpdateUserById: true });
+    const res = await call('POST', '/organizations/o1/invitations', { bearer: ADMIN, body: invite });
+    const body = await res.json();
+    assert(res.status === 200 && body.email_sent === true && body.password_step_set === false, `unexpected ${res.status} ${JSON.stringify(body)}`);
+  });
+
+  await t.step('does not touch the account when the email could not be sent', async () => {
+    const fake = world({ rpc });
+    const original = fake.client.auth.admin.inviteUserByEmail;
+    fake.client.auth.admin.inviteUserByEmail = () => Promise.resolve({ data: { user: null }, error: { message: 'exists' } }) as never;
+    const res = await call('POST', '/organizations/o1/invitations', { bearer: ADMIN, body: invite });
+    const body = await res.json();
+    assert(body.email_sent === false, 'email_sent is false');
+    assert(!fake.adminCalls.some((c) => c.fn === 'updateUserById'), 'no account is changed');
+    fake.client.auth.admin.inviteUserByEmail = original;
+  });
+});
+
