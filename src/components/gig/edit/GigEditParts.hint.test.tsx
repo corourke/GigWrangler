@@ -9,7 +9,7 @@ vi.mock('../../AttachmentManager', () => ({ default: () => null }));
 
 function Wrapper() {
   const form = useForm({ defaultValues: { timezone: 'America/New_York' } as any });
-  return <FormProvider {...form}><WhenAndScheduleCard gigId="g" gigStart="2026-07-12T16:00:00Z" /></FormProvider>;
+  return <FormProvider {...form}><WhenAndScheduleCard gigId="g" gigStart="2026-07-12T16:00:00Z" actParticipants={[]} /></FormProvider>;
 }
 
 // #503: the card's hint says what stretches the gig, and that Prep doesn't.
