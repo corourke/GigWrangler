@@ -89,6 +89,16 @@ describe('The day sheet (DaySheet, via MobileDaySheet)', () => {
     expect(screen.getByText('stage-plot.pdf')).toBeInTheDocument()
   })
 
+  it('labels an entry with its type when it has a useful one (#503)', async () => {
+    vi.mocked(loadDayOfShowSheet).mockImplementation(async (id: string) => {
+      const base = sheetFor([TODAY].find((g) => g.id === id) ?? gig(id, '2026-11-12T22:00:00Z', '2026-11-13T02:00:00Z'))
+      return { ...base, schedule: [{ ...base.schedule[0], activity_type: 'Rehearsal', entry_type: 'prep' }, { ...base.schedule[1], entry_type: 'other' }] } as any
+    })
+    render(<MobileDaySheet gigId="g1" onBack={vi.fn()} onViewGigDetail={vi.fn()} />)
+    expect(await screen.findByText('Prep')).toBeInTheDocument()
+    expect(screen.queryByText('Other')).not.toBeInTheDocument()
+  })
+
   it('makes contacts one tap (call, text, email) and shows the number as text too', async () => {
     render(<MobileDaySheet gigId="g1" onBack={vi.fn()} onViewGigDetail={vi.fn()} />)
     await screen.findByText('Pat Venue')

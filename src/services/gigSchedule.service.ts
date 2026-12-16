@@ -67,6 +67,7 @@ export async function updateGigScheduleEntries(
         id: e.id!,
         gig_id: gigId,
         activity_type: e.activity_type!,
+        entry_type: e.entry_type || 'other',
         label: e.label || null,
         start_time: e.start_time!,
         end_time: e.end_time || null,
@@ -81,6 +82,7 @@ export async function updateGigScheduleEntries(
       .map(e => ({
         gig_id: gigId,
         activity_type: e.activity_type!,
+        entry_type: e.entry_type || 'other',
         label: e.label || null,
         start_time: e.start_time!,
         end_time: e.end_time || null,
@@ -164,6 +166,7 @@ export async function duplicateGigScheduleEntries(
       return {
         gig_id: targetGigId,
         activity_type: entry.activity_type,
+        entry_type: entry.entry_type,
         label: entry.label,
         start_time: newStart,
         end_time: entry.end_time

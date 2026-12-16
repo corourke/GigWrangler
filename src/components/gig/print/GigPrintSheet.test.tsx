@@ -200,3 +200,17 @@ describe('GigPrintSheet: other organizations\' crew (#466)', () => {
   });
 });
 
+describe('GigPrintSheet entry types (#503)', () => {
+  it('marks a Prep entry with its type in the schedule', async () => {
+    const withPrep = { ...gig, schedule_entries: [
+      ...gig.schedule_entries,
+      { id: 's3', activity_type: 'Rehearsal', entry_type: 'prep', label: null, start_time: '2026-07-12T17:00:00Z', end_time: null, act_participant_id: null, notes: null },
+    ] };
+    const { onReady } = renderSheet({ gig: withPrep as any });
+    await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
+    const schedule = within(page(/gig sheet/i)).getByRole('table', { name: 'Schedule' });
+    expect(within(schedule).getByText(/Rehearsal \(Prep\)/)).toBeInTheDocument();
+    expect(within(schedule).queryByText(/Load-In \(/)).not.toBeInTheDocument();
+  });
+});
+

@@ -40,6 +40,8 @@ export interface DayOfShowPlace {
 export interface DayOfShowScheduleEntry {
   id: string;
   activity_type: string;
+  /** The entry's type (#503); absent on sheets saved before types. */
+  entry_type?: string | null;
   label?: string | null;
   start_time: string;
   end_time?: string | null;
@@ -158,6 +160,7 @@ export function buildDayOfShowSheet(
       return {
         id: e.id,
         activity_type: e.activity_type,
+        entry_type: e.entry_type ?? null,
         label: e.label ?? null,
         start_time: e.start_time,
         end_time: e.end_time ?? null,
