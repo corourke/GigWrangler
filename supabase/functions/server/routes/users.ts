@@ -93,7 +93,8 @@ export function registerUsers(app: App) {
     }
     const { error } = await supabaseAdmin.auth.admin.updateUserById(user.id, {
       password: body.password,
-      app_metadata: { ...(user as any).app_metadata, must_change_password: false },
+      // password_chosen is the durable record that this account has its own password (the profile step never asks again).
+      app_metadata: { ...(user as any).app_metadata, must_change_password: false, password_chosen: true },
     });
     if (error) {
       log('error', 'users.temporary_password_replace_failed', { err: error });

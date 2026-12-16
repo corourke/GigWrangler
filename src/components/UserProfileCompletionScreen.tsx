@@ -130,7 +130,8 @@ export default function UserProfileCompletionScreen({
         const { error: passwordError } = await supabase.auth.updateUser({
           password: formData.password
         });
-        if (passwordError) throw passwordError;
+        // Already this password (set another way): nothing to change.
+        if (passwordError && (passwordError as { code?: string }).code !== 'same_password') throw passwordError;
       }
       
       // 3. Normalize form data for profile update (exclude password fields)
