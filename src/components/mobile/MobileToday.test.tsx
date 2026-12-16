@@ -11,6 +11,7 @@ vi.mock('../../services/mobile/dayOfShow.service', async (importOriginal) => {
   return { ...actual, loadTodayCandidates: vi.fn(), loadDayOfShowSheet: vi.fn() }
 })
 vi.mock('../../services/attachment.service', () => ({ getAttachmentUrl: vi.fn() }))
+vi.mock('../../services/gigSchedule.service', () => ({ getPrepEntriesForGigs: vi.fn(async () => []) }))
 vi.mock('../../services/mobile/dayOfShowFiles.service', async (importOriginal) => {
   const actual: any = await importOriginal()
   return {
@@ -41,6 +42,7 @@ vi.mock('./DaySheetGigPicker', () => ({
 vi.mock('sonner', () => ({ toast: { error: (...a: any[]) => toastError(...a), success: vi.fn() } }))
 
 import { loadTodayCandidates, loadDayOfShowSheet, type DayOfShowSheet } from '../../services/mobile/dayOfShow.service'
+import { getPrepEntriesForGigs } from '../../services/gigSchedule.service'
 
 const NOW = new Date('2026-11-10T17:00:00Z') // 9 AM in Los Angeles
 const gig = (id: string, start: string, end: string, title = id) =>
@@ -198,3 +200,56 @@ describe('MobileToday: Choose another gig', () => {
     expect(screen.queryByText('Gig picker')).not.toBeInTheDocument()
   })
 })
+
+// #503: a Prep entry outside its gig's span shows on its own day, for the gigs on this person's Today.
+describe('MobileToday: Prep entries (#503)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    setOnline(true)
+    vi.mocked(loadDayOfShowSheet).mockImplementation(async (id: string) => sheetFor(gig(id, '2026-11-12T22:00:00Z', '2026-11-13T02:00:00Z')))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    setOnline(true)
+  })
+  const entry = (id: string, gig_id: string, name: string, start: string, end: string) => ({ id, gig_id, activity_type: name, start_time: start, end_time: end })
+  const FRIDAY = gig('g9', '2026-11-13T03:00:00Z', '2026-11-13T06:00:00Z', 'Friday Late')
+
+  it('lists today\'s Prep entry as "Prep: name · gig", with its time, opening the gig', async () => {
+    vi.mocked(loadTodayCandidates).mockResolvedValue([FRIDAY])
+    // 9:30 AM Los Angeles today, for a gig that is on Thursday night.
+    vi.mocked(getPrepEntriesForGigs).mockResolvedValue([entry('p1', 'g9', 'Equipment check', '2026-11-10T17:30:00Z', '2026-11-10T18:30:00Z')] as any)
+    const onViewGigDetail = vi.fn()
+    render(<MobileToday onViewGigDetail={onViewGigDetail} onOpenDaySheet={vi.fn()} />)
+    const section = await screen.findByRole('region', { name: 'Prep today' })
+    const row = within(section).getByRole('button', { name: /Prep: Equipment check · Friday Late/ })
+    expect(row).toHaveTextContent('9:30 AM')
+    fireEvent.click(row)
+    expect(onViewGigDetail).toHaveBeenCalledWith('g9')
+    expect(getPrepEntriesForGigs).toHaveBeenCalledWith(['g9'])
+  })
+
+  it('shows nothing for a Prep entry on another day, or one inside its gig\'s own span', async () => {
+    vi.mocked(loadTodayCandidates).mockResolvedValue([TODAY, FRIDAY])
+    vi.mocked(getPrepEntriesForGigs).mockResolvedValue([
+      entry('tomorrow', 'g9', 'Equipment check', '2026-11-11T17:30:00Z', '2026-11-11T18:30:00Z'),
+      entry('inside', 'g1', 'Cable check', '2026-11-10T23:00:00Z', '2026-11-11T00:00:00Z'),
+    ] as any)
+    render(<MobileToday onViewGigDetail={vi.fn()} onOpenDaySheet={vi.fn()} />)
+    await screen.findByRole('region', { name: 'Tonight Show' })
+    await waitFor(() => expect(getPrepEntriesForGigs).toHaveBeenCalled())
+    expect(screen.queryByRole('region', { name: 'Prep today' })).not.toBeInTheDocument()
+  })
+
+  it('still shows the gigs when the Prep entries can\'t be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(loadTodayCandidates).mockResolvedValue([TODAY])
+    vi.mocked(getPrepEntriesForGigs).mockRejectedValue(new Error('down'))
+    render(<MobileToday onViewGigDetail={vi.fn()} onOpenDaySheet={vi.fn()} />)
+    expect(await screen.findByRole('region', { name: 'Tonight Show' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Prep today' })).not.toBeInTheDocument()
+  })
+})
+
