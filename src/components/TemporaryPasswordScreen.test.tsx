@@ -16,9 +16,11 @@ describe('TemporaryPasswordScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Set my password' }));
   };
 
-  it('asks for a new password before going on', () => {
+  it('asks for a new password before going on, in words that fit an invited person too', () => {
     render(<TemporaryPasswordScreen onComplete={vi.fn()} />);
-    expect(screen.getByText(/Choose your own password/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Choose your password' })).toBeInTheDocument();
+    expect(screen.getByText(/Choose a password to sign in with from now on/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/temporary|you were given/i);
   });
 
   it('refuses a short password or one that doesn\'t match', async () => {

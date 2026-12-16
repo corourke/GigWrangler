@@ -249,3 +249,21 @@ describe('LoginScreen', () => {
     })
   })
 })
+
+// #506: the invitation error screen sends someone straight to the reset form.
+describe('LoginScreen: opened for a password reset', () => {
+  it('opens on the forgot-password form when the address says so', () => {
+    window.history.pushState({}, '', '/?forgot=1')
+    render(<LoginScreen />)
+    expect(document.getElementById('forgot-email')).not.toBeNull()
+    window.history.pushState({}, '', '/')
+  })
+
+  it('opens on sign in otherwise', () => {
+    window.history.pushState({}, '', '/')
+    render(<LoginScreen />)
+    expect(document.getElementById('signin-email')).not.toBeNull()
+    expect(document.getElementById('forgot-email')).toBeNull()
+  })
+})
+

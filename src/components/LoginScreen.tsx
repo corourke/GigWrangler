@@ -26,7 +26,8 @@ export default function LoginScreen() {
   const [signUpSubmitted, setSignUpSubmitted] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [forgotMode, setForgotMode] = useState(false);
+  // The invitation error screen opens this straight on the reset form (?forgot=1).
+  const [forgotMode, setForgotMode] = useState(() => new URLSearchParams(window.location.search).get('forgot') === '1');
   const [resetSent, setResetSent] = useState(false);
 
   // Check for existing session on mount

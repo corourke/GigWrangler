@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, waitFor, screen, fireEvent } from '@testing-library/react';
 import { Suspense } from 'react';
 import { MemoryRouter, Routes, Route } from 'react-router';
-import { LandingRedirect, LogoutRoute, RequireAuth, RequireOrg } from './guards';
+import { AcceptInvitationRoute, LandingRedirect, LogoutRoute, RequireAuth, RequireOrg } from './guards';
 import { useLocation } from 'react-router';
 
 const mockUseAppShell = vi.fn();
@@ -15,6 +15,13 @@ vi.mock('./appShell', () => ({
 vi.mock('./prefetch', () => ({ prefetchLandingScreen: vi.fn() }));
 vi.mock('../components/TemporaryPasswordScreen', () => ({
   default: ({ onComplete }: any) => <button type="button" onClick={onComplete}>Temporary password screen</button>,
+}));
+
+vi.mock('../components/AcceptInvitationScreen', () => ({
+  default: () => <div>Invitation accepted screen</div>,
+}));
+vi.mock('../components/UserProfileCompletionScreen', () => ({
+  default: ({ askPassword }: any) => <div>Profile screen, password {askPassword === false ? 'not asked' : 'asked'}</div>,
 }));
 
 vi.mock('../components/security/TwoFactorSetupRequiredScreen', () => ({
@@ -321,3 +328,86 @@ describe('RequireAuth: two-factor sign-in (#361)', () => {
     expect(screen.getByText('Gigs')).toBeInTheDocument();
   });
 });
+
+// #506: someone who follows an invitation link chooses a password before anything else.
+describe('AcceptInvitationRoute: choosing a password', () => {
+  const named = { id: 'u1', first_name: 'Ann', last_name: 'Lee', email: 'test@example.test' };
+  const unnamed = { ...named, first_name: '', last_name: '' };
+  function renderRoute() {
+    return render(
+      <Suspense fallback={null}>
+        <MemoryRouter initialEntries={['/accept-invitation']}>
+          <Routes><Route path="/accept-invitation" element={<AcceptInvitationRoute />} /></Routes>
+        </MemoryRouter>
+      </Suspense>
+    );
+  }
+  const auth = (over: Record<string, unknown>) => ({ isLoading: false, user: named, organizations: [], setUser: vi.fn(), mustChangePassword: false, passwordChanged: vi.fn(), ...over });
+
+  it('asks for the password first, even when the inviter filled in the name', async () => {
+    mockUseAuth.mockReturnValue(auth({ mustChangePassword: true }));
+    renderRoute();
+    expect(await screen.findByRole('button', { name: 'Temporary password screen' })).toBeInTheDocument();
+    expect(screen.queryByText('Invitation accepted screen')).not.toBeInTheDocument();
+  });
+
+  it('then goes on to the accepted screen once the password is set', async () => {
+    const passwordChanged = vi.fn(() => mockUseAuth.mockReturnValue(auth({ mustChangePassword: false })));
+    mockUseAuth.mockReturnValue(auth({ mustChangePassword: true, passwordChanged }));
+    renderRoute();
+    fireEvent.click(await screen.findByRole('button', { name: 'Temporary password screen' }));
+    expect(passwordChanged).toHaveBeenCalled();
+    expect(await screen.findByText('Invitation accepted screen')).toBeInTheDocument();
+  });
+
+  it('after the password, a missing name is asked for without asking for the password again', async () => {
+    const passwordChanged = vi.fn(() => mockUseAuth.mockReturnValue(auth({ user: unnamed, mustChangePassword: false })));
+    mockUseAuth.mockReturnValue(auth({ user: unnamed, mustChangePassword: true, passwordChanged }));
+    renderRoute();
+    fireEvent.click(await screen.findByRole('button', { name: 'Temporary password screen' }));
+    expect(await screen.findByText('Profile screen, password not asked')).toBeInTheDocument();
+  });
+
+  it('an invitation with no password step pending behaves as before: accepted screen, or the profile with its password', async () => {
+    mockUseAuth.mockReturnValue(auth({}));
+    const first = renderRoute();
+    expect(await screen.findByText('Invitation accepted screen')).toBeInTheDocument();
+    first.unmount();
+    mockUseAuth.mockReturnValue(auth({ user: unnamed }));
+    renderRoute();
+    expect(await screen.findByText('Profile screen, password asked')).toBeInTheDocument();
+  });
+
+  it('never asks again for a password the person already chose (it is on the account, not just this visit)', async () => {
+    mockUseAuth.mockReturnValue(auth({ user: unnamed, mustChangePassword: false, passwordChosen: true }));
+    renderRoute();
+    expect(await screen.findByText('Profile screen, password not asked')).toBeInTheDocument();
+  });
+});
+
+// #506: signing in later with a name still to give must not ask for the password a second time.
+describe('RequireAuth: the profile step after a password was chosen', () => {
+  const unnamed = { id: 'u1', first_name: '', last_name: '', email: 'test@example.test' };
+  function renderGuard() {
+    render(
+      <Suspense fallback={null}>
+        <MemoryRouter initialEntries={['/gigs']}>
+          <Routes><Route element={<RequireAuth />}><Route path="/gigs" element={<div>Gigs</div>} /></Route></Routes>
+        </MemoryRouter>
+      </Suspense>
+    );
+  }
+
+  it('asks for the name only when a password was chosen', async () => {
+    mockUseAuth.mockReturnValue({ isLoading: false, user: unnamed, mustChangePassword: false, passwordChosen: true });
+    renderGuard();
+    expect(await screen.findByText('Profile screen, password not asked')).toBeInTheDocument();
+  });
+
+  it('still asks for the password of an account with none recorded (an invitation from before)', async () => {
+    mockUseAuth.mockReturnValue({ isLoading: false, user: unnamed, mustChangePassword: false, passwordChosen: false });
+    renderGuard();
+    expect(await screen.findByText('Profile screen, password asked')).toBeInTheDocument();
+  });
+});
+

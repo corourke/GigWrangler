@@ -19,6 +19,8 @@ export interface AuthContextType {
   setUser: (user: User | null) => void;
   /** An account an Admin created with a password: its owner must choose their own first. */
   mustChangePassword: boolean;
+  /** The account has chosen its own password (recorded by the server): the profile step never asks for one. */
+  passwordChosen: boolean;
   /** Call once the temporary password has been replaced. */
   passwordChanged: () => void;
   /** Two-factor sign-in (#361): this session still needs the authenticator code. */

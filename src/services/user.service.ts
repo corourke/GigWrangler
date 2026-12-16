@@ -175,16 +175,35 @@ export async function searchPeople(
 }
 
 /**
- * Replaces the password an Admin set when creating this account (first sign-in), then refreshes
- * the session so it no longer carries the must_change_password flag.
+ * Replaces the password an Admin set when creating this account (first sign-in), or the one an
+ * invited person is choosing, then refreshes the session so it no longer carries the
+ * must_change_password flag and does carry the "password chosen" mark.
+ *
+ * Setting the password can end the old session on the server, so the refresh may fail even though
+ * the password is set. Then the person is signed in again with the new password, which also gives a
+ * session with the updated flags. Only when that fails too is an error reported.
  */
 export async function replaceTemporaryPassword(password: string): Promise<void> {
   const supabase = getSupabase();
+  const { data: { session } } = await supabase.auth.getSession();
+  const email = session?.user?.email ?? null;
   const { error } = await supabase.functions.invoke('server/me/password', { method: 'PUT', body: { password } });
   if (error) {
     await handleFunctionsError(error, 'set the password');
   }
-  await supabase.auth.refreshSession();
+  let refreshed = false;
+  try {
+    const { data, error: refreshError } = await supabase.auth.refreshSession();
+    refreshed = !refreshError && !!data?.session;
+  } catch {
+    refreshed = false;
+  }
+  if (refreshed) return;
+  if (email) {
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    if (!signInError && data?.session) return;
+  }
+  throw new Error('Your password is set. Please sign in with it.');
 }
 
 /** Whether the signed-in user is a platform Admin (false without a session or on an error). */

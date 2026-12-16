@@ -1,17 +1,20 @@
 import { Button } from './ui/button';
 import { Card } from './ui/card';
-import { AlertTriangle, ArrowLeft } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 
 interface InvitationErrorScreenProps {
   error: string;
   errorDescription?: string;
   onBackToLogin: () => void;
+  /** Opens the sign-in page on its reset-password form. */
+  onForgotPassword?: () => void;
 }
 
 export default function InvitationErrorScreen({
   error,
   errorDescription,
   onBackToLogin,
+  onForgotPassword,
 }: InvitationErrorScreenProps) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-red-50 to-orange-50 px-4">
@@ -31,23 +34,26 @@ export default function InvitationErrorScreen({
                 {error === 'access_denied' ? 'Link Expired or Invalid' : 'Error'}
               </p>
               <p className="text-sm text-red-600">
-                {errorDescription || 'The invitation link you followed is no longer valid.'}
+                {error === 'access_denied'
+                  ? "This invitation link has already been used or has expired. If you've set a password, sign in. If not, reset your password with your email address."
+                  : errorDescription || 'The invitation link you followed is no longer valid.'}
               </p>
             </div>
-            
-            <p className="text-sm text-gray-600">
-              Invitations usually expire after 24 hours or after they have been accepted. 
-              Please ask your administrator to send you a new invitation if you still need access.
-            </p>
 
-            <Button
-              onClick={onBackToLogin}
-              variant="outline"
-              className="w-full h-12 text-lg"
-            >
-              <ArrowLeft className="mr-2 w-5 h-5" />
-              Back to Login
-            </Button>
+            <div className="space-y-3">
+              <Button onClick={onBackToLogin} className="w-full h-12 text-lg">
+                Sign in
+              </Button>
+              {onForgotPassword && (
+                <Button onClick={onForgotPassword} variant="outline" className="w-full h-12 text-lg">
+                  Forgot password
+                </Button>
+              )}
+            </div>
+
+            <p className="text-sm text-gray-600">
+              If neither works, ask whoever invited you to send the invitation again.
+            </p>
           </div>
         </Card>
       </div>

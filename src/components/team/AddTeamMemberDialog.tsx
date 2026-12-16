@@ -159,6 +159,20 @@ export default function AddTeamMemberDialog({
         );
         return;
       }
+      if (result.password_step_set === false) {
+        // The email went out, but the person might not be asked to choose a password.
+        toast.warning(
+          <div className="space-y-2">
+            <p className="font-medium">Invitation sent, but check the password step</p>
+            <p className="text-sm text-gray-600">
+              {email} was sent the invitation, but may not be asked to choose a password when they accept it.
+              Send the invitation again to make sure they are.
+            </p>
+          </div>,
+          { duration: 10000 },
+        );
+        return;
+      }
       toast.success(
         <div className="space-y-2">
           <p className="font-medium">{result.resend ? 'Invitation resent!' : 'Invitation sent!'}</p>
