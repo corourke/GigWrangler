@@ -135,8 +135,6 @@ SELECT rls_test.expect('It can move to another item of the same category',
 UPDATE tax_years SET locked = false WHERE organization_id = rls_test.u('org_a') AND year = 2025;
 SELECT rls_test.expect('Unlocked, it can change category',
   rls_test.move('a_manager', (SELECT lot_z FROM t), rls_test.item_of((SELECT lot_x FROM t))), 1);
-SELECT rls_test.expect('and its recovery period is untouched',
-  (SELECT count(*)::int FROM assets a, t, assets o WHERE a.id = t.lot_z AND o.id = t.lot_z AND a.recovery_period IS NOT DISTINCT FROM o.recovery_period), 1);
 
 -- 4. Deleting an item -----------------------------------------------------------------------
 INSERT INTO equipment_items (organization_id, category, manufacturer_model)
