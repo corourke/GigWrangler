@@ -1,10 +1,21 @@
 -- Inviting an address again with another role: the pending person's role follows the latest
 -- invitation (a person who has never signed in), and an active member's role is never changed.
+-- Runs the invitation as the actor and KEEPS its effects (rls_test.try rolls them back), so the next
+-- step sees them: 1 when it went through, -1 when it was refused.
 CREATE FUNCTION rls_test.invite(p_actor text, p_org text, p_email text, p_role text) RETURNS int
-LANGUAGE sql AS $$
-  SELECT rls_test.try(rls_test.u(p_actor), format(
-    'SELECT public.invite_user_to_organization(%L, %L, %L, NULL, NULL, NULL::uuid)', rls_test.u(p_org), p_email, p_role))
-$$;
+LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN
+    PERFORM set_config('request.jwt.claim.sub', rls_test.u(p_actor)::text, true);
+    SET LOCAL ROLE authenticated;
+    PERFORM public.invite_user_to_organization(rls_test.u(p_org), p_email, p_role, NULL, NULL, NULL::uuid);
+    RESET ROLE;
+    RETURN 1;
+  EXCEPTION WHEN OTHERS THEN
+    RESET ROLE;
+    RETURN -1;
+  END;
+END $$;
 -- How many member rows of that person in that org have that role (1 = it is that role).
 CREATE FUNCTION rls_test.member_has_role(p_org text, p_email text, p_role text) RETURNS int
 LANGUAGE sql AS $$
@@ -38,6 +49,10 @@ SELECT rls_test.expect('A manager re-invites as Admin', rls_test.invite('a_manag
 SELECT rls_test.expect('the pending member is still Staff', rls_test.member_has_role('org_a', 'newbie@example.test', 'Staff'), 1);
 SELECT rls_test.expect('an Admin re-invites as Admin', rls_test.invite('a_admin', 'org_a', 'newbie@example.test', 'Admin'), 1);
 SELECT rls_test.expect('the pending member is Admin', rls_test.member_has_role('org_a', 'newbie@example.test', 'Admin'), 1);
+
+-- The membership guard still applies: a Manager can't change an Admin's pending role by re-inviting.
+SELECT rls_test.expect('A manager re-invites a pending Admin as Staff', rls_test.invite('a_manager', 'org_a', 'newbie@example.test', 'Staff'), -1);
+SELECT rls_test.expect('the pending Admin is unchanged', rls_test.member_has_role('org_a', 'newbie@example.test', 'Admin'), 1);
 
 -- A person invited to another organization keeps that organization's role.
 SELECT rls_test.expect('B admin invites the same address as Viewer', rls_test.invite('b_admin', 'org_b', 'newbie@example.test', 'Viewer'), 1);
