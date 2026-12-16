@@ -44,6 +44,9 @@ shows **Welcome to GigWrangler!** and asks you to complete your profile first:
 
 Select **Continue** to go on.
 
+When you join from an invitation, you've already chosen your password at **Choose
+your password**, so this step doesn't ask for it again.
+
 ## Two-factor sign-in
 
 If you've turned on [two-factor sign-in](/settings/security/), GigWrangler asks for the 6-digit code from your authenticator app after your password. Admins must use it after 14 days as an Admin.

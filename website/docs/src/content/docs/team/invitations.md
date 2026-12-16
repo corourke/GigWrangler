@@ -28,6 +28,11 @@ If the email can't be sent, you see "Invitation created, but the email couldn't 
 sent" instead. The person is still on the team. Ask them to sign up for GigWrangler
 with that address; they join the team once they confirm their email.
 
+If you see "Invitation sent, but check the password step", the email went out but the
+person may not be asked to choose a password when they accept. Send the invitation
+again (see [Managing pending invitations](#managing-pending-invitations)) to make sure
+they are.
+
 Invitations are limited, for each person who sends them and for each organization.
 Past a limit, you see "… Try again later." and no invitation is created.
 
@@ -38,8 +43,13 @@ is refused with a message. Use the **Existing User** tab instead.
 
 ## What the invitee does
 
-The invitee follows the link in the email. If they're new to GigWrangler, they
-complete their profile first (see
+The invitee follows the link in the email ("Accept the invitation and choose a
+password"). First they see **Choose your password**: "Choose a password to sign in
+with from now on." They enter a password of at least 10 characters and confirm it.
+This step can't be skipped: if they close the tab or refresh, it comes back the next
+time they follow the link. A password reset also sets it.
+
+If GigWrangler doesn't have their name yet, they add it next (see
 [Getting into an organization](/getting-started/organizations/)). They then see
 "Invitation Accepted!", with "You've successfully joined" your organization, and
 a **Go to Dashboard** button. If the link has expired, they see "Link Expired or
@@ -65,6 +75,8 @@ whenever an invitation is waiting. It shows **Email**, **Role**, **Invited By** 
 
 - **To resend:** invite the same email address again. GigWrangler shows "Invitation
   resent!", sends another email and extends the expiry by 7 days from now.
+  Invitations sent before invited people chose their own password don't ask for one:
+  resend them so the person sets a password when they accept.
 - **To cancel:** open the row's **⋯** menu → **Cancel Invitation**, then select
   **Yes, Cancel** (or **No, Keep It**).
 
