@@ -87,6 +87,11 @@ function AppContent() {
           window.location.hash = '';
           navigate('/');
         }}
+        onForgotPassword={() => {
+          setInvitationError(null);
+          window.location.hash = '';
+          navigate('/?forgot=1');
+        }}
       />
     );
   }

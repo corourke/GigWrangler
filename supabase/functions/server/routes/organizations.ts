@@ -389,7 +389,7 @@ export function registerOrganizations(app: App) {
     }
 
     const origin = c.req.header('origin') || 'http://localhost:3000';
-    const { error: emailError } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
+    const { data: invited, error: emailError } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
       redirectTo: `${origin}/accept-invitation`,
       data: { organization_id: orgId, invited_by: user.id, first_name: first_name || '', last_name: last_name || '' },
     });
@@ -397,7 +397,18 @@ export function registerOrganizations(app: App) {
       log('warn', 'organizations.invitation_email_failed', { err: emailError });
       return c.json({ ...data, email_sent: false, email_error: 'The invitation email could not be sent' });
     }
-    return c.json({ ...data, email_sent: true });
+    // The invitation link signs the person in without a password: mark the account so the app asks
+    // them to choose one before anything else (the same step an Admin-created account gets; PUT
+    // /me/password sets it and clears the mark). A re-sent invitation sets it again.
+    let passwordStepSet = false;
+    if (invited?.user?.id) {
+      const { error: markError } = await supabaseAdmin.auth.admin.updateUserById(invited.user.id, {
+        app_metadata: { ...(invited.user.app_metadata ?? {}), must_change_password: true },
+      });
+      if (markError) log('warn', 'organizations.invitation_password_step_failed', { err: markError });
+      else passwordStepSet = true;
+    }
+    return c.json({ ...data, email_sent: true, password_step_set: passwordStepSet });
   });
 
   // Create a user and add to org (Admin/Manager)

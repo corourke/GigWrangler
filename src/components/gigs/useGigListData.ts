@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getGigExportAggregates, getGigsForOrganization } from '../../services/gig.service';
 import { checkAllConflictsForGigs, type Conflict } from '../../services/conflictDetection.service';
+import { getPrepEntriesForGigs } from '../../services/gigSchedule.service';
+import type { PrepEntry } from '../../utils/prepCalendarItems';
 import { queryKeys, invalidateAfterGigListChange } from '../../lib/queryKeys';
 import type { GigExportAggregates } from '../../services/gig.service';
 import type { Gig } from '../../utils/supabase/types';
 
 const NO_GIGS: Gig[] = [];
 const NO_CONFLICTS: Conflict[] = [];
+const NO_PREP: PrepEntry[] = [];
 const NO_AGGREGATES = new Map<string, GigExportAggregates>();
 
 /** Conflicts are checked for gigs that ended within this many days, and for later ones (#453). */
@@ -34,12 +37,32 @@ export function useGigListData(organizationId: string) {
     staleTime: 0,
   });
 
+  // The Prep schedule entries of the listed gigs (#503), read once per list load: the calendar shows the
+  // ones outside a gig's span, and the conflict flags count them. Non-fatal: without them the calendar
+  // shows only the gigs and the flags only the spans.
+  const loadPrepEntries = async (): Promise<PrepEntry[]> => {
+    const ids = (queryClient.getQueryData<Gig[]>(queryKeys.gigList(organizationId)) ?? NO_GIGS).map((g) => g.id);
+    return ((await getPrepEntriesForGigs(ids).catch((err) => {
+      console.error('Error loading prep entries:', err);
+      return NO_PREP;
+    })) ?? NO_PREP) as PrepEntry[];
+  };
+  const prepQuery = useQuery({
+    queryKey: queryKeys.gigListPrepEntries(organizationId),
+    queryFn: loadPrepEntries,
+    enabled: list.isSuccess && !list.isFetching,
+    staleTime: 0,
+  });
+
   // After the list, and again when the list is refetched. A failed check leaves the list as it is.
   const conflictsQuery = useQuery({
     queryKey: queryKeys.gigListConflicts(organizationId),
     queryFn: async () => {
       const covered = gigsForConflictCheck(queryClient.getQueryData<Gig[]>(queryKeys.gigList(organizationId)) ?? NO_GIGS);
-      return covered.length > 0 ? await checkAllConflictsForGigs(covered, organizationId) : NO_CONFLICTS;
+      if (covered.length === 0) return NO_CONFLICTS;
+      // The same read as the calendar's (one request, shared while it is in flight).
+      const prep = await queryClient.fetchQuery({ queryKey: queryKeys.gigListPrepEntries(organizationId), queryFn: loadPrepEntries, staleTime: 5_000 });
+      return await checkAllConflictsForGigs(covered, organizationId, prep);
     },
     enabled: list.isSuccess && !list.isFetching,
     staleTime: 0,
@@ -86,11 +109,12 @@ export function useGigListData(organizationId: string) {
     /** True until the first conflicts check has finished (the list is already showing). */
     conflictsLoading: !list.isError && conflictsQuery.isPending,
     financialsByGigId: aggregates.data ?? NO_AGGREGATES,
+    prepEntries: prepQuery.data ?? NO_PREP,
     isLoading: list.isPending,
     error,
     reload,
     afterListChange,
     setGigs,
     setConflicts,
-  }), [list.data, list.isPending, list.isError, conflictsQuery.data, conflictsQuery.isPending, aggregates.data, error, reload, afterListChange, setGigs, setConflicts]);
+  }), [list.data, list.isPending, list.isError, conflictsQuery.data, conflictsQuery.isPending, aggregates.data, prepQuery.data, error, reload, afterListChange, setGigs, setConflicts]);
 }

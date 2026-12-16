@@ -185,6 +185,18 @@ describe('AddTeamMemberDialog', () => {
       expect(screen.getByText('Invitation sent!')).toBeInTheDocument();
     });
 
+    it('says so when the invitation went out but the person might not be asked to choose a password (#506)', async () => {
+      vi.mocked(organizationService.inviteUserToOrganization).mockResolvedValue({ invitation: {}, user: {}, email_sent: true, password_step_set: false } as any);
+      render(<AddTeamMemberDialog {...defaultProps} userRole="Admin" />);
+      sendInvite();
+
+      await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+      expect(toast.success).not.toHaveBeenCalled();
+      render(vi.mocked(toast.warning).mock.calls[0][0] as ReactElement);
+      expect(screen.getByText('Invitation sent, but check the password step')).toBeInTheDocument();
+      expect(screen.getByText(/Send the invitation again/)).toBeInTheDocument();
+    });
+
     it('does not claim the invitation was sent when the email failed', async () => {
       vi.mocked(organizationService.inviteUserToOrganization).mockResolvedValue({ invitation: {}, user: {}, email_sent: false });
       render(<AddTeamMemberDialog {...defaultProps} userRole="Admin" />);

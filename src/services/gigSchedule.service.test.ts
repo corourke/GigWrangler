@@ -225,3 +225,50 @@ describe('updateGigScheduleEntries deletes only rows the caller loaded and remov
     consoleError.mockRestore();
   });
 });
+
+describe('schedule entry types are saved and copied (#503)', () => {
+  let mockSupabase: any;
+  const existingId = '11111111-1111-1111-1111-111111111111';
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSupabase = { from: vi.fn() };
+    signIn(mockSupabase, { id: 'user-1', email: 'jane@example.com', user_metadata: {} });
+  });
+
+  it('writes entry_type on an update and an insert, Other when none is given', async () => {
+    const chain = makeChain({ data: [{ id: existingId }], error: null });
+    mockSupabase.from.mockImplementation(() => chain);
+    await updateGigScheduleEntries('gig-1', [
+      { id: existingId, activity_type: 'Rehearsal', entry_type: 'prep', start_time: '2026-09-20T14:00:00.000Z' } as any,
+      { activity_type: 'Doors', start_time: '2026-09-20T18:00:00.000Z' } as any,
+    ]);
+    expect(chain.upsert.mock.calls[0][0][0]).toEqual(expect.objectContaining({ entry_type: 'prep' }));
+    expect(chain.insert.mock.calls[0][0][0]).toEqual(expect.objectContaining({ entry_type: 'other' }));
+  });
+
+  it('copies each entry\'s type when a gig is duplicated', async () => {
+    const { duplicateGigScheduleEntries } = await import('./gigSchedule.service');
+    const chain = makeChain({ data: [
+      { id: 'a', activity_type: 'Rehearsal', entry_type: 'prep', label: null, start_time: '2026-09-20T14:00:00.000Z', end_time: null, act_participant_id: null, sort_order: 0, notes: null },
+    ], error: null });
+    mockSupabase.from.mockImplementation(() => chain);
+    await duplicateGigScheduleEntries('src', 'dst', new Map());
+    expect(chain.insert.mock.calls[0][0][0]).toEqual(expect.objectContaining({ gig_id: 'dst', entry_type: 'prep' }));
+  });
+});
+
+
+describe('getPrepEntriesForGigs (#503)', () => {
+  it('reads the Prep entries of the given gigs, and nothing for no gigs', async () => {
+    const { getPrepEntriesForGigs } = await import('./gigSchedule.service');
+    const chain = makeChain({ data: [{ id: 'p1', gig_id: 'g1', activity_type: 'Rehearsal', start_time: 'x', end_time: null }], error: null });
+    const mockSupabase = { from: vi.fn(() => chain) };
+    signIn(mockSupabase, { id: 'user-1' });
+    expect(await getPrepEntriesForGigs([])).toEqual([]);
+    expect(mockSupabase.from).not.toHaveBeenCalled();
+    expect(await getPrepEntriesForGigs(['g1'])).toEqual([expect.objectContaining({ id: 'p1' })]);
+    expect(mockSupabase.from).toHaveBeenCalledWith('gig_schedule_entries');
+    expect(chain.eq).toHaveBeenCalledWith('entry_type', 'prep');
+    expect(chain.in).toHaveBeenCalledWith('gig_id', ['g1']);
+  });
+});

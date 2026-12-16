@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { entryTypeBadge } from '../../../utils/scheduleEntryTypes';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { queryKeys } from '../../../lib/queryKeys';
@@ -153,7 +154,9 @@ export default function GigPrintSheet({ gig, organization, slots, otherCrew = []
               <table aria-label="Schedule" className={TABLE}>
                 <tbody>
                   {schedule.map((e) => {
-                    const item = e.label || SCHEDULE_ACTIVITY_CONFIG[e.activity_type]?.label || e.activity_type;
+                    const name = e.label || SCHEDULE_ACTIVITY_CONFIG[e.activity_type]?.label || e.activity_type;
+                    const badge = entryTypeBadge((e as any).entry_type, name);
+                    const item = badge ? `${name} (${badge})` : name;
                     const extra = [e.act_participant_id ? actNames[e.act_participant_id] : null, e.notes].filter(Boolean).join(', ');
                     return (
                       <tr key={e.id}>

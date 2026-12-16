@@ -1,14 +1,14 @@
 import { getSupabase } from './base/dataAccess';
 import { handleApiError } from '../utils/api-error-utils';
-import { isNoonUTC } from '../utils/dateUtils';
+import { effectiveRange } from '../utils/effectiveRange';
+import { bestClash, gigWindows, loadPrepContext, prepInfo, withPrepGigs, type Clash, type GigWindow } from './prepWindows';
+import type { PrepEntry } from '../utils/prepCalendarItems';
 import type { OrganizationRole } from '../utils/supabase/types';
 import { assetLabel } from './kit.service';
 import { recordKind } from '../utils/equipmentItems';
 import { loadEquipmentNeeds, needsOf, type ExtraNeeds } from './equipmentNeeds.service';
 import { containersIn, itemNeedRows, lotShortfalls, type GigNeeds, type ItemNeed, type ItemNeedRow, type KitLine, type NeedsContext, type ShortMoment } from '../utils/equipmentNeeds';
 
-const WARNING_BUFFER_MS = 4 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const PARTICIPANT_CONFLICT_ROLES: OrganizationRole[] = ['Venue', 'Act'];
 
 export interface Conflict {
@@ -19,6 +19,8 @@ export interface Conflict {
   start: string;
   end: string;
   details: Record<string, any>;
+  /** Set when the clash is through a Prep window (#503): which side(s) are Prep, with their times. `start`/`end` are then the other gig's clashing Prep window. */
+  prep?: { this_gig?: { start: string; end: string }; other_gig?: { start: string; end: string } };
 }
 
 export interface ConflictResult {
@@ -26,65 +28,7 @@ export interface ConflictResult {
   warnings: Conflict[];
 }
 
-function getTimezoneOffsetMs(date: Date, timeZone: string): number {
-  try {
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-      hour12: false,
-    });
-    const parts = formatter.formatToParts(date);
-    const p: Record<string, string> = {};
-    parts.forEach(part => { p[part.type] = part.value; });
-    const h = p.hour === '24' ? '00' : p.hour;
-    const localStr = `${p.year}-${p.month}-${p.day}T${h}:${p.minute}:${p.second}`;
-    const localDate = new Date(localStr + 'Z');
-    return date.getTime() - localDate.getTime();
-  } catch {
-    return 0;
-  }
-}
-
-/**
- * The time a gig takes up: an all-day gig its whole local day, a timed gig its start to end.
- * allDay is the gig's all_day (A12); without it, a 12:00 UTC start or end counts as all-day, as before.
- */
-export function effectiveRange(start: string, end: string, timezone?: string, allDay?: boolean | null): { effectiveStart: Date; effectiveEnd: Date } {
-  const isDateOnly = typeof allDay === 'boolean' ? allDay : isNoonUTC(start) || isNoonUTC(end);
-  if (isDateOnly) {
-    const d = new Date(start);
-    const calendarDate = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-    const tz = timezone || 'UTC';
-    const midnightLocal = new Date(`${calendarDate}T00:00:00Z`);
-    const offsetMs = getTimezoneOffsetMs(midnightLocal, tz);
-    const effectiveStart = new Date(midnightLocal.getTime() + offsetMs);
-    const effectiveEnd = new Date(effectiveStart.getTime() + 24 * 60 * 60 * 1000 - 1);
-    return { effectiveStart, effectiveEnd };
-  }
-  return { effectiveStart: new Date(start), effectiveEnd: new Date(end) };
-}
-
-function rangesOverlap(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date): boolean {
-  return aStart <= bEnd && aEnd >= bStart;
-}
-
-function classifyOverlap(
-  currentStart: Date,
-  currentEnd: Date,
-  gigStart: Date,
-  gigEnd: Date
-): 'conflict' | 'warning' | null {
-  if (rangesOverlap(currentStart, currentEnd, gigStart, gigEnd)) {
-    return 'conflict';
-  }
-  const warningStart = new Date(currentStart.getTime() - WARNING_BUFFER_MS);
-  const warningEnd = new Date(currentEnd.getTime() + WARNING_BUFFER_MS);
-  if (rangesOverlap(warningStart, warningEnd, gigStart, gigEnd)) {
-    return 'warning';
-  }
-  return null;
-}
+export { effectiveRange };
 
 /** An item that gigs running at the same time together need more of than are free (#184). */
 export interface ItemShort {
@@ -148,10 +92,32 @@ function addContainerUnits(kitIds: readonly string[], ctx: NeedsContext, assetsB
   }
 }
 
-/** A gig's needs with its effective time range, for the peak. */
-function timedNeeds(gig: { id: string; title?: string; start: string; end: string; timezone?: string; all_day?: boolean | null }, needs: ReadonlyMap<string, ItemNeed>): GigNeeds {
-  const { effectiveStart, effectiveEnd } = effectiveRange(gig.start, gig.end, gig.timezone, gig.all_day);
-  return { id: gig.id, title: gig.title ?? 'This gig', start: effectiveStart.getTime(), end: effectiveEnd.getTime(), needs };
+/** A gig's needs in one of its windows (its span, or a Prep window). */
+function windowNeeds(gig: { id: string; title?: string }, needs: ReadonlyMap<string, ItemNeed>, w: GigWindow): GigNeeds {
+  return { id: gig.id, title: gig.title ?? 'This gig', start: w.start.getTime(), end: w.end.getTime(), needs };
+}
+
+/**
+ * The per-item rows for a gig with several windows (a Prep window outside its span): each window is
+ * worked out against the other gigs' windows, and each item takes the window where it needs the most
+ * (the span wins a tie). With one window it is the plain calculation, unchanged (#503).
+ */
+function rowsAcrossWindows(
+  gig: { id: string; title?: string },
+  needs: ReadonlyMap<string, ItemNeed>,
+  windows: readonly GigWindow[],
+  others: readonly GigNeeds[],
+  counts: Parameters<typeof itemNeedRows>[2],
+): ItemNeedRow[] {
+  if (windows.length === 1) return itemNeedRows(windowNeeds(gig, needs, windows[0]), others, counts);
+  const best = new Map<string, ItemNeedRow>();
+  for (const w of windows) {
+    for (const row of itemNeedRows(windowNeeds(gig, needs, w), others, counts)) {
+      const have = best.get(row.itemId);
+      if (!have || row.needed > have.needed) best.set(row.itemId, row);
+    }
+  }
+  return [...best.values()];
 }
 
 /** Kit assignment rows of the given organization only. */
@@ -256,10 +222,13 @@ async function loadNeedsSafely(kitIds: string[], organizationId?: string, extra?
   }
 }
 
-function widenedQueryRange(effectiveStart: Date, effectiveEnd: Date) {
+/** What a clash adds to a conflict entry: the clashing Prep window's times, and which side is Prep (#503). */
+function clashFields(clash: Clash, gig: { start: string; end: string }) {
+  const prep = prepInfo(clash);
   return {
-    queryStart: new Date(effectiveStart.getTime() - WARNING_BUFFER_MS - DAY_MS).toISOString(),
-    queryEnd: new Date(effectiveEnd.getTime() + WARNING_BUFFER_MS + DAY_MS).toISOString(),
+    start: clash.other.prep ? clash.other.start.toISOString() : gig.start,
+    end: clash.other.prep ? clash.other.end.toISOString() : gig.end,
+    ...(prep ? { prep } : {}),
   };
 }
 
@@ -287,31 +256,30 @@ export async function checkStaffConflicts(gigId: string, startTime: string, endT
     const staffUserIds = currentAssignments.map((a: any) => a.user_id);
     const _staffLookup = new Map(currentAssignments.map((a: any) => [a.user_id, a.user]));
 
-    const { effectiveStart: currentStart, effectiveEnd: currentEnd } = effectiveRange(startTime, endTime, timezone, allDay);
-    const { queryStart, queryEnd } = widenedQueryRange(currentStart, currentEnd);
-
-    const { data: candidateGigs, error: candidateError } = await supabase
-      .from('gigs')
-      .select(`
+    const prepCtx = await loadPrepContext(supabase, { id: gigId, start: startTime, end: endTime, timezone, allDay });
+    const { queryStart, queryEnd } = prepCtx;
+    const STAFF_SELECT = `
         id, title, start, end, all_day, timezone,
         staff_slots:gig_staff_slots(
           assignments:gig_staff_assignments(user_id, user:user_id(id, first_name, last_name))
         )
-      `)
-      .neq('id', gigId)
-      .neq('status', 'Cancelled')
+      `;
+    const notThisOrCancelled = (q: any) => q.neq('id', gigId).neq('status', 'Cancelled');
+
+    const { data: baseGigs, error: candidateError } = await notThisOrCancelled(supabase.from('gigs').select(STAFF_SELECT))
       .lte('start', queryEnd)
       .gte('end', queryStart);
 
     if (candidateError) throw candidateError;
+    const candidateGigs = await withPrepGigs(supabase, baseGigs || [], prepCtx, STAFF_SELECT, notThisOrCancelled);
 
     const conflicts: Conflict[] = [];
     const warnings: Conflict[] = [];
 
-    for (const gig of candidateGigs || []) {
-      const { effectiveStart: gigStart, effectiveEnd: gigEnd } = effectiveRange(gig.start, gig.end, gig.timezone, gig.all_day);
-      const level = classifyOverlap(currentStart, currentEnd, gigStart, gigEnd);
-      if (!level) continue;
+    for (const gig of candidateGigs) {
+      const clash = bestClash(prepCtx.currentWindows, prepCtx.windowsOf(gig));
+      if (!clash) continue;
+      const level = clash.level;
 
       const allAssignments = (gig.staff_slots || []).flatMap((slot: any) => slot.assignments || []);
       const matching = allAssignments.filter((a: any) => staffUserIds.includes(a.user_id));
@@ -322,8 +290,7 @@ export async function checkStaffConflicts(gigId: string, startTime: string, endT
         type: 'staff',
         gig_id: gig.id,
         gig_title: gig.title,
-        start: gig.start,
-        end: gig.end,
+        ...clashFields(clash, gig),
         details: {
           conflicting_staff: matching.map((a: any) => ({
             user_id: a.user_id,
@@ -356,29 +323,28 @@ export async function checkParticipantConflicts(gigId: string, startTime: string
 
     const orgIds = activeParticipants.map((p: any) => p.organization_id);
 
-    const { effectiveStart: currentStart, effectiveEnd: currentEnd } = effectiveRange(startTime, endTime, timezone, allDay);
-    const { queryStart, queryEnd } = widenedQueryRange(currentStart, currentEnd);
-
-    const { data: candidateGigs, error: candidateError } = await supabase
-      .from('gigs')
-      .select(`
+    const prepCtx = await loadPrepContext(supabase, { id: gigId, start: startTime, end: endTime, timezone, allDay });
+    const { queryStart, queryEnd } = prepCtx;
+    const PARTICIPANT_SELECT = `
         id, title, start, end, all_day, timezone,
         participants:gig_participants(role, inactive, organization:organization_id(id, name))
-      `)
-      .neq('id', gigId)
-      .neq('status', 'Cancelled')
+      `;
+    const notThisOrCancelled = (q: any) => q.neq('id', gigId).neq('status', 'Cancelled');
+
+    const { data: baseGigs, error: candidateError } = await notThisOrCancelled(supabase.from('gigs').select(PARTICIPANT_SELECT))
       .lte('start', queryEnd)
       .gte('end', queryStart);
 
     if (candidateError) throw candidateError;
+    const candidateGigs = await withPrepGigs(supabase, baseGigs || [], prepCtx, PARTICIPANT_SELECT, notThisOrCancelled);
 
     const conflicts: Conflict[] = [];
     const warnings: Conflict[] = [];
 
-    for (const gig of candidateGigs || []) {
-      const { effectiveStart: gigStart, effectiveEnd: gigEnd } = effectiveRange(gig.start, gig.end, gig.timezone, gig.all_day);
-      const level = classifyOverlap(currentStart, currentEnd, gigStart, gigEnd);
-      if (!level) continue;
+    for (const gig of candidateGigs) {
+      const clash = bestClash(prepCtx.currentWindows, prepCtx.windowsOf(gig));
+      if (!clash) continue;
+      const level = clash.level;
 
       const matchingParticipants = (gig.participants || []).filter((p: any) =>
         PARTICIPANT_CONFLICT_ROLES.includes(p.role) && !p.inactive && orgIds.includes(p.organization?.id)
@@ -391,8 +357,7 @@ export async function checkParticipantConflicts(gigId: string, startTime: string
           type: 'venue',
           gig_id: gig.id,
           gig_title: gig.title,
-          start: gig.start,
-          end: gig.end,
+          ...clashFields(clash, gig),
           details: {
             venue_id: p.organization?.id,
             venue_name: p.organization?.name,
@@ -433,22 +398,20 @@ export async function checkEquipmentConflicts(gigId: string, startTime: string, 
     if (currentGigKits.length === 0 && !adding?.records?.length
       && (await loadLooseSafely(supabase, [gigId], organizationId)).size === 0) return { conflicts: [], warnings: [] };
 
-    const { effectiveStart: currentStart, effectiveEnd: currentEnd } = effectiveRange(startTime, endTime, timezone, allDay);
-    const { queryStart, queryEnd } = widenedQueryRange(currentStart, currentEnd);
-
+    const prepCtx = await loadPrepContext(supabase, { id: gigId, start: startTime, end: endTime, timezone, allDay });
+    const { queryStart, queryEnd } = prepCtx;
     // Not an inner join: a gig with only what was added at pack-out counts too.
-    const { data: candidates, error: candidateError } = await supabase
-      .from('gigs')
-      .select(`
+    const EQUIPMENT_SELECT = `
         id, title, start, end, all_day, timezone,
         kit_assignments:gig_kit_assignments(kit_id, organization_id, kit:kits!inner(id, name))
-      `)
-      .neq('id', gigId)
-      .neq('status', 'Cancelled')
+      `;
+    const notThisOrCancelled = (q: any) => q.neq('id', gigId).neq('status', 'Cancelled');
+    const { data: baseGigs, error: candidateError } = await notThisOrCancelled(supabase.from('gigs').select(EQUIPMENT_SELECT))
       .lte('start', queryEnd)
       .gte('end', queryStart);
 
     if (candidateError) throw candidateError;
+    const candidates = await withPrepGigs(supabase, baseGigs || [], prepCtx, EQUIPMENT_SELECT, notThisOrCancelled);
     const looseByGig = await loadLooseSafely(supabase, [gigId, ...(candidates ?? []).map((g: any) => g.id)], organizationId);
     if (adding?.records?.length) {
       const adds = new Set(adding.records.map((r) => r.asset_id));
@@ -497,16 +460,19 @@ export async function checkEquipmentConflicts(gigId: string, startTime: string, 
     }
 
     // Per item (#184): what this gig and the gigs overlapping it need, against what's free.
-    const levels = new Map(candidateGigs.map((gig: any) => {
-      const { effectiveStart: gigStart, effectiveEnd: gigEnd } = effectiveRange(gig.start, gig.end, gig.timezone, gig.all_day);
-      return [gig.id, classifyOverlap(currentStart, currentEnd, gigStart, gigEnd)];
-    }));
+    const clashes = new Map<string, Clash | null>(candidateGigs.map((gig: any) => [gig.id, bestClash(prepCtx.currentWindows, prepCtx.windowsOf(gig))]));
+    const levels = new Map(candidateGigs.map((gig: any) => [gig.id, clashes.get(gig.id)?.level ?? null]));
     const thisNeeds = needsOf(kitIds, needsData);
     const gigKitIds = (gig: any) => (gig.kit_assignments || []).map((a: any) => a.kit_id as string);
     const overlapping = candidateGigs.filter((gig: any) => levels.get(gig.id) === 'conflict');
-    const rows = itemNeedRows(
-      timedNeeds({ id: gigId, start: startTime, end: endTime, timezone, all_day: allDay }, thisNeeds),
-      overlapping.map((gig: any) => timedNeeds(gig, needsOf(gigKitIds(gig), needsData))),
+    const rows = rowsAcrossWindows(
+      { id: gigId },
+      thisNeeds,
+      prepCtx.currentWindows,
+      overlapping.flatMap((gig: any) => {
+        const n = needsOf(gigKitIds(gig), needsData);
+        return prepCtx.windowsOf(gig).map((w) => windowNeeds(gig, n, w));
+      }),
       needsData.counts,
     );
 
@@ -536,8 +502,7 @@ export async function checkEquipmentConflicts(gigId: string, startTime: string, 
         type: 'equipment',
         gig_id: gig.id,
         gig_title: gig.title,
-        start: gig.start,
-        end: gig.end,
+        ...clashFields(clashes.get(gig.id)!, gig),
         details: { conflicting_kits: matching, items_short: short }
       };
       (level === 'conflict' ? conflicts : warnings).push(entry);
@@ -596,17 +561,16 @@ export async function getEquipmentNeeded(gigId: string, startTime: string, endTi
     const ownKitIds = ofOrg((currentGigKits ?? []) as any[], organizationId).map((a: any) => a.kit_id as string);
     if (ownKitIds.length === 0 && (await loadLooseSafely(supabase, [gigId], organizationId)).size === 0) return { overlapping: 0, rows: [] };
 
-    const { effectiveStart, effectiveEnd } = effectiveRange(startTime, endTime, timezone, allDay);
-    const { queryStart, queryEnd } = widenedQueryRange(effectiveStart, effectiveEnd);
+    const prepCtx = await loadPrepContext(supabase, { id: gigId, start: startTime, end: endTime, timezone, allDay });
+    const { queryStart, queryEnd } = prepCtx;
     // Not an inner join: a gig with only what was added at pack-out counts too.
-    const { data: candidateGigs, error: candidateError } = await supabase
-      .from('gigs')
-      .select('id, title, start, end, all_day, timezone, kit_assignments:gig_kit_assignments(kit_id, organization_id)')
-      .neq('id', gigId)
-      .neq('status', 'Cancelled')
+    const NEEDED_SELECT = 'id, title, start, end, all_day, timezone, kit_assignments:gig_kit_assignments(kit_id, organization_id)';
+    const notThisOrCancelled = (q: any) => q.neq('id', gigId).neq('status', 'Cancelled');
+    const { data: baseGigs, error: candidateError } = await notThisOrCancelled(supabase.from('gigs').select(NEEDED_SELECT))
       .lte('start', queryEnd)
       .gte('end', queryStart);
     if (candidateError) throw candidateError;
+    const candidateGigs = await withPrepGigs(supabase, baseGigs || [], prepCtx, NEEDED_SELECT, notThisOrCancelled);
     const looseByGig = await loadLooseSafely(supabase, [gigId, ...(candidateGigs ?? []).map((g: any) => g.id)], organizationId);
     const looseIds = (id: string) => looseAssignment(id, looseByGig, organizationId).map((a) => a.kit_id);
     const kitIds = [...ownKitIds, ...looseIds(gigId)];
@@ -615,8 +579,8 @@ export async function getEquipmentNeeded(gigId: string, startTime: string, endTi
       .map((gig: any) => ({ ...gig, kit_ids: [...ofOrg(gig.kit_assignments ?? [], organizationId).map((a: any) => a.kit_id as string), ...looseIds(gig.id)] }))
       .filter((gig: any) => {
         if (gig.kit_ids.length === 0) return false;
-        const r = effectiveRange(gig.start, gig.end, gig.timezone, gig.all_day);
-        return rangesOverlap(effectiveStart, effectiveEnd, r.effectiveStart, r.effectiveEnd);
+        // Overlapping through its span or a Prep window, this gig's or the other's.
+        return bestClash(prepCtx.currentWindows, prepCtx.windowsOf(gig))?.level === 'conflict';
       });
 
     const data = await loadEquipmentNeeds(
@@ -624,9 +588,14 @@ export async function getEquipmentNeeded(gigId: string, startTime: string, endTi
       organizationId,
       looseNeeds(looseByGig),
     );
-    const rows = itemNeedRows(
-      timedNeeds({ id: gigId, start: startTime, end: endTime, timezone, all_day: allDay }, needsOf(kitIds, data)),
-      overlapping.map((gig: any) => timedNeeds(gig, needsOf(gig.kit_ids, data))),
+    const rows = rowsAcrossWindows(
+      { id: gigId },
+      needsOf(kitIds, data),
+      prepCtx.currentWindows,
+      overlapping.flatMap((gig: any) => {
+        const n = needsOf(gig.kit_ids, data);
+        return prepCtx.windowsOf(gig).map((w) => windowNeeds(gig, n, w));
+      }),
       data.counts,
     )
       .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name));
@@ -679,7 +648,42 @@ interface GigForConflictCheck {
   status?: string;
 }
 
-export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], organizationId: string): Promise<Conflict[]> {
+/** What a Prep clash adds to the entry for `gig` in the list's flags (#503): its own window if that is Prep, and the counterpart's. */
+function batchFields(gig: { start: string; end: string }, own: GigWindow, counterpart: GigWindow) {
+  const iso = (w: GigWindow) => ({ start: w.start.toISOString(), end: w.end.toISOString() });
+  return {
+    start: own.prep ? own.start.toISOString() : gig.start,
+    end: own.prep ? own.end.toISOString() : gig.end,
+    ...(own.prep || counterpart.prep
+      ? { prep: { ...(counterpart.prep ? { this_gig: iso(counterpart) } : {}), ...(own.prep ? { other_gig: iso(own) } : {}) } }
+      : {}),
+  };
+}
+
+/** Every Prep entry of these gigs in one read (batched only for very long lists); none if it fails. */
+async function readPrepEntries(supabase: any, gigIds: readonly string[]): Promise<PrepEntry[]> {
+  const out: PrepEntry[] = [];
+  try {
+    for (let i = 0; i < gigIds.length; i += 100) {
+      const { data, error } = await supabase
+        .from('gig_schedule_entries')
+        .select('id, gig_id, activity_type, start_time, end_time')
+        .eq('entry_type', 'prep')
+        .in('gig_id', gigIds.slice(i, i + 100));
+      if (error) throw error;
+      out.push(...((data ?? []) as PrepEntry[]));
+    }
+  } catch (err) {
+    console.error('Error reading Prep entries:', err);
+  }
+  return out;
+}
+
+/**
+ * The conflicts among a list of gigs. `prepEntries` are the gigs' Prep entries when the caller already
+ * has them (the gig list reads them once for the calendar too); otherwise they are read here, once.
+ */
+export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], organizationId: string, prepEntries?: readonly PrepEntry[]): Promise<Conflict[]> {
   const activeGigs = gigs.filter(g => !g.status || !EXCLUDED_STATUSES.includes(g.status));
   if (activeGigs.length === 0) return [];
 
@@ -687,6 +691,15 @@ export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], orga
   const gigIds = activeGigs.map(g => g.id);
 
   try {
+    // Each gig's windows: its span, plus the parts of its Prep entries outside it (#503).
+    const prepByGig = new Map<string, PrepEntry[]>();
+    for (const e of prepEntries ?? await readPrepEntries(supabase, gigIds)) {
+      const list = prepByGig.get(e.gig_id) ?? [];
+      list.push(e);
+      prepByGig.set(e.gig_id, list);
+    }
+    const windowsByGig = new Map(activeGigs.map((g) => [g.id, gigWindows({ ...g, timezone: g.timezone, all_day: g.all_day }, prepByGig.get(g.id) ?? [])]));
+
     const [staffData, participantData, kitData, looseByGig] = await Promise.all([
       supabase
         .from('gig_staff_slots')
@@ -788,27 +801,29 @@ export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], orga
         }))
         .filter((k) => k.shared_assets.length > 0);
 
-    // Each gig's rows against every gig overlapping it.
-    const timed = new Map(activeGigs.map((g) => [g.id, timedNeeds(g, needsOf(ownKitIds(g.id), needsData))]));
+    // Each gig's rows against every gig overlapping it (in any of their windows).
+    const needsByGig = new Map(activeGigs.map((g) => [g.id, needsOf(ownKitIds(g.id), needsData)]));
     const rowsByGig = new Map(activeGigs.map((g) => {
-      const t = timed.get(g.id)!;
-      const others = activeGigs.filter((o) => o.id !== g.id).map((o) => timed.get(o.id)!).filter((o) => o.start <= t.end && o.end >= t.start);
-      return [g.id, itemNeedRows(t, others, needsData.counts)];
+      const mine = windowsByGig.get(g.id)!;
+      const others = activeGigs.filter((o) => o.id !== g.id && bestClash(mine, windowsByGig.get(o.id)!)?.level === 'conflict')
+        .flatMap((o) => windowsByGig.get(o.id)!.map((w) => windowNeeds(o, needsByGig.get(o.id)!, w)));
+      return [g.id, rowsAcrossWindows(g, needsByGig.get(g.id)!, mine, others, needsData.counts)];
     }));
     const shortFor = (gigId: string, otherId: string) =>
-      itemsShort(rowsByGig.get(gigId)!, timed.get(gigId)!.needs, otherId, activeGigs.find((g) => g.id === gigId)?.timezone);
+      itemsShort(rowsByGig.get(gigId)!, needsByGig.get(gigId)!, otherId, activeGigs.find((g) => g.id === gigId)?.timezone);
 
     const conflicts: Conflict[] = [];
 
     for (let i = 0; i < activeGigs.length; i++) {
       const gigA = activeGigs[i];
-      const { effectiveStart: aStart, effectiveEnd: aEnd } = effectiveRange(gigA.start, gigA.end, gigA.timezone, gigA.all_day);
 
       for (let j = i + 1; j < activeGigs.length; j++) {
         const gigB = activeGigs[j];
-        const { effectiveStart: bStart, effectiveEnd: bEnd } = effectiveRange(gigB.start, gigB.end, gigB.timezone, gigB.all_day);
-
-        if (!rangesOverlap(aStart, aEnd, bStart, bEnd)) continue;
+        const clash = bestClash(windowsByGig.get(gigA.id)!, windowsByGig.get(gigB.id)!);
+        if (!clash || clash.level !== 'conflict') continue;
+        // Each entry names its own gig's clashing window if that is Prep, and the other side's.
+        const forA = batchFields(gigA, clash.current, clash.other);
+        const forB = batchFields(gigB, clash.other, clash.current);
 
         const staffA = staffByGig.get(gigA.id) || [];
         const staffB_pre = staffByGig.get(gigB.id) || [];
@@ -823,13 +838,13 @@ export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], orga
           conflicts.push({
             level: 'conflict', type: 'staff',
             gig_id: gigB.id, gig_title: gigB.title,
-            start: gigB.start, end: gigB.end,
+            ...forB,
             details: { conflicting_staff: overlappingStaff, other_gig_id: gigA.id, other_gig_title: gigA.title }
           });
           conflicts.push({
             level: 'conflict', type: 'staff',
             gig_id: gigA.id, gig_title: gigA.title,
-            start: gigA.start, end: gigA.end,
+            ...forA,
             details: { conflicting_staff: overlappingStaff, other_gig_id: gigB.id, other_gig_title: gigB.title }
           });
         }
@@ -840,13 +855,13 @@ export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], orga
           conflicts.push({
             level: 'conflict', type: 'venue',
             gig_id: gigB.id, gig_title: gigB.title,
-            start: gigB.start, end: gigB.end,
+            ...forB,
             details: { venue_id: p.org_id, venue_name: p.name, role: p.role, other_gig_id: gigA.id, other_gig_title: gigA.title }
           });
           conflicts.push({
             level: 'conflict', type: 'venue',
             gig_id: gigA.id, gig_title: gigA.title,
-            start: gigA.start, end: gigA.end,
+            ...forA,
             details: { venue_id: p.org_id, venue_name: p.name, role: p.role, other_gig_id: gigB.id, other_gig_title: gigB.title }
           });
         }
@@ -862,7 +877,7 @@ export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], orga
           conflicts.push({
             level: 'conflict', type: 'equipment',
             gig_id: gigB.id, gig_title: gigB.title,
-            start: gigB.start, end: gigB.end,
+            ...forB,
             details: { conflicting_asset_ids: sharedRecordIds, conflicting_kits: kitsSharing(gigB.id, shared), items_short: shortB, other_gig_id: gigA.id, other_gig_title: gigA.title }
           });
         }
@@ -870,7 +885,7 @@ export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], orga
           conflicts.push({
             level: 'conflict', type: 'equipment',
             gig_id: gigA.id, gig_title: gigA.title,
-            start: gigA.start, end: gigA.end,
+            ...forA,
             details: { conflicting_asset_ids: sharedRecordIds, conflicting_kits: kitsSharing(gigA.id, shared), items_short: shortA, other_gig_id: gigB.id, other_gig_title: gigB.title }
           });
         }

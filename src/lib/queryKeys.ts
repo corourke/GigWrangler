@@ -20,6 +20,8 @@ export const queryKeys = {
   gigList: (orgId: string) => ['gigs', orgId, 'list'] as const,
   /** The conflicts among the list's recent and upcoming gigs, loaded after the list (#453). */
   gigListConflicts: (orgId: string) => ['gigs', orgId, 'list', 'conflicts'] as const,
+  /** The Prep schedule entries of the listed gigs, for the calendar (#503). */
+  gigListPrepEntries: (orgId: string) => ['gigs', orgId, 'list', 'prep'] as const,
   /** Per-gig money totals for the list's optional columns and the export. */
   gigAggregates: (orgId: string) => ['gigs', orgId, 'aggregates'] as const,
   gig: (gigId: string) => ['gig', gigId] as const,
@@ -217,6 +219,8 @@ export const queryKeys = {
   pushHideDetails: (userId: string) => ['pushSettings', userId, 'hideDetails'] as const,
   /** The gigs the Today tab chooses from (§3e): Staff's own, or the organization's. */
   todayGigs: (userId: string, orgId: string) => ['todayGigs', userId, orgId] as const,
+  /** The Prep entries of the gigs on the Today tab (#503). */
+  todayPrep: (userId: string, orgId: string, gigIds: readonly string[]) => ['todayPrep', userId, orgId, ...gigIds] as const,
   /** One gig's day-of-show sheet; under gig(gigId), so a change to the gig refreshes it. */
   dayOfShow: (gigId: string) => ['gig', gigId, 'dayOfShow'] as const,
   /** Which of its documents are saved on the phone (size and type by attachment id). */

@@ -39,7 +39,7 @@ first time you sign in with Google, or when you join from an invitation — it
 shows **Welcome to GigWrangler!** and asks you to complete your profile first:
 
 - **First Name** and **Last Name** (required).
-- **Set Password** and **Confirm Password** (required, at least 10 characters).
+- **Set Password** and **Confirm Password** (at least 10 characters), only if you haven't chosen a password yet.
 - Optionally **Phone Number**, **Timezone** and an address.
 
 Select **Continue** to go on.

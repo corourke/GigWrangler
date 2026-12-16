@@ -93,6 +93,32 @@ describe('MobileGigDetail', () => {
     })
   })
 
+  // #518: the phone's schedule shows the day when the entries fall on more than one, as the web page does.
+  describe('schedule days (#518)', () => {
+    const entry = (id: string, activity_type: string, start_time: string, entry_type = 'other') =>
+      ({ id, activity_type, entry_type, start_time, end_time: null, label: null })
+    const open = async (entries: any[]) => {
+      vi.mocked(getGig).mockResolvedValue({ ...mockGig, schedule_entries: entries } as unknown as Awaited<ReturnType<typeof getGig>>)
+      render(<MobileGigDetail gigId="gig-1" onBack={vi.fn()} onViewPackingList={vi.fn()} />)
+      fireEvent.click(await screen.findByRole('button', { name: /Schedule/ }))
+    }
+
+    it('heads each day when an entry (Prep, Travel) falls on an earlier day', async () => {
+      await open([
+        entry('e1', 'Load-In', '2026-07-15T16:00:00Z', 'load_in'),
+        entry('e2', 'Travel', '2026-07-14T13:00:00Z', 'travel'),
+      ])
+      expect(await screen.findByText('Tue, Jul 14')).toBeInTheDocument()
+      expect(screen.getByText('Wed, Jul 15')).toBeInTheDocument()
+    })
+
+    it('shows no day headings when everything is on the gig day', async () => {
+      await open([entry('e1', 'Load-In', '2026-07-15T16:00:00Z'), entry('e2', 'Set', '2026-07-15T23:00:00Z')])
+      await screen.findByText('Load-In')
+      expect(screen.queryByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), /)).not.toBeInTheDocument()
+    })
+  })
+
   // Plan #445 (A1): the day sheet for any gig, from its page.
   for (const role of ['Staff', 'Admin', 'Manager']) {
     it(`offers the Day sheet to ${role}`, async () => {

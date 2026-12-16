@@ -32,4 +32,17 @@ describe('CaptureReceiptButton', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Capture receipt for this gig' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Capture sheet gig-1');
   });
+
+  it('as a labelled button, shows its words and opens the sheet for the gig', async () => {
+    render(<CaptureReceiptButton gigId="gig-1" gigTitle="Spring Show" labelled />);
+    const button = screen.getByRole('button', { name: 'Capture receipt for this gig' });
+    expect(button).toHaveTextContent('Capture receipt');
+    fireEvent.click(button);
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Capture sheet gig-1');
+  });
+
+  it('the icon-only form shows no words', () => {
+    render(<CaptureReceiptButton />);
+    expect(screen.getByRole('button', { name: 'Capture receipt' })).not.toHaveTextContent('Capture receipt');
+  });
 });

@@ -30,7 +30,7 @@ or choose **Print → Packing list** on the gig.
 - **Barcode & QR scanning** — tags and the mobile
   scanner.
 - **[Assigning equipment to a gig](/equipment/assigning-to-a-gig/)** — kit
-  assignments, the gig's equipment table, what's not returned, and write-offs.
+  assignments, the gig's **Assigned Kits** card, what's not returned, and write-offs.
 
 <!-- TODO: 2–3 sentence framing of assets vs kits, and when a rental house vs a
      production company would use each. Plan §4, Prompts 2 & 7. -->

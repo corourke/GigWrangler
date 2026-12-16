@@ -331,6 +331,25 @@ describe('purchase.service', () => {
       expect(mockSupabase.rpc).not.toHaveBeenCalledWith('track_purchase_line_as_equipment', expect.anything());
     });
 
+    it('puts the lot under an item we already have (#516), named as that item', async () => {
+      mockSupabase.then.mockImplementation((onFulfilled: any) => onFulfilled({
+        data: { id: 'line-1', organization_id: 'org-1', quantity: 3, description: 'XLR Cable 25 ft', category: 'Cables', asset_id: null }, error: null,
+      }));
+      mockSupabase.rpc.mockResolvedValue({ data: ['lot-1'], error: null });
+
+      expect(await trackPurchaseLineAsEquipment('line-1', {
+        id: 'item-9', manufacturer_model: 'XLR 25 ft', category: 'Audio cables', type: 'Cable', insurance_class: 'Class B',
+      })).toBe('lot-1');
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('add_purchase_line_units', {
+        p_line_id: 'line-1',
+        p_units: [{
+          organization_id: 'org-1', equipment_item_id: 'item-9', manufacturer_model: 'XLR 25 ft', category: 'Audio cables',
+          type: 'Cable', insurance_class: 'Class B', description: 'XLR Cable 25 ft',
+          serial_number: null, tag_number: null, quantity: 3,
+        }],
+      });
+    });
+
     it('refuses a line that is already tracked', async () => {
       mockSupabase.then.mockImplementation((onFulfilled: any) => onFulfilled({
         data: { id: 'line-1', organization_id: 'org-1', quantity: 1, description: 'Mixer', category: 'Audio', asset_id: 'a-1' }, error: null,

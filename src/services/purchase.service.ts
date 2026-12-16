@@ -232,13 +232,22 @@ export async function importPurchases(
   }
 }
 
+/** An item we already have, to put a tracked line's lot under (#516). */
+export interface TrackUnderItem {
+  id: string;
+  manufacturer_model: string;
+  category: string;
+  type?: string | null;
+  insurance_class?: string | null;
+}
+
 /**
  * Track a purchase line as equipment (#133): one lot of the line's quantity, linked to the
  * line, without changing its tax treatment. Works for lines in a filed (locked) year.
  * Uses add_purchase_line_units, like the purchase screens (#183); the record is named
  * after the line. Returns the new record's id.
  */
-export async function trackPurchaseLineAsEquipment(lineId: string): Promise<string> {
+export async function trackPurchaseLineAsEquipment(lineId: string, existingItem?: TrackUnderItem): Promise<string> {
   try {
     await getCurrentUser();
     const supabase = getSupabase();
@@ -249,10 +258,18 @@ export async function trackPurchaseLineAsEquipment(lineId: string): Promise<stri
     if (error) throw error;
     if (!line) throw new Error('Purchase line not found');
     if (line.asset_id) throw new Error('This line is already tracked as equipment');
+    // Under an item we already have (#516): its identity, so the record agrees with its item.
     const [id] = await addLineUnits(lineId, [{
       organization_id: line.organization_id,
-      manufacturer_model: line.description ?? '',
-      category: line.category ?? '',
+      ...(existingItem
+        ? {
+            equipment_item_id: existingItem.id,
+            manufacturer_model: existingItem.manufacturer_model,
+            category: existingItem.category,
+            type: existingItem.type ?? null,
+            insurance_class: existingItem.insurance_class ?? null,
+          }
+        : { manufacturer_model: line.description ?? '', category: line.category ?? '' }),
       description: line.description ?? null,
       serial_number: null,
       tag_number: null,

@@ -16,6 +16,8 @@ import { passwordLengthError } from '../utils/passwordValidation';
 interface UserProfileCompletionScreenProps {
   user: UserType;
   onProfileCompleted: (updatedUser: UserType) => void;
+  /** False when the person has just chosen a password (an invitation): only the name is asked for. */
+  askPassword?: boolean;
 }
 
 interface FormData {
@@ -42,6 +44,7 @@ interface FormErrors {
 export default function UserProfileCompletionScreen({
   user,
   onProfileCompleted,
+  askPassword = true,
 }: UserProfileCompletionScreenProps) {
   const { refreshProfile } = useAuth();
   const [formData, setFormData] = useState<FormData>({
@@ -103,15 +106,17 @@ export default function UserProfileCompletionScreen({
       if (!formData.first_name?.trim()) validationErrors.general = 'First name is required';
       if (!formData.last_name?.trim()) validationErrors.general = 'Last name is required';
       
-      // Password is mandatory for invitation acceptance flow
-      if (!formData.password) {
-        validationErrors.password = 'Password is required';
-      } else if (passwordLengthError(formData.password)) {
-        validationErrors.password = passwordLengthError(formData.password)!;
-      }
-      
-      if (formData.password !== formData.confirm_password) {
-        validationErrors.confirm_password = 'Passwords do not match';
+      // Password is mandatory for invitation acceptance flow (unless it was just chosen)
+      if (askPassword) {
+        if (!formData.password) {
+          validationErrors.password = 'Password is required';
+        } else if (passwordLengthError(formData.password)) {
+          validationErrors.password = passwordLengthError(formData.password)!;
+        }
+
+        if (formData.password !== formData.confirm_password) {
+          validationErrors.confirm_password = 'Passwords do not match';
+        }
       }
 
       if (Object.keys(validationErrors).length > 0) {
@@ -121,11 +126,12 @@ export default function UserProfileCompletionScreen({
       }
 
       // 2. Update password first
-      if (formData.password) {
+      if (askPassword && formData.password) {
         const { error: passwordError } = await supabase.auth.updateUser({
           password: formData.password
         });
-        if (passwordError) throw passwordError;
+        // Already this password (set another way): nothing to change.
+        if (passwordError && (passwordError as { code?: string }).code !== 'same_password') throw passwordError;
       }
       
       // 3. Normalize form data for profile update (exclude password fields)
@@ -209,7 +215,9 @@ export default function UserProfileCompletionScreen({
                 <User className="w-5 h-5 text-sky-600 flex-shrink-0 mt-0.5" />
                 <div>
                   <p className="text-sm text-sky-900">
-                    Please provide your name and set a password to complete your account setup.
+                    {askPassword
+                      ? 'Please provide your name and set a password to complete your account setup.'
+                      : 'Please provide your name to complete your account setup.'}
                   </p>
                 </div>
               </div>
@@ -256,6 +264,7 @@ export default function UserProfileCompletionScreen({
               </div>
 
               {/* Password Fields */}
+              {askPassword && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="password">Set Password</Label>
@@ -284,6 +293,7 @@ export default function UserProfileCompletionScreen({
                   {errors.confirm_password && <p className="text-xs text-red-500">{errors.confirm_password}</p>}
                 </div>
               </div>
+              )}
 
               {/* Phone Number */}
               <div className="space-y-2">

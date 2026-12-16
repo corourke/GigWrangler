@@ -44,6 +44,10 @@ The bar's color is the gig's status:
 | Light gray | **Cancelled** |
 | Red with a dark outline | The gig has a [conflict](/gigs/conflict-detection/), whatever its status. |
 
+### Prep items
+
+A gig's [**Prep** items](/gigs/schedule/) that reach outside its start and end, such as a rehearsal two days before, also show as items of their own on their days: lighter, with a dashed edge, labelled "*gig name* · *item name*". Select one to open the gig. A Prep item entirely within the gig's start and end adds nothing to the calendar.
+
 Select a gig to open it. On the gig page, the arrow to the left of the title goes
 **Back to Calendar**, which returns to the month or week you were looking at, in the
 same view. The calendar keeps its place while the browser tab is open, even if you

@@ -75,7 +75,7 @@ function profileIncomplete(user: User): boolean {
  */
 export function RequireAuth() {
   const {
-    isLoading, user, setUser, profileLoadError, refreshProfile, mustChangePassword, passwordChanged,
+    isLoading, user, setUser, profileLoadError, refreshProfile, mustChangePassword, passwordChanged, passwordChosen,
     twoFactorPending, twoFactorSetupRequired, twoFactorReminderUntil, twoFactorVerified, logout,
   } = useAuth();
   const signedIn = !!user;
@@ -106,6 +106,7 @@ export function RequireAuth() {
     return (
       <UserProfileCompletionScreen
         user={user}
+        askPassword={!passwordChosen}
         onProfileCompleted={(updatedUser) => {
           // Stay on the requested URL: the deep link renders once the profile is complete.
           setUser(updatedUser);
@@ -219,9 +220,11 @@ export function ResetPasswordRoute() {
  * show the acceptance screen. Surface a clear error if no session establishes.
  */
 export function AcceptInvitationRoute() {
-  const { isLoading, user, organizations, setUser } = useAuth();
+  const { isLoading, user, organizations, setUser, mustChangePassword, passwordChanged, passwordChosen } = useAuth();
   const navigate = useNavigate();
   const [timedOut, setTimedOut] = useState(false);
+  // The invitee chose a password in this visit: the profile step then doesn't ask for it again.
+  const [chosenHere, setChosenHere] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -235,10 +238,17 @@ export function AcceptInvitationRoute() {
   if (isLoading) return <LoadingSpinner />;
 
   if (user) {
+    // An invitation link signs the person in without a password: they choose one first (#506).
+    if (mustChangePassword) {
+      return (
+        <TemporaryPasswordScreen onComplete={() => { setChosenHere(true); passwordChanged(); }} />
+      );
+    }
     if (profileIncomplete(user)) {
       return (
         <UserProfileCompletionScreen
           user={user}
+          askPassword={!passwordChosen && !chosenHere}
           onProfileCompleted={(updatedUser) => setUser(updatedUser)}
         />
       );
@@ -260,6 +270,10 @@ export function AcceptInvitationRoute() {
         onBackToLogin={() => {
           window.history.replaceState({}, '', '/');
           navigate('/');
+        }}
+        onForgotPassword={() => {
+          window.history.replaceState({}, '', '/');
+          navigate('/?forgot=1');
         }}
       />
     );

@@ -11,7 +11,8 @@ import { replaceTemporaryPassword } from '../services/user.service';
 const MIN_LENGTH = 10;
 
 /**
- * An account an Admin created with a password: its owner chooses their own before using the app.
+ * An account that still has to choose its own password before using the app: one an Admin created with a
+ * temporary password, or a person who followed an invitation link (#506).
  */
 export default function TemporaryPasswordScreen({ onComplete }: { onComplete: () => void }) {
   const [password, setPassword] = useState('');
@@ -42,7 +43,7 @@ export default function TemporaryPasswordScreen({ onComplete }: { onComplete: ()
             <Lock className="w-6 h-6 text-white" />
           </div>
           <h1 className="text-sky-900 mb-2">Choose your password</h1>
-          <p className="text-gray-600">Choose your own password: the one you were given was only for your first sign-in.</p>
+          <p className="text-gray-600">Choose a password to sign in with from now on.</p>
         </div>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-1">

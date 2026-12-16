@@ -23,6 +23,28 @@ const askedFor = (need: ItemShort['this_gig']) =>
 const contributors = (i: ItemShort) =>
   [`This gig: ${askedFor(i.this_gig)}`, ...i.others.map((o) => `${o.gig_title}: ${askedFor(o.need)}`)].join(' · ');
 
+const formatTime = (iso: string) => {
+  try { return format(new Date(iso), 'h:mm a'); } catch { return iso; }
+};
+const formatWindow = (w: { start: string; end: string }) => {
+  const sameDay = formatGigDate(w.start).slice(0, 10) === formatGigDate(w.end).slice(0, 10);
+  return `${formatGigDate(w.start)} – ${sameDay ? formatTime(w.end) : formatGigDate(w.end)}`;
+};
+
+/** The sentence that says a clash is through a Prep window, and whose (#503); null for a clash on the gigs' own days. */
+const prepNote = (conflict: Conflict): string | null => {
+  const p = conflict.prep;
+  if (!p) return null;
+  // `other_gig` is the gig the entry is for; `this_gig` the gig it clashes with (the checked gig, or details.other_gig_title in the list).
+  const counterpart = conflict.details.other_gig_title ? `${conflict.details.other_gig_title}'s` : "this gig's";
+  if (p.this_gig && p.other_gig) {
+    return `Clash between Prep times: ${counterpart} (${formatWindow(p.this_gig)}) and ${conflict.gig_title}'s (${formatWindow(p.other_gig)}).`;
+  }
+  if (p.other_gig) return `Clash in ${conflict.gig_title}'s Prep time (${formatWindow(p.other_gig)}).`;
+  if (p.this_gig) return `Clash in ${counterpart} Prep time (${formatWindow(p.this_gig)}).`;
+  return null;
+};
+
 interface ConflictWarningProps {
   conflicts: Conflict[];
   showAsCard?: boolean;
@@ -107,6 +129,7 @@ export function ConflictWarning({
           <Badge variant="outline" className={getConflictColor(conflict.type)}>
             {getConflictLabel(conflict)} Conflict
           </Badge>
+          {conflict.prep && <Badge variant="outline" className="border-sky-300 bg-sky-50 text-sky-800">Prep</Badge>}
           <span className="text-sm font-medium text-gray-900 truncate">
             {conflict.gig_title}
             {conflict.start ? ` (${formatGigDate(conflict.start)})` : ''}
@@ -136,6 +159,7 @@ export function ConflictWarning({
             {formatConflictDetails(conflict)}
           </p>
         )}
+        {prepNote(conflict) && <p className="text-xs text-gray-500 mb-2">{prepNote(conflict)}</p>}
         <div className="flex items-center gap-2">
           {onViewGig && (
             <Button
@@ -184,6 +208,7 @@ export function ConflictWarning({
               <span className="text-sm">
                 <strong>{conflict.gig_title}</strong>
                 {conflict.start ? ` (${formatGigDate(conflict.start)})` : ''} - {formatConflictDetails(conflict)}
+                {prepNote(conflict) && ` · Prep: ${(prepNote(conflict) as string).replace(/^Clash/, 'clash')}`}
               </span>
               {onViewGig && (
                 <Button

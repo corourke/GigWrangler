@@ -911,6 +911,7 @@ export type Database = {
           activity_type: string
           created_at: string
           end_time: string | null
+          entry_type: string
           gig_id: string
           id: string
           label: string | null
@@ -924,6 +925,7 @@ export type Database = {
           activity_type: string
           created_at?: string
           end_time?: string | null
+          entry_type?: string
           gig_id: string
           id?: string
           label?: string | null
@@ -937,6 +939,7 @@ export type Database = {
           activity_type?: string
           created_at?: string
           end_time?: string | null
+          entry_type?: string
           gig_id?: string
           id?: string
           label?: string | null
@@ -2384,6 +2387,14 @@ export type Database = {
       add_purchase_line_units: {
         Args: { p_line_id: string; p_units: Json[] }
         Returns: string[]
+      }
+      delete_equipment_item: {
+        Args: { p_item_id: string }
+        Returns: undefined
+      }
+      move_equipment_to_item: {
+        Args: { p_asset_id: string; p_item_id: string }
+        Returns: undefined
       }
       asset_depreciated_line_date: {
         Args: { p_asset: string }

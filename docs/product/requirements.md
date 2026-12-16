@@ -236,7 +236,10 @@ Many gigs involve multiple acts performing at scheduled times, plus logistical a
 - A gig can have multiple schedule entries, each with a type, start time, end time, and optional notes.
 - Schedule entries are stored in a separate `gig_schedule_entries` table — participants define who is involved, schedule entries define when things happen.
 - **Schedule items**: free text. The UI offers the defaults Load-In, Act Arrival, Soundcheck, Doors, Set, Load-Out and Return (Set and Soundcheck can be linked to an act participant), and any custom item can be added (#12).
-- Schedule entry times must fall within the gig's start/end window.
+- **Entry type**: each entry also has a required type: Prep (equipment check, rehearsal), Travel, Load-in, Soundcheck, Show, Load-out or Other (the default; existing entries are Other). Picking a stock item name pre-selects its type. The type is stored in `gig_schedule_entries.entry_type` (#503).
+- **What a gig's start and end mean**: the on-site span for the show *including travel time*. Start is when the crew and gear depart or are first due; end is when load-out is done and travel back is finished.
+- **Stretching the gig**: the type alone decides. A time outside the gig's start/end moves the start or end to include it for every type except **Prep**, which never changes them (not for all-day gigs, which are never changed). There is no per-entry setting.
+- **Prep entries outside the span** (#503, #511): shown as separate, lighter items on their own days in the calendar, labelled with the gig's name and the entry's name. They reserve the gig's equipment and assigned people for their window: the staff, venue/act and equipment conflict checks, the Availability check and the gig list's conflict flags all treat a gig as taking up its start-to-end span plus the parts of its Prep entries outside it, and a clash through a Prep window is labelled Prep. A Prep entry on a cancelled gig, or on a gig an organization is Inactive on, follows the gig's own rules. The phone's Today tab lists today's Prep entries as "Prep: {entry} · {gig}".
 
 **Act Time Slots**:
 - Acts added as gig participants can each have a scheduled performance time via a Set-type schedule entry.
