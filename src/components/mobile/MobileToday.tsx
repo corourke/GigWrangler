@@ -7,7 +7,8 @@ import { Button } from '../ui/button';
 import { cn } from '../ui/utils';
 import { OfflineBadge } from './OfflineBadge';
 import { useIsOffline } from './useIsOffline';
-import { useDayOfShowSheet, useTodayGigs } from './useDayOfShowData';
+import { useDayOfShowSheet, useTodayGigs, useTodayPrep } from './useDayOfShowData';
+import { prepCalendarItems, type PrepGig } from '../../utils/prepCalendarItems';
 import DaySheetGigPicker from './DaySheetGigPicker';
 import NeedsYou from './NeedsYou';
 import { pickTodayGigs } from '../../utils/todayGig';
@@ -45,6 +46,14 @@ export default function MobileToday({ onViewGigDetail, onOpenDaySheet }: MobileT
   const cards = today.length > 0 ? today : next ? [next] : [];
   const shown = new Set(cards.map((g) => g.id));
   const now = Date.now();
+  // Prep entries outside their gig's span that fall on today (in the gig's own time zone): "Prep: name · gig" (#503).
+  const prepQuery = useTodayPrep({ userId: user?.id, orgId: selectedOrganization?.id, gigIds: gigs.map((g) => g.id) });
+  const dayKey = (iso: string | Date, tz?: string) =>
+    formatInTimeZone(typeof iso === 'string' ? iso : iso.toISOString(), tz, { year: 'numeric', month: '2-digit', day: '2-digit' });
+  const prepToday = prepCalendarItems(gigs as PrepGig[], prepQuery.data ?? [])
+    .map((item) => ({ item, gig: gigs.find((g) => g.id === item.gigId)! }))
+    .filter(({ item, gig }) => gig.status !== 'Cancelled' && dayKey(item.start, gig.timezone || undefined) === dayKey(new Date(now).toISOString(), gig.timezone || undefined))
+    .sort((a, b) => a.item.start.getTime() - b.item.start.getTime());
   const thisWeek = gigs
     .filter((g) => !shown.has(g.id) && g.status !== 'Cancelled' && new Date(g.start).getTime() > now)
     .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
@@ -90,6 +99,23 @@ export default function MobileToday({ onViewGigDetail, onOpenDaySheet }: MobileT
           <button type="button" onClick={() => setPicking(true)} className="w-full text-sm font-medium text-primary py-1">
             Choose another gig
           </button>
+        )}
+
+        {prepToday.length > 0 && (
+          <section aria-labelledby="today-prep">
+            <h2 id="today-prep" className={cn(SECTION_TITLE, 'mb-2')}>Prep today</h2>
+            <ul aria-labelledby="today-prep" className="rounded-lg border border-border divide-y divide-border/50 bg-background">
+              {prepToday.map(({ item, gig }) => (
+                <li key={item.id}>
+                  <button type="button" onClick={() => onViewGigDetail(gig.id)} className="w-full text-left px-3 py-2.5 flex items-center gap-3 active:bg-muted">
+                    <span className="w-20 shrink-0 text-xs font-semibold text-muted-foreground">{formatTimeDisplay(item.start.toISOString(), gig.timezone || undefined)}</span>
+                    <span className="flex-1 min-w-0 text-sm truncate">{`Prep: ${item.entryName} · ${gig.title}`}</span>
+                    <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         <NeedsYou onViewGigDetail={onViewGigDetail} weekGigs={gigsQuery.data} />
