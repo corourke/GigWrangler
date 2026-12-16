@@ -15,13 +15,14 @@ The schedule is the gig's run of day: load-in, soundcheck, doors, sets and load-
 
 A new gig's schedule starts with seven empty rows: **Load-In**, **Act Arrival**, **Soundcheck**, **Doors**, **Set**, **Load-Out** and **Return**. A row only saves once it has a start time and an item name, so rows you leave without a time are simply not kept.
 
-![The When & schedule card in edit mode: start and end date and time, time zone, and a table of Load-In, Soundcheck, Doors, Set and Load-Out with dates, times, act and notes, above Add custom item](../../../assets/screenshots/gigs/schedule-editor.png)
+![The When & schedule card in edit mode: start and end date and time, time zone, and a table of Load-In, Soundcheck, Doors, Set and Load-Out with dates, times, their types (Load-in, Soundcheck, Other, Show, Load-out), act and notes, above Add custom item](../../../assets/screenshots/gigs/schedule-editor.png)
 
 Each row has these columns:
 
 - **Date**: the day of the item. Use it for multi-day gigs. New rows copy the date of the row above.
 - **Start** and **End**: wall-clock times in the gig's time zone. If **End** is at or before **Start**, GigWrangler treats it as the next day, which suits a late load-out.
 - **Item**: type any name, or start typing to pick one of the suggestions above.
+- **Type**: what kind of entry it is: **Prep** (such as an equipment check or a rehearsal), **Travel**, **Load-in**, **Soundcheck**, **Show**, **Load-out** or **Other**. Picking a suggested item sets it for you: **Load-In** is Load-in, **Act Arrival** and **Return** are Travel, **Soundcheck** is Soundcheck, **Set** is Show, **Load-Out** is Load-out and **Doors** is Other. For a name of your own, choose the type yourself; a custom row starts as Other. Entries made before types existed are Other.
 - **Act**: choose which act the item belongs to. The list shows the gig's **Act** participants, so [add the act as a participating organization](/gigs/participating-organizations/) first. Leave it at **—** for items that aren't tied to one act.
 - **Notes**: free text, shown beside the item when someone views the gig.
 
@@ -39,7 +40,7 @@ Saved items are ordered by start time. The table keeps your order on screen unti
 
 Schedule times are always shown in the gig's **Timezone**. If you change the timezone in the **When & schedule** card, each item keeps the same moment in time and the table shows it in the new zone.
 
-If you schedule an item before the gig's start or after its end, GigWrangler moves the gig's start or end to include it. This doesn't happen for **All day** gigs.
+A gig's start and end cover its whole time on the road: from when the crew or gear leaves, or is first due, to when load-out is done and everyone is back. So if you schedule an item before the gig's start or after its end, GigWrangler moves the gig's start or end to include it. **Prep** items are the exception: an equipment check or rehearsal days before never moves the gig. Nothing moves for **All day** gigs. On the [calendar](/gigs/calendar-view/#prep-items), a Prep item outside the gig's start and end shows on its own day.
 
 ## Overlap warnings
 
@@ -47,9 +48,11 @@ When two items for the same act overlap, both rows turn orange and show a warnin
 
 ## Viewing the schedule
 
-In the **Schedule** card each item shows its start (and end) time, its name, and then the act and notes. Items are grouped by day when the gig runs over more than one, and the card's heading shows the days and the time zone. A gig with no items shows "No schedule yet".
+In the **Schedule** card each item shows its start (and end) time, its name with its type in a small label, such as **Prep**, and then the act and notes. The label is left out for **Other**, and where it would only repeat the name, as for **Soundcheck**. The printed gig sheet shows the type in brackets, such as "Rehearsal (Prep)". Items are grouped by day when the gig runs over more than one, and the card's heading shows the days and the time zone. A gig with no items shows "No schedule yet".
 
-On a phone, the gig detail has a collapsible **Schedule** section with the item count. It lists each time, item name and act.
+On a phone, the gig detail has a collapsible **Schedule** section with the item count. It lists each time, item name with its type label, and act.
+
+Duplicating a gig copies each item's type.
 
 ## Related
 

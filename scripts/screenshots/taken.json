@@ -455,9 +455,9 @@
       "src/components/gig/GigScheduleEditor.tsx",
       "src/components/gig/basicInfo/GigBasicInfoFields.tsx"
     ],
-    "anchor": "2026-10-07",
-    "taken": "2026-10-10",
-    "appCommit": "0122c92"
+    "anchor": "2026-12-15",
+    "taken": "2026-12-16",
+    "appCommit": "ebb4a1cb"
   },
   "gigs/staffing-assignments": {
     "page": "gigs/staffing-and-participants.md",
