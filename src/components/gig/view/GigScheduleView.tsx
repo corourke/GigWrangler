@@ -3,6 +3,7 @@ import { formatInTimeZone } from '../../../utils/dateUtils';
 import type { GigScheduleEntry } from '../../../utils/supabase/types';
 import GigSection from './GigSection';
 import { entryTypeBadge } from '../../../utils/scheduleEntryTypes';
+import { scheduleByDay } from '../../../utils/scheduleDays';
 
 
 interface GigScheduleViewProps {
@@ -13,14 +14,13 @@ interface GigScheduleViewProps {
 }
 
 const time = (iso: string, tz?: string) => formatInTimeZone(iso, tz, { hour: 'numeric', minute: '2-digit', hour12: true });
-const day = (iso: string, tz?: string) => formatInTimeZone(iso, tz, { weekday: 'short', month: 'short', day: 'numeric' });
 const tzName = (iso: string, tz?: string) =>
   formatInTimeZone(iso, tz, { timeZoneName: 'short' }).split(' ').pop() ?? '';
 
 /** Read-only run of show (#12): one dense row per item, grouped by day in the gig's time zone. */
 export default function GigScheduleView({ entries, timeZone, actNames = {} }: GigScheduleViewProps) {
-  const sorted = [...entries].sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
-  const days = [...new Set(sorted.map((e) => day(e.start_time, timeZone)))];
+  const { rows, days } = scheduleByDay(entries, timeZone);
+  const sorted = rows.map((r) => r.entry);
 
   return (
     <GigSection
@@ -32,16 +32,15 @@ export default function GigScheduleView({ entries, timeZone, actNames = {} }: Gi
       ) : (
         <table className="w-full text-sm">
           <tbody>
-            {sorted.map((e, i) => {
-              const newDay = days.length > 1 && (i === 0 || day(sorted[i - 1].start_time, timeZone) !== day(e.start_time, timeZone));
+            {rows.map(({ entry: e, dayHeading }) => {
               const name = e.label || SCHEDULE_ACTIVITY_CONFIG[e.activity_type]?.label || e.activity_type;
               const badge = entryTypeBadge(e.entry_type, name);
               const who = [e.act_participant_id ? actNames[e.act_participant_id] : null, e.notes].filter(Boolean).join(' · ');
               return [
-                newDay ? (
+                dayHeading ? (
                   <tr key={`${e.id}-day`}>
                     <td colSpan={3} className="pt-2 pb-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                      {day(e.start_time, timeZone)}
+                      {dayHeading}
                     </td>
                   </tr>
                 ) : null,
