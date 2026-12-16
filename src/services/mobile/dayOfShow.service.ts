@@ -40,7 +40,7 @@ export interface DayOfShowPlace {
 export interface DayOfShowScheduleEntry {
   id: string;
   activity_type: string;
-  /** The entry's type (#501); absent on sheets saved before types. */
+  /** The entry's type (#503); absent on sheets saved before types. */
   entry_type?: string | null;
   label?: string | null;
   start_time: string;

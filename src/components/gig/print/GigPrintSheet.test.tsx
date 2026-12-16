@@ -200,7 +200,7 @@ describe('GigPrintSheet: other organizations\' crew (#466)', () => {
   });
 });
 
-describe('GigPrintSheet entry types (#501)', () => {
+describe('GigPrintSheet entry types (#503)', () => {
   it('marks a Prep entry with its type in the schedule', async () => {
     const withPrep = { ...gig, schedule_entries: [
       ...gig.schedule_entries,

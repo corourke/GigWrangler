@@ -93,7 +93,7 @@ describe('buildDayOfShowSheet', () => {
     expect(sheet.documents).toEqual([{ id: 'att-1', file_name: 'stage-plot.pdf', file_path: 'org/att-1.pdf' }]);
   });
 
-  it('carries each entry\'s type, so the phone can label it (#501)', () => {
+  it('carries each entry\'s type, so the phone can label it (#503)', () => {
     const sheet = buildDayOfShowSheet({ ...GIG, schedule_entries: [{ ...(GIG as any).schedule_entries[0], entry_type: 'prep' }] } as any, CONTACTS as any, DOCS, 1000);
     expect(sheet.schedule[0].entry_type).toBe('prep');
   });

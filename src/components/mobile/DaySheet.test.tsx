@@ -89,7 +89,7 @@ describe('The day sheet (DaySheet, via MobileDaySheet)', () => {
     expect(screen.getByText('stage-plot.pdf')).toBeInTheDocument()
   })
 
-  it('labels an entry with its type when it has a useful one (#501)', async () => {
+  it('labels an entry with its type when it has a useful one (#503)', async () => {
     vi.mocked(loadDayOfShowSheet).mockImplementation(async (id: string) => {
       const base = sheetFor([TODAY].find((g) => g.id === id) ?? gig(id, '2026-11-12T22:00:00Z', '2026-11-13T02:00:00Z'))
       return { ...base, schedule: [{ ...base.schedule[0], activity_type: 'Rehearsal', entry_type: 'prep' }, { ...base.schedule[1], entry_type: 'other' }] } as any

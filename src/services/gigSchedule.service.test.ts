@@ -226,7 +226,7 @@ describe('updateGigScheduleEntries deletes only rows the caller loaded and remov
   });
 });
 
-describe('schedule entry types are saved and copied (#501)', () => {
+describe('schedule entry types are saved and copied (#503)', () => {
   let mockSupabase: any;
   const existingId = '11111111-1111-1111-1111-111111111111';
   beforeEach(() => {

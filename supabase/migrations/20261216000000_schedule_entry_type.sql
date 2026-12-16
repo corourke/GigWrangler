@@ -1,4 +1,4 @@
--- Typed schedule entries (#501): each entry keeps its free-text name (activity_type) and gets a
+-- Typed schedule entries (#503): each entry keeps its free-text name (activity_type) and gets a
 -- type. The type alone decides whether the entry stretches the gig's start and end (Prep never
 -- does). Existing rows are 'other' through the default, so nothing changes for existing gigs.
 --

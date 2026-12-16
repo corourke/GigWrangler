@@ -176,7 +176,7 @@ describe('GigScheduleEditor deletes only rows it loaded (#92)', () => {
   });
 });
 
-// A gig's start/end and typed schedule entries (#501): the type is chosen per entry.
+// A gig's start/end and typed schedule entries (#503): the type is chosen per entry.
 describe('GigScheduleEditor entry types', () => {
   const typeOf = (row: HTMLElement) => (within(row).getByLabelText('Type') as HTMLSelectElement).value;
 

@@ -1,7 +1,7 @@
 export interface ScheduleTimes {
   start_time: string;
   end_time?: string | null;
-  /** Prep never stretches the gig; any other type (or none, before types) does (#501). */
+  /** Prep never stretches the gig; any other type (or none, before types) does (#503). */
   entry_type?: string | null;
 }
 
@@ -13,7 +13,7 @@ const ms = (iso: string | null | undefined) => {
 /**
  * The gig window widened to cover every schedule item (#12): an item before
  * the gig's start moves the start back; an item (or its end) after the gig's
- * end moves the end out. Prep entries never widen it (#501): the gig's start
+ * end moves the end out. Prep entries never widen it (#503): the gig's start
  * and end are the on-site span including travel. All-day gigs are never
  * changed. Returns null when nothing needs to move.
  */

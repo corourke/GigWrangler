@@ -1,5 +1,5 @@
 /**
- * A schedule entry's type (#501): the type alone decides whether the entry stretches the gig's
+ * A schedule entry's type (#503): the type alone decides whether the entry stretches the gig's
  * start and end (Prep never does). The entry's name stays free text.
  */
 export const SCHEDULE_ENTRY_TYPES = [
