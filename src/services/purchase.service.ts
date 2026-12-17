@@ -3,7 +3,7 @@ import { getSupabase, getCurrentUser, listRecords, createRecord, updateRecord, d
 import type { DbPurchase, PurchaseWithItems, DbGigFinancial, DbAsset } from '../utils/supabase/types';
 import type { LineUnitInput } from '../utils/lineUnits';
 import type { PurchaseToSave } from '../utils/csvAssetImportPlan';
-import { itemMatchKey } from '../utils/equipmentItems';
+import { itemMatchKey, ITEM_EMBED, withItemFields } from '../utils/equipmentItems';
 import { toFinCategory } from '../utils/supabase/constants';
 import { toDateInTimeZone } from '../utils/dateUtils';
 import { toDateKey } from '../utils/moneyFlow';
@@ -72,11 +72,11 @@ export async function getPurchaseWithDetails(purchaseId: string): Promise<Purcha
       result.items = items || [];
 
       const { data: assets, error: assetsError } = await supabase.from('assets')
-        .select('*')
+        .select(`*, ${ITEM_EMBED}`)
         .eq('purchase_id', purchaseId);
 
       if (assetsError) throw assetsError;
-      result.assets = assets || [];
+      result.assets = (assets || []).map(withItemFields);
     }
 
     // 3. Get attachments

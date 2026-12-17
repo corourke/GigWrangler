@@ -72,7 +72,32 @@ describe('asset.service', () => {
 
       await getAssets('org-1', { category: 'Microphone' });
 
-      expect(chain.eq).toHaveBeenCalledWith('category', 'Microphone');
+      // The category is the item's (#529).
+      expect(chain.eq).toHaveBeenCalledWith('item.category', 'Microphone');
+      expect(chain.select).toHaveBeenCalledWith(expect.stringContaining('equipment_items!inner('));
+    });
+
+    it('shows each record with its item\'s name, sorted by it', async () => {
+      const chain = makeChain({ data: [
+        { id: 'b', manufacturer_model: 'old', item: { manufacturer_model: 'Zeta mic', category: 'Audio' } },
+        { id: 'a', manufacturer_model: 'old', item: { manufacturer_model: 'Alpha mic', category: 'Audio' } },
+      ], error: null });
+      mockSupabase.from.mockReturnValue(chain);
+
+      const result = await getAssets('org-1');
+
+      expect(result.map((r: any) => r.manufacturer_model)).toEqual(['Alpha mic', 'Zeta mic']);
+    });
+
+    it('searches the item\'s name and notes, and the record\'s serial number', async () => {
+      const items = makeChain({ data: [{ id: 'item-1' }], error: null });
+      const records = makeChain({ data: [], error: null });
+      mockSupabase.from.mockImplementation((t: string) => (t === 'equipment_items' ? items : records));
+
+      await getAssets('org-1', { search: 'sm58' });
+
+      expect(items.or).toHaveBeenCalledWith('manufacturer_model.ilike.%sm58%,description.ilike.%sm58%');
+      expect(records.or).toHaveBeenCalledWith('serial_number.ilike.%sm58%,equipment_item_id.in.(item-1)');
     });
 
     it('applies insurance_added filter when true', async () => {
@@ -122,6 +147,19 @@ describe('asset.service', () => {
   });
 
   describe('getDistinctAssetValues', () => {
+    // #529: category and type are the item's; the vendor is the record's.
+    it('reads category and type from the items, and the vendor from the records', async () => {
+      const chain = makeChain({ data: [], error: null });
+      mockSupabase.from.mockReturnValue(chain);
+      await getDistinctAssetValues('org-1', 'category');
+      expect(mockSupabase.from).toHaveBeenLastCalledWith('equipment_items');
+      await getDistinctAssetValues('org-1', 'type', 'Audio');
+      expect(mockSupabase.from).toHaveBeenLastCalledWith('equipment_items');
+      expect(chain.eq).toHaveBeenCalledWith('category', 'Audio');
+      await getDistinctAssetValues('org-1', 'vendor');
+      expect(mockSupabase.from).toHaveBeenLastCalledWith('assets');
+    });
+
     it('returns sorted unique category values', async () => {
       const rawData = [
         { category: 'Microphone' },

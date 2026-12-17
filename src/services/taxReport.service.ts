@@ -4,6 +4,7 @@
  * serves every year and report; utils/taxReports does the counting.
  */
 import { getSupabase, getCurrentUser, fetchAllPages } from './base/dataAccess';
+import { withItemFields } from '../utils/equipmentItems';
 import type {
   ReportPurchaseLine, ReportGigRow, ReportExpenseCategory, ScheduleCLineLabel,
 } from '../utils/taxReports';
@@ -55,11 +56,11 @@ export async function getTaxReportData(organizationId: string): Promise<TaxRepor
       if (error) throw error;
       return ((data ?? []) as { name: string }[]).map(r => r.name);
     })(),
-    fetchAllPages<ReportAsset>((from, to) => supabase.from('assets')
-      .select('id, manufacturer_model, description, category, acquisition_date, item_cost, status, retired_on, recovery_period, purchase_line_id, quantity, liquidation_amt, serial_number, tag_number, equipment_item_id, written_off_from')
+    fetchAllPages<ReportAsset>((from, to) => (supabase.from('assets') as any)
+      .select('id, item:equipment_items(manufacturer_model, description, category), acquisition_date, item_cost, status, retired_on, recovery_period, purchase_line_id, quantity, liquidation_amt, serial_number, tag_number, equipment_item_id, written_off_from')
       .eq('organization_id', organizationId)
       .order('id')
-      .range(from, to)),
+      .range(from, to)).then((rows) => rows.map(withItemFields)),
     fetchAllPages<ReportInvoice>((from, to) => supabase.from('purchases')
       .select('id, purchase_date, vendor, description, total_inv_amount')
       .eq('organization_id', organizationId)
