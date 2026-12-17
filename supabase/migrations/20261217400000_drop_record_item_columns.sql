@@ -656,6 +656,26 @@ BEGIN
    WHERE id = p_asset_id;
 END $function$;
 
+-- An item's category change re-derives the default recovery period for its depreciated records that
+-- have none (the Stage A copy did this as a side effect). A period already set is never changed here.
+CREATE OR REPLACE FUNCTION public.equipment_items_refresh_recovery_periods()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_period smallint := public.equipment_category_recovery_period(NEW.organization_id, NEW.category);
+BEGIN
+  IF v_period IS NOT NULL THEN
+    UPDATE public.assets a SET recovery_period = v_period
+     WHERE a.equipment_item_id = NEW.id AND a.recovery_period IS NULL
+       AND public.asset_depreciated_line_date(a.id) IS NOT NULL;
+  END IF;
+  RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.equipment_items_refresh_recovery_periods() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER equipment_items_refresh_recovery_periods
+  AFTER UPDATE OF category ON public.equipment_items
+  FOR EACH ROW WHEN (NEW.category IS DISTINCT FROM OLD.category)
+  EXECUTE FUNCTION public.equipment_items_refresh_recovery_periods();
+
 -- 5. The columns go -------------------------------------------------------------------------------------------
 DROP INDEX IF EXISTS public.idx_assets_category;
 ALTER TABLE public.assets
