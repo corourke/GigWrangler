@@ -51,6 +51,19 @@ describe('AssetDetailScreen page header (#39, #182)', () => {
     expect(await screen.findByText('Lot of 20')).toBeInTheDocument()
   })
 
+  // Per-lot notes: the record's own notes show beside the item's, each labelled.
+  it('shows the lot\'s own notes beside the item\'s notes', async () => {
+    vi.mocked(getAsset).mockResolvedValue({
+      id: 'asset-1', equipment_item_id: 'item-1', manufacturer_model: 'XLR Cable', category: 'Audio', status: 'Active', quantity: 20,
+      description: 'Left spool, 50 ft', item_notes: 'Balanced, 3-pin',
+    } as any)
+    render(<AssetDetailScreen {...props} />)
+    expect(await screen.findByText('Left spool, 50 ft')).toBeInTheDocument()
+    expect(screen.getByText('Balanced, 3-pin')).toBeInTheDocument()
+    expect(screen.getByText('Item notes')).toBeInTheDocument()
+    expect(screen.getByText('Notes')).toBeInTheDocument()
+  })
+
   it('keeps Back in the same place when the asset fails to load', async () => {
     vi.mocked(getAsset).mockRejectedValue(new Error('Asset not found.'))
     render(<AssetDetailScreen {...props} />)

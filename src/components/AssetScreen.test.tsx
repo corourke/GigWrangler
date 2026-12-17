@@ -172,6 +172,28 @@ describe('AssetScreen', () => {
     vi.mocked(svc.getAsset).mockResolvedValue({} as any)
   })
 
+  // Per-lot notes: the record's own notes are editable on the unit/lot form and save to the record.
+  it('editing a lot: its own Notes show, can be changed, and save to the record', async () => {
+    const svc = await import('../services/asset.service')
+    vi.mocked(svc.getAsset).mockResolvedValue({
+      id: 'l1', organization_id: 'org-1', equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio',
+      description: 'Left spool', item_notes: 'Item notes', quantity: 4, status: 'Active', acquisition_date: '2026-03-01',
+    } as any)
+    vi.mocked(svc.updateAsset).mockClear().mockResolvedValue({} as any)
+    const ue = userEvent.setup()
+    render(<AssetScreen {...mockProps} assetId="l1" />)
+    const notes = await screen.findByLabelText('Notes')
+    expect(notes).toHaveValue('Left spool')
+    await ue.clear(notes)
+    await ue.type(notes, 'Right spool')
+    await ue.click(screen.getByRole('button', { name: 'Update Lot' }))
+    await waitFor(() => expect(svc.updateAsset).toHaveBeenCalled())
+    const data = vi.mocked(svc.updateAsset).mock.calls.at(-1)![1] as Record<string, unknown>
+    expect(data.description).toBe('Right spool')
+    expect(data).not.toHaveProperty('item_notes')
+    vi.mocked(svc.getAsset).mockResolvedValue({} as any)
+  })
+
   it('editing a unit: a refused move shows why and saves nothing else', async () => {
     const svc = await import('../services/asset.service')
     const items = await import('../services/equipmentItem.service')
@@ -392,6 +414,19 @@ describe('AssetScreen', () => {
       await waitFor(() => expect(createAssets).toHaveBeenCalledWith([expect.objectContaining({
         equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio', tag_number: 'DSL-0107', quantity: 1,
       })]))
+    })
+
+    it('a lot added with Notes saves them on the record', async () => {
+      const ue = userEvent.setup()
+      const { createAssets } = await import('../services/asset.service')
+      vi.mocked(createAssets).mockClear()
+      render(<AssetScreen {...mockProps} itemId="item-k12" />)
+      await screen.findByText('Audio · Speaker, Powered, Full-Range · Class B')
+      await ue.click(screen.getByRole('radio', { name: /Lot/ }))
+      await ue.type(screen.getByLabelText('Notes'), 'Red tape lot')
+      fireEvent.change(screen.getByLabelText(/Acquisition Date/), { target: { value: '2025-05-02' } })
+      await ue.click(screen.getByRole('button', { name: 'Add Lot' }))
+      await waitFor(() => expect(createAssets).toHaveBeenCalledWith([expect.objectContaining({ description: 'Red tape lot' })]))
     })
 
     it('a lot is one record of its quantity, with no serial or tag', async () => {

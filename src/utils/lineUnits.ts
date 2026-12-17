@@ -78,7 +78,7 @@ export function buildLineUnits(organizationId: string, lineIndex: number, quanti
   const item = picked
     // The item's fields go on the records too, while assets still carries them (#180).
     ? { equipment_item_id: picked, manufacturer_model: eq.item.manufacturer_model, category: eq.item.category,
-        type: eq.item.type ?? null, insurance_class: eq.item.insurance_class ?? null, description: eq.item.description ?? null }
+        type: eq.item.type ?? null, insurance_class: eq.item.insurance_class ?? null }  // no notes: a record's are its own
     : {
         manufacturer_model: fresh.manufacturer_model.trim(),
         category: fresh.category.trim(),
