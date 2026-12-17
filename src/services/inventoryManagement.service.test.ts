@@ -570,8 +570,8 @@ describe('inventoryManagement.service', () => {
           // Only kit-1 (non-container) should ever be queried — kit-2 is a container.
           return makeQueryChain({
             data: [
-              { kit_id: 'kit-1', asset_id: 'asset-1', asset: { id: 'asset-1', manufacturer_model: 'DI Box', tag_number: null, status: 'Active' } },
-              { kit_id: 'kit-1', asset_id: 'asset-2', asset: { id: 'asset-2', manufacturer_model: 'LED Par', tag_number: null, status: 'Active' } },
+              { kit_id: 'kit-1', asset_id: 'asset-1', asset: { id: 'asset-1', item: { manufacturer_model: 'DI Box' }, tag_number: null, status: 'Active' } },
+              { kit_id: 'kit-1', asset_id: 'asset-2', asset: { id: 'asset-2', item: { manufacturer_model: 'LED Par' }, tag_number: null, status: 'Active' } },
             ],
             error: null,
           });

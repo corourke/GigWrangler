@@ -177,5 +177,23 @@ export function itemMatchKey(s: string | null | undefined): string {
   return (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+/** The select that reads a record's item with it (#529): category, name, type, notes and insurance class live on the item. */
+export const ITEM_EMBED = 'item:equipment_items(category, manufacturer_model, type, description, insurance_class)';
+
+/**
+ * A record with its item's category, name, type and insurance class in place of its own old copies. The
+ * record's own `description` (its notes, per lot) stays; the item's notes come beside it as `item_notes`.
+ */
+export function withItemFields<T extends Record<string, any>>(row: T): T {
+  const { item, ...record } = (row ?? {}) as Record<string, any>;
+  if (!item) return record as T;
+  const { description: itemNotes, ...fields } = item;
+  return { ...record, ...fields, item_notes: itemNotes ?? null } as T;
+}
+
+/** A kit line (or flattened row) with its unit or lot read together with its item. */
+export const withAssetItem = <T extends { asset?: any }>(row: T): T =>
+  (row && row.asset ? { ...row, asset: withItemFields(row.asset) } : row);
+
 /** What an item's page says when the item no longer exists (#523). */
 export const ITEM_NOT_FOUND_MESSAGE = 'This item wasn’t found. It may have been deleted.';

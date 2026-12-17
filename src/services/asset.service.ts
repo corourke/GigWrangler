@@ -3,6 +3,7 @@ import { getCurrentUser, getSupabase, getRecord, deleteOne } from './base/dataAc
 import { computeFieldChanges } from '../utils/fieldChanges';
 import { sanitizeLikeInput } from '../utils/validation-utils';
 import type { DbAsset, DbInventoryTracking, ActivityLogEntry } from '../utils/supabase/types';
+import { ITEM_EMBED, withItemFields } from '../utils/equipmentItems';
 import { getEntityActivity } from './activityLog.service';
 import { writeActivity, actorNameOf } from './writeActivity';
 
@@ -23,13 +24,14 @@ export async function getAssets(organizationId: string, filters?: {
 }) {
   const supabase = getSupabase();
   try {
+    // A category filter reads the item's category (#529), so the item must be there.
+    const embed = filters?.category ? ITEM_EMBED.replace('equipment_items(', 'equipment_items!inner(') : ITEM_EMBED;
     let query = (supabase.from('assets') as any)
-      .select('*')
-      .eq('organization_id', organizationId)
-      .order('manufacturer_model');
+      .select(`*, ${embed}`)
+      .eq('organization_id', organizationId);
 
     if (filters?.category) {
-      query = query.eq('category', filters.category);
+      query = query.eq('item.category', filters.category);
     }
 
     if (filters?.insurance_added !== undefined) {
@@ -42,12 +44,21 @@ export async function getAssets(organizationId: string, filters?: {
 
     if (filters?.search) {
       const s = sanitizeLikeInput(filters.search);
-      query = query.or(`manufacturer_model.ilike.%${s}%,serial_number.ilike.%${s}%,description.ilike.%${s}%`);
+      // The name and notes are the item's: find the items first, then the records of those items or with that serial number.
+      const { data: matched, error: matchError } = await (supabase.from('equipment_items') as any)
+        .select('id')
+        .eq('organization_id', organizationId)
+        .or(`manufacturer_model.ilike.%${s}%,description.ilike.%${s}%`);
+      if (matchError) throw matchError;
+      const itemIds = ((matched ?? []) as { id: string }[]).map((i) => i.id);
+      query = query.or(`serial_number.ilike.%${s}%${itemIds.length ? `,equipment_item_id.in.(${itemIds.join(',')})` : ''}`);
     }
 
     const { data, error } = await query;
     if (error) throw error;
-    return data || [];
+    return ((data || []) as any[])
+      .map(withItemFields)
+      .sort((a, b) => String(a.manufacturer_model ?? '').localeCompare(String(b.manufacturer_model ?? '')));
   } catch (err) {
     return handleApiError(err, 'fetch assets');
   }
@@ -63,7 +74,8 @@ export async function getDistinctAssetValues(
 ): Promise<string[]> {
   const supabase = getSupabase();
   try {
-    let query = (supabase.from('assets') as any)
+    // Category and type are the item's (#529); the vendor is the record's.
+    let query = (supabase.from(field === 'vendor' ? 'assets' : 'equipment_items') as any)
       .select(field)
       .eq('organization_id', organizationId)
       .not(field, 'is', null);
@@ -97,20 +109,7 @@ export async function getAsset(assetId: string) {
   const row = (await getRecord<Record<string, any>>('assets', assetId, {
     select: `*, ${ITEM_EMBED}`, mode: 'single', context: 'fetch asset',
   })) as Record<string, any>;
-  // The item's category, name, type and insurance class stand in for the record's; its notes come beside the
-  // record's own (`description`), which stays the record's (per-lot notes).
-  const { description: itemNotes, ...itemFields } = (row?.item ?? {}) as Record<string, any>;
-  const shown: Record<string, any> = withItemFields({ ...row, item: row?.item ? itemFields : undefined });
-  return row?.item ? { ...shown, item_notes: itemNotes ?? null } : shown;
-}
-
-/** The item's fields a record shows (#529): its item is where they live. */
-const ITEM_EMBED = 'item:equipment_items(category, manufacturer_model, type, description, insurance_class)';
-
-/** A record with its item's category, name, type, insurance class and notes in place of its own old copies. */
-export function withItemFields<T extends Record<string, any>>(row: T): T {
-  const { item, ...record } = (row ?? {}) as Record<string, any>;
-  return (item ? { ...record, ...item } : record) as T;
+  return withItemFields(row);
 }
 
 /**

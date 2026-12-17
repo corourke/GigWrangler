@@ -66,7 +66,7 @@ const KIT_SELECT = [
   '          asset_id,',
   '          child_kit_id,',
   '          equipment_item_id,',
-  '          asset:assets(*),',
+  '          asset:assets(*, item:equipment_items(category, manufacturer_model, type, description, insurance_class)),',
   '          item:equipment_items(id, manufacturer_model, category, type),',
   '          child_kit:kits!kit_components_child_kit_id_fkey(id, name, is_container, category, rental_value)',
   '        )',
@@ -86,7 +86,7 @@ const GIG_KITS_SELECT = [
   '          kit_components!kit_assets_kit_id_fkey(',
   '            quantity,',
   '            notes,',
-  '            asset:assets(*)',
+  '            asset:assets(*, item:equipment_items(category, manufacturer_model, type, description, insurance_class))',
   '          )',
   '        )',
   '      ',
@@ -232,7 +232,7 @@ describe('kit.getKitFlattenedContents', () => {
     const calls = recordingClient({ data: [{ asset_id: 'a-1', total_quantity: 2 }], error: null });
     await expect(getKitFlattenedContents('k-1')).resolves.toEqual([{ asset_id: 'a-1', total_quantity: 2 }]);
     expect(calls).toEqual([
-      ['from', 'kit_flattened_cache'], ['select', 'asset_id, total_quantity, asset:assets(*)'], ['eq', 'kit_id', 'k-1'], ['then'],
+      ['from', 'kit_flattened_cache'], ['select', 'asset_id, total_quantity, asset:assets(*, item:equipment_items(category, manufacturer_model, type, description, insurance_class))'], ['eq', 'kit_id', 'k-1'], ['then'],
     ]);
   });
   it('reads no rows as []', async () => {
