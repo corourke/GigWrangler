@@ -342,9 +342,10 @@ describe('purchase.service', () => {
       })).toBe('lot-1');
       expect(mockSupabase.rpc).toHaveBeenCalledWith('add_purchase_line_units', {
         p_line_id: 'line-1',
-        // The item by id alone; the line's text is not put in the lot's notes (they start empty).
+        // The line's text is not put in the lot's notes (they start empty).
         p_units: [{
-          organization_id: 'org-1', equipment_item_id: 'item-9',
+          organization_id: 'org-1', equipment_item_id: 'item-9', manufacturer_model: 'XLR 25 ft', category: 'Audio cables',
+          type: 'Cable', insurance_class: 'Class B',
           serial_number: null, tag_number: null, quantity: 3,
         }],
       });
