@@ -403,6 +403,12 @@ export async function duplicateAsset(assetId: string) {
       purchase_line_id: _purchaseLineId,
       // Nor depreciated, so it has no recovery period (#125).
       recovery_period: _recoveryPeriod,
+      // Its category, name, type, notes and insurance class are its item's (#529).
+      category: _category,
+      manufacturer_model: _manufacturerModel,
+      type: _type,
+      description: _description,
+      insurance_class: _insuranceClass,
       // Nor in maintenance or flagged for it: that's the original's (#186).
       maintenance_notes: _maintenanceNotes,
       maintenance_location: _maintenanceLocation,
@@ -420,7 +426,6 @@ export async function duplicateAsset(assetId: string) {
     const { data, error } = await (supabase.from('assets') as any)
       .insert({
         ...assetData,
-        manufacturer_model: `${original.manufacturer_model} (Copy)`,
         created_by: user.id,
         updated_by: user.id,
       })
@@ -442,7 +447,7 @@ export async function duplicateAsset(assetId: string) {
         gig_id: null,
         actor_display_name: actorDisplayName,
         actor_org_name: actorOrgName,
-        context: { asset_model: data.manufacturer_model ?? '', category: data.category ?? '' },
+        context: { asset_model: original.manufacturer_model ?? '', category: original.category ?? '' },
       });
     } catch (e) {
       console.error('Activity log failed:', e);

@@ -432,7 +432,7 @@ describe('asset.service', () => {
     it('logs asset.created for duplicated asset', async () => {
       const assetId = 'a1';
       const originalAsset = { id: 'a1', manufacturer_model: 'Original', organization_id: 'org-1' };
-      const mockResult = { id: 'a2', manufacturer_model: 'Original (Copy)', organization_id: 'org-1' };
+      const mockResult = { id: 'a2', manufacturer_model: 'Original', organization_id: 'org-1' };
 
       mockSupabase.from.mockImplementation((table: string) => {
         if (table === 'assets') {
@@ -451,7 +451,7 @@ describe('asset.service', () => {
         event_type: 'asset.created',
         entity_id: 'a2',
         context: expect.objectContaining({
-          asset_model: 'Original (Copy)'
+          asset_model: 'Original'
         })
       }));
     });

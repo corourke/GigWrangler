@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getItems, getItem, updateItem, getContainerPieces, getItemKitLines, moveEquipmentToItem, deleteEquipmentItem } from './equipmentItem.service';
+import { getItems, getItem, updateItem, getContainerPieces, getItemKitLines, moveEquipmentToItem, deleteEquipmentItem, findOrCreateEquipmentItem } from './equipmentItem.service';
 import { createClient } from '../utils/supabase/client';
 import { requireAuth } from '../utils/supabase/auth-utils';
 
@@ -183,6 +183,16 @@ describe('equipmentItem.service', () => {
     it('passes on why a move was refused', async () => {
       supabase.rpc.mockResolvedValue({ data: null, error: { message: 'Equipment can only move to an item of its own organization' } });
       await expect(moveEquipmentToItem('asset-1', 'item-2')).rejects.toMatchObject({ message: expect.stringContaining('own organization') });
+    });
+
+    it('finds or makes an item by its name and category with the database function (#529)', async () => {
+      supabase.rpc.mockResolvedValue({ data: 'item-7', error: null });
+      await expect(findOrCreateEquipmentItem('org-1', {
+        manufacturer_model: ' XLR cable ', category: 'Cables', type: 'Cable', description: 'Black', insurance_class: '',
+      })).resolves.toBe('item-7');
+      expect(supabase.rpc).toHaveBeenCalledWith('find_or_create_equipment_item', {
+        p_org: 'org-1', p_category: 'Cables', p_model: 'XLR cable', p_type: 'Cable', p_notes: 'Black', p_insurance_class: null,
+      });
     });
 
     it('deletes an empty item with the database function', async () => {
