@@ -145,8 +145,8 @@ export async function getGigKits(gigId: string, organizationId?: string) {
     order: { column: 'assigned_at', ascending: false },
     context: 'fetch gig kits',
   });
-  return assignments.map((a: any) => (a.kit
-    ? { ...a, kit: { ...a.kit, kit_components: (a.kit.kit_components || []).map(withAssetItem) } }
+  return assignments.map((a: any) => (a.kit?.kit_components
+    ? { ...a, kit: { ...a.kit, kit_components: a.kit.kit_components.map(withAssetItem) } }
     : a));
 }
 

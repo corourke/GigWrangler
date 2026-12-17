@@ -110,7 +110,7 @@ export async function getKit(kitId: string) {
     mode: 'single',
     context: 'fetch kit',
   });
-  return kit ? { ...kit, kit_components: (kit.kit_components || []).map(withAssetItem) } : kit;
+  return kit?.kit_components ? { ...kit, kit_components: kit.kit_components.map(withAssetItem) } : kit;
 }
 
 /**
