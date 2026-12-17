@@ -48,9 +48,10 @@ INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, quanti
   SELECT rls_test.u('org_a'), '2026-01-01', id, 4, rls_test.u('a_admin'), rls_test.u('a_admin') FROM t_item;
 SELECT rls_test.expect('A record made with only its item takes the item''s category, name, type and insurance class, and no notes',
   (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND rls_test.item_text(a.id) = 'Cables|XLR cable 25 ft|Cable|Class B|'), 1);
-SELECT rls_test.expect('A record that brings its own text keeps it until the old copies go',
-  rls_test.su(format('INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, quantity, category, manufacturer_model, created_by, updated_by) SELECT %L, %L, id, 1, %L, %L, %L, %L FROM t_item',
-    rls_test.u('org_a'), '2026-01-01', 'Cables', 'XLR cable 25 ft', rls_test.u('a_admin'), rls_test.u('a_admin'))), 1);
+INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, quantity, category, manufacturer_model, created_by, updated_by)
+  SELECT rls_test.u('org_a'), '2026-01-01', id, 1, 'Own category', 'Own model', rls_test.u('a_admin'), rls_test.u('a_admin') FROM t_item;
+SELECT rls_test.expect('A record that brings its own category and name keeps them until the old copies go; the rest comes from the item',
+  (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND rls_test.item_text(a.id) = 'Own category|Own model|Cable|Class B|'), 1);
 
 -- 3. The item's fields follow down to its records (the app no longer copies them) -----------------
 UPDATE equipment_items SET type = 'Audio cable', insurance_class = 'Class A' WHERE id = (SELECT id FROM t_item);
