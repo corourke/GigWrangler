@@ -403,11 +403,10 @@ export async function duplicateAsset(assetId: string) {
       purchase_line_id: _purchaseLineId,
       // Nor depreciated, so it has no recovery period (#125).
       recovery_period: _recoveryPeriod,
-      // Its category, name, type, notes and insurance class are its item's (#529).
+      // Its category, name, type and insurance class are its item's (#529); its own notes (description) are kept.
       category: _category,
       manufacturer_model: _manufacturerModel,
       type: _type,
-      description: _description,
       insurance_class: _insuranceClass,
       // Nor in maintenance or flagged for it: that's the original's (#186).
       maintenance_notes: _maintenanceNotes,
@@ -420,6 +419,8 @@ export async function duplicateAsset(assetId: string) {
       maintenance_pending: _maintenancePending,
       maintenance_pending_gig_id: _maintenancePendingGigId,
       maintenance_pending_quantity: _maintenancePendingQuantity,
+      // The item's notes are the item's; the copy keeps the record's own `description`.
+      item_notes: _itemNotes,
       ...assetData
     } = original as any;
 

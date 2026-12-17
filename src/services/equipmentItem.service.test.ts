@@ -12,6 +12,7 @@ function makeChain(result: { data: any; error: any }) {
     chain[m] = vi.fn().mockReturnValue(chain);
   });
   chain.single = vi.fn().mockResolvedValue(result);
+  chain.maybeSingle = vi.fn().mockResolvedValue(result);
   chain.then = (resolve: any, reject: any) => Promise.resolve(result).then(resolve, reject);
   return chain;
 }
@@ -204,6 +205,13 @@ describe('equipmentItem.service', () => {
     it('passes on why a delete was refused', async () => {
       supabase.rpc.mockResolvedValue({ data: null, error: { message: 'This item still has 2 record(s), retired ones included.' } });
       await expect(deleteEquipmentItem('item-1')).rejects.toMatchObject({ message: expect.stringContaining('still has 2 record') });
+    });
+  });
+
+  describe('getItem: an item that is gone (#523)', () => {
+    it('says the item was not found, not a database error', async () => {
+      supabase.from.mockReturnValue(makeChain({ data: null, error: null }));
+      await expect(getItem('gone')).rejects.toThrow('This item wasn’t found. It may have been deleted.');
     });
   });
 });
