@@ -35,6 +35,14 @@ SELECT rls_test.expect('...and carries no notes of its own',
 SELECT rls_test.expect('...on that item',
   (SELECT count(*)::int FROM rls_test.units_of('purchase line text') WHERE equipment_item_id = '00000000-0000-0000-0000-0000000010e1'), 1);
 
+-- A record's own notes (per lot) are kept when the app sends them; none sent leaves them empty.
+SELECT public.add_purchase_line_units(
+  (SELECT id FROM purchases WHERE description = 'purchase line text' AND row_type = 'line'),
+  ARRAY[jsonb_build_object('organization_id', rls_test.u('org_a'), 'equipment_item_id', '00000000-0000-0000-0000-0000000010e1',
+        'quantity', 1, 'description', 'Left spool, 50 ft')]);
+SELECT rls_test.expect('A unit under an existing item keeps the notes the app sends for it',
+  (SELECT count(*)::int FROM rls_test.units_of('purchase line text') WHERE description = 'Left spool, 50 ft'), 1);
+
 SELECT rls_test.expect('Another organization''s item is refused', rls_test.try_text('a_manager', format(
   'SELECT public.add_purchase_line_units(%L, %L::jsonb[])',
   (SELECT id FROM purchases WHERE description = 'purchase line text' AND row_type = 'line'),
