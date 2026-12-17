@@ -501,6 +501,18 @@ describe('AuthContext: a temporary password', () => {
     expect(result.current.mustChangePassword).toBe(false);
   });
 
+  // #533: the server refuses an account that still has its password step to finish, and says so; the app then shows that step.
+  it('shows the password step when the server says the account has to finish setting up', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => {
+      authChangeHandler('SIGNED_IN', { user: { id: 'user-1', app_metadata: {} } });
+    });
+    await vi.waitFor(() => expect(result.current.user).toBeTruthy(), { timeout: 1000 });
+    expect(result.current.mustChangePassword).toBe(false);
+    act(() => { window.dispatchEvent(new Event('account-setup-required')); });
+    expect(result.current.mustChangePassword).toBe(true);
+  });
+
   // #506: the server marks an account that has chosen its own password; the profile step then never asks again.
   it('says so when the session carries the "password chosen" marker, and not otherwise', async () => {
     const { result } = renderHook(() => useAuth(), { wrapper });

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { isNetworkError, handleApiError, handleFunctionsError, unwrapFunctionsError } from './api-error-utils';
 
 describe('isNetworkError', () => {
@@ -165,6 +165,35 @@ describe('handleFunctionsError', () => {
     };
 
     await expect(handleFunctionsError(functionsErr, 'call edge fn')).rejects.toBeDefined();
+  });
+});
+
+// #533: a server refusal for an account still to finish setup tells the app, so it shows that step.
+describe('unwrapFunctionsError: account setup (#533)', () => {
+  const refusal = (message: string, status = 403) => {
+    const body = { error: message };
+    return {
+      name: 'FunctionsHttpError',
+      message: 'Edge Function returned a non-2xx status code',
+      context: { json: () => Promise.resolve(body), clone: () => ({ json: () => Promise.resolve(body) }), status },
+    };
+  };
+
+  it('announces it when the server says the account has to finish setting up', async () => {
+    const heard = vi.fn();
+    window.addEventListener('account-setup-required', heard);
+    const result = await unwrapFunctionsError(refusal('Finish setting up your account first.'));
+    window.removeEventListener('account-setup-required', heard);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(result.message).toBe('Finish setting up your account first.');
+  });
+
+  it('announces nothing for any other refusal', async () => {
+    const heard = vi.fn();
+    window.addEventListener('account-setup-required', heard);
+    await unwrapFunctionsError(refusal('Only Admins can add an Admin'));
+    window.removeEventListener('account-setup-required', heard);
+    expect(heard).not.toHaveBeenCalled();
   });
 });
 
