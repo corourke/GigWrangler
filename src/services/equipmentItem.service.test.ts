@@ -53,39 +53,24 @@ describe('equipmentItem.service', () => {
   });
 
   describe('updateItem', () => {
-    it('updates the item, then copies the shared fields onto its units and lots', async () => {
+    // #529: the item is the one place these fields live; the database keeps the records' old copies in step.
+    it('updates only the item, and copies nothing onto its units and lots', async () => {
       const itemChain = makeChain({ data: { id: 'k12', manufacturer_model: 'QSC K12.2' }, error: null });
-      const assetChain = makeChain({ data: null, error: null });
-      supabase.from.mockImplementation((t: string) => (t === 'equipment_items' ? itemChain : assetChain));
+      supabase.from.mockReturnValue(itemChain);
 
-      await updateItem('k12', { manufacturer_model: 'QSC K12.2', insurance_class: 'Class B' });
+      await updateItem('k12', { manufacturer_model: 'QSC K12.2', insurance_class: 'Class B', description: 'Notes' });
 
       expect(itemChain.update).toHaveBeenCalledWith(expect.objectContaining({
-        manufacturer_model: 'QSC K12.2', insurance_class: 'Class B', updated_by: 'user-1',
+        manufacturer_model: 'QSC K12.2', insurance_class: 'Class B', description: 'Notes', updated_by: 'user-1',
       }));
-      expect(assetChain.update).toHaveBeenCalledWith(expect.objectContaining({
-        manufacturer_model: 'QSC K12.2', insurance_class: 'Class B',
-      }));
-      expect(assetChain.eq).toHaveBeenCalledWith('equipment_item_id', 'k12');
-    });
-
-    it('says the units and lots weren’t updated when copying onto them fails', async () => {
-      const itemChain = makeChain({ data: { id: 'k12' }, error: null });
-      const assetChain = makeChain({ data: null, error: { code: '42501', message: 'permission denied for table assets' } });
-      supabase.from.mockImplementation((t: string) => (t === 'equipment_items' ? itemChain : assetChain));
-
-      await expect(updateItem('k12', { manufacturer_model: 'QSC K12.3' })).rejects.toThrow(
-        'The item was saved, but its units and lots weren’t updated (permission denied for table assets). Try the change again.',
-      );
+      expect(supabase.from).not.toHaveBeenCalledWith('assets');
     });
 
     it('saves a cleared optional field as empty (null), not as a blank string', async () => {
       const itemChain = makeChain({ data: { id: 'k12' }, error: null });
-      const assetChain = makeChain({ data: null, error: null });
-      supabase.from.mockImplementation((t: string) => (t === 'equipment_items' ? itemChain : assetChain));
+      supabase.from.mockReturnValue(itemChain);
       await updateItem('k12', { insurance_class: '  ', description: '', manufacturer_model: ' QSC K12.2 ' });
       expect(itemChain.update).toHaveBeenCalledWith(expect.objectContaining({ insurance_class: null, description: null, manufacturer_model: 'QSC K12.2' }));
-      expect(assetChain.update).toHaveBeenCalledWith(expect.objectContaining({ insurance_class: null, description: null }));
     });
 
     it('doesn’t touch the records for fields that only the item has', async () => {

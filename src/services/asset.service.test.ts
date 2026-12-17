@@ -188,6 +188,24 @@ describe('asset.service', () => {
       expect(chain.single).toHaveBeenCalled();
     });
 
+    // #529: a record's category, name, type, insurance class and notes are its item's.
+    it('reads the item with the record, and shows the item\'s fields', async () => {
+      const row = {
+        id: 'asset-1', manufacturer_model: 'Old name', category: 'Old', type: 'Old type', insurance_class: null, description: 'Old note', quantity: 2,
+        item: { category: 'Audio', manufacturer_model: 'Shure SM58', type: 'Microphone', insurance_class: 'Class A', description: 'Item notes' },
+      };
+      const chain = makeChain({ data: row, error: null });
+      mockSupabase.from.mockReturnValue(chain);
+
+      const result = await getAsset('asset-1');
+
+      expect(chain.select).toHaveBeenCalledWith(expect.stringContaining('item:equipment_items('));
+      expect(result).toEqual(expect.objectContaining({
+        id: 'asset-1', quantity: 2, category: 'Audio', manufacturer_model: 'Shure SM58', type: 'Microphone',
+        insurance_class: 'Class A', description: 'Item notes',
+      }));
+    });
+
     it('propagates errors when the asset is not found', async () => {
       const dbError = { code: 'PGRST116', message: 'Row not found' };
       mockSupabase.from.mockReturnValue(makeChain({ data: null, error: dbError }));
