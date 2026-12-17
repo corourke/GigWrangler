@@ -24,9 +24,11 @@ SELECT rls_test.expect('A unit with no item named makes one from the fields sent
   (SELECT count(*)::int FROM rls_test.units_of('stage c line') u JOIN equipment_items i ON i.id = u.equipment_item_id
     WHERE i.manufacturer_model = 'Stage C lamp' AND i.category = 'Lighting' AND i.type = 'Lamp'
       AND i.insurance_class = 'Class C' AND i.description = 'bulb notes'), 1);
-SELECT rls_test.expect('...and the unit carries none of that text',
+SELECT rls_test.expect('...and the unit carries none of that text, not even the notes sent with the new item',
+  (SELECT count(*)::int FROM rls_test.units_of('stage c line') u WHERE u.description IS NOT NULL), 0);
+SELECT rls_test.expect('A unit or lot has no copy of its item''s fields',
   (SELECT count(*)::int FROM information_schema.columns WHERE table_name = 'assets'
-    AND column_name IN ('category', 'manufacturer_model', 'type', 'description', 'insurance_class')), 0);
+    AND column_name IN ('category', 'manufacturer_model', 'type', 'insurance_class')), 0);
 
 -- A record can only use an item of its own organization.
 SELECT rls_test.expect('A record can''t be pointed at another organization''s item',

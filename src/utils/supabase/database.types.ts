@@ -184,6 +184,7 @@ export type Database = {
           acquisition_date: string
           created_at: string
           created_by: string
+          description: string | null
           equipment_item_id: string
           id: string
           insurance_policy_added: boolean
@@ -220,6 +221,7 @@ export type Database = {
           acquisition_date: string
           created_at?: string
           created_by: string
+          description?: string | null
           equipment_item_id?: string
           id?: string
           insurance_policy_added?: boolean
@@ -256,6 +258,7 @@ export type Database = {
           acquisition_date?: string
           created_at?: string
           created_by?: string
+          description?: string | null
           equipment_item_id?: string
           id?: string
           insurance_policy_added?: boolean

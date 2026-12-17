@@ -1,9 +1,9 @@
 -- #529, stage C1: units and lots stop carrying their own copy of what the item says.
 --
--- A unit or lot (assets) keeps only which item it is (equipment_item_id). Category, manufacturer and
--- model, type and insurance class come from the item; the unit/lot description is dropped (the item's
--- description, to be renamed Notes, is the only one). Stage A kept the copies in step while the app was
--- changed to read the item; this stage removes them.
+-- A unit or lot (assets) keeps which item it is (equipment_item_id) and its own notes (description, per lot,
+-- Cameron 12-17). Category, manufacturer and model, type and insurance class come from the item. Stage A kept
+-- the copies in step while the app was changed to read the item; this stage removes them. The item's
+-- description (renamed Notes in a later migration) stays the item's.
 --
 -- DEPLOY ORDER: this needs the app that reads and writes through the item (every reader and writer is
 -- changed in the same release) and it is not safe to run while an older copy of the app is in use.
@@ -34,7 +34,7 @@ DROP FUNCTION IF EXISTS public.equipment_items_sync_records();
 
 -- 2. Item wins, blanks are filled -------------------------------------------------------------------------
 -- Where the item has no type (or insurance class) and a record has one, the item takes the record's
--- (earliest record first). The description is not copied.
+-- (earliest record first). A record's description stays the record's and is not copied.
 UPDATE public.equipment_items i
    SET type = s.type
   FROM (SELECT DISTINCT ON (equipment_item_id) equipment_item_id, btrim(type) AS type
@@ -116,14 +116,14 @@ BEGIN
         ORDER BY (l.tax_treatment = 'depreciate') DESC, l.purchase_date NULLS LAST LIMIT 1));
     INSERT INTO public.assets (
       organization_id, equipment_item_id, purchase_line_id, purchase_id, acquisition_date,
-      vendor, insurance_policy_added,
+      description, vendor, insurance_policy_added,
       item_cost, item_price, replacement_value, liquidation_amt, recovery_period, quantity, status,
       maintenance_notes, maintenance_location, maintenance_expected_back, maintenance_since, maintenance_by,
       maintenance_from, status_before_maintenance, created_by, updated_by)
     VALUES (
       v_asset.organization_id, v_asset.equipment_item_id, v_line_id, v_asset.purchase_id,
       v_asset.acquisition_date,
-      v_asset.vendor, v_asset.insurance_policy_added,
+      v_asset.description, v_asset.vendor, v_asset.insurance_policy_added,
       v_asset.item_cost, v_asset.item_price, v_asset.replacement_value, v_asset.liquidation_amt,
       CASE WHEN v_line_id IS NOT NULL THEN v_asset.recovery_period END, v_qty::int, 'Maintenance',
       v_asset.maintenance_notes, v_asset.maintenance_location, v_asset.maintenance_expected_back,
@@ -216,13 +216,13 @@ BEGIN
         ORDER BY (l.tax_treatment = 'depreciate') DESC, l.purchase_date NULLS LAST LIMIT 1));
     INSERT INTO public.assets (
       organization_id, equipment_item_id, purchase_line_id, purchase_id, acquisition_date,
-      vendor, insurance_policy_added,
+      description, vendor, insurance_policy_added,
       item_cost, item_price, replacement_value, liquidation_amt, recovery_period,
       quantity, status, retired_on, written_off_from, status_before_write_off, created_by, updated_by)
     VALUES (
       v_asset.organization_id, v_asset.equipment_item_id, v_line_id, v_asset.purchase_id,
       v_asset.acquisition_date,
-      v_asset.vendor, v_asset.insurance_policy_added,
+      v_asset.description, v_asset.vendor, v_asset.insurance_policy_added,
       v_asset.item_cost, v_asset.item_price, v_asset.replacement_value, v_asset.liquidation_amt,
       CASE WHEN v_line_id IS NOT NULL THEN v_asset.recovery_period END,
       p_quantity::int, 'Missing', v_on, v_asset.id, v_asset.status, auth.uid(), auth.uid())
@@ -285,7 +285,7 @@ DECLARE
   c_header text[] := ARRAY['vendor', 'purchase_date', 'description', 'total_inv_amount', 'payment_method', 'category'];
   c_line text[] := ARRAY['description', 'quantity', 'item_price', 'item_cost', 'line_amount', 'line_cost', 'category',
                          'tax_treatment', 'purchase_date', 'vendor'];
-  c_asset text[] := ARRAY['quantity', 'item_price', 'item_cost', 'vendor',
+  c_asset text[] := ARRAY['description', 'quantity', 'item_price', 'item_cost', 'vendor',
                           'acquisition_date', 'serial_number', 'tag_number', 'replacement_value', 'insurance_policy_added',
                           'recovery_period'];
   v_header public.purchases;
@@ -537,8 +537,8 @@ CREATE TRIGGER assets_recovery_period_rules
   BEFORE INSERT OR UPDATE OF recovery_period, equipment_item_id, purchase_line_id ON public.assets
   FOR EACH ROW EXECUTE FUNCTION public.assets_recovery_period_rules();
 
--- A unit made under an existing item takes the item; with no item yet, one is found or made from the
--- fields sent (as the old trigger did). No text columns on the record.
+-- A unit made under an existing item is that item and keeps the notes the app sends for it; with no item
+-- named, one is found or made from the fields sent and a description sent is that item's notes.
 CREATE OR REPLACE FUNCTION public.insert_purchase_line_unit(p_line purchases, p_header purchases, p_unit jsonb)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -547,7 +547,8 @@ CREATE OR REPLACE FUNCTION public.insert_purchase_line_unit(p_line purchases, p_
 AS $function$
 DECLARE
   v_id uuid;
-  v_item_id uuid := NULLIF(p_unit->>'equipment_item_id', '')::uuid;
+  v_given_id uuid := NULLIF(p_unit->>'equipment_item_id', '')::uuid;
+  v_item_id uuid := v_given_id;
 BEGIN
   IF (p_unit->>'organization_id')::uuid IS DISTINCT FROM p_line.organization_id THEN
     RAISE EXCEPTION 'Equipment must belong to the purchase''s organization' USING ERRCODE = '42501';
@@ -567,7 +568,7 @@ BEGIN
 
   INSERT INTO public.assets (
     organization_id, purchase_id, purchase_line_id, equipment_item_id,
-    acquisition_date, vendor, item_price, item_cost,
+    acquisition_date, vendor, item_price, item_cost, description,
     serial_number, tag_number, quantity, replacement_value,
     status, insurance_policy_added, recovery_period,
     created_by, updated_by
@@ -577,6 +578,7 @@ BEGIN
     COALESCE(p_unit->>'vendor', p_line.vendor, p_header.vendor),
     COALESCE((p_unit->>'item_price')::numeric, p_line.item_price),
     COALESCE((p_unit->>'item_cost')::numeric, p_line.item_cost),
+    CASE WHEN v_given_id IS NOT NULL THEN NULLIF(p_unit->>'description', '') END,
     NULLIF(btrim(p_unit->>'serial_number'), ''), NULLIF(btrim(p_unit->>'tag_number'), ''),
     COALESCE((p_unit->>'quantity')::numeric, 1),
     (p_unit->>'replacement_value')::numeric,
@@ -682,8 +684,7 @@ ALTER TABLE public.assets
   DROP COLUMN category,
   DROP COLUMN manufacturer_model,
   DROP COLUMN type,
-  DROP COLUMN description,
   DROP COLUMN insurance_class;
 
 COMMENT ON COLUMN public.assets.equipment_item_id IS
-  'The item this unit or lot is. Category, manufacturer and model, type, insurance class and description come from the item (#529).';
+  'The item this unit or lot is. Category, manufacturer and model, type and insurance class come from the item; description is this unit or lot''s own notes (#529).';

@@ -40,9 +40,11 @@ SELECT rls_test.expect('Every equipment record must have an item',
 SELECT rls_test.expect('Equipment records point at their purchase line',
   (SELECT count(*)::int FROM information_schema.columns WHERE table_name = 'assets' AND column_name = 'purchase_line_id'), 1);
 
-SELECT rls_test.expect('A unit or lot carries none of its item''s text (#529)',
+SELECT rls_test.expect('A unit or lot carries none of its item''s fields; its description is its own notes (#529)',
   (SELECT count(*)::int FROM information_schema.columns WHERE table_name = 'assets'
-    AND column_name IN ('category', 'manufacturer_model', 'type', 'description', 'insurance_class')), 0);
+    AND column_name IN ('category', 'manufacturer_model', 'type', 'insurance_class')), 0);
+SELECT rls_test.expect('...but keeps its own notes',
+  (SELECT count(*)::int FROM information_schema.columns WHERE table_name = 'assets' AND column_name = 'description'), 1);
 SELECT rls_test.expect('A record made without an item is refused',
   rls_test.su($q$INSERT INTO assets (organization_id, acquisition_date, created_by, updated_by)
     VALUES ('00000000-0000-0000-0000-00000000000a', '2026-01-01', '00000000-0000-0000-0001-000000000000', '00000000-0000-0000-0001-000000000000')$q$), -1);

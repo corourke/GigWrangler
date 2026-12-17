@@ -141,15 +141,15 @@ export type Notification = DbNotification & {
     | PaymentReminderPayload;
 };
 
-/** A unit or lot as stored. Its category, name, type, notes and insurance class are its item's (#529), not columns of its own. */
+/** A unit or lot as stored. Its category, name, type and insurance class are its item's (#529); its `description` is its own notes. */
 export type DbAssetRow = Tables['assets']['Row'];
-/** A unit or lot as the app reads it: the stored record with its item's fields on it (services read them from the item). */
+/** A unit or lot as the app reads it: the stored record with its item's fields on it (services read them from the item), and the item's notes as `item_notes`. */
 export type DbAsset = DbAssetRow & {
   category: string;
   manufacturer_model: string;
   type: string | null;
-  description: string | null;
   insurance_class: string | null;
+  item_notes?: string | null;
 };
 
 export type DbEquipmentItem = Tables['equipment_items']['Row'];
