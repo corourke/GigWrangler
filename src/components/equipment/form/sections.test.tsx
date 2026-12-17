@@ -107,7 +107,7 @@ describe('ItemSection (#183)', () => {
     await ue.type(screen.getByLabelText(/Manufacturer and Model/), 'Shure ULXD2');
     await ue.selectOptions(screen.getByLabelText(/Category/), 'Audio');
     await ue.type(screen.getByLabelText('Insurance Class'), 'Class B');
-    await ue.type(screen.getByLabelText('Description'), 'Handheld');
+    await ue.type(screen.getByLabelText('Notes'), 'Handheld');
     expect(draftOut()).toMatchObject({ mode: 'new', manufacturer_model: 'Shure ULXD2', category: 'Audio', insurance_class: 'Class B', description: 'Handheld' });
   });
 

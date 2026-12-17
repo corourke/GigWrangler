@@ -51,6 +51,16 @@ describe('AssetDetailScreen page header (#39, #182)', () => {
     expect(await screen.findByText('Lot of 20')).toBeInTheDocument()
   })
 
+  // #529: notes live on the item only; a unit or lot page has no Notes line of its own.
+  it('shows no Notes line, even when the record carries old text', async () => {
+    vi.mocked(getAsset).mockResolvedValue({ id: 'asset-1', equipment_item_id: 'item-1', manufacturer_model: 'Shure SM58', category: 'Audio', status: 'Active', description: 'Red tape lot' } as any)
+    render(<AssetDetailScreen {...props} />)
+    await screen.findByRole('heading', { level: 1, name: 'Shure SM58' })
+    expect(screen.queryByText('Notes')).not.toBeInTheDocument()
+    expect(screen.queryByText('Red tape lot')).not.toBeInTheDocument()
+    expect(screen.queryByText('No description provided.')).not.toBeInTheDocument()
+  })
+
   it('keeps Back in the same place when the asset fails to load', async () => {
     vi.mocked(getAsset).mockRejectedValue(new Error('Asset not found.'))
     render(<AssetDetailScreen {...props} />)

@@ -516,7 +516,8 @@ export function validateAssetRow(row: any, rowIndex: number): ParsedRow<AssetRow
     kit: row.kit || '',
     serial_number: row.serial_number || '',
     tag_number: row.tag_number || '',
-    description: row.description || row.notes || '',
+    // The item's Notes (#529): "notes" is the column now, an older file's "description" still reads.
+    description: row.notes || row.description || '',
     insured: row.insured || '',
     insurance_class: row.insurance_class || row.insurance_category || '',
     replacement_value: row.replacement_value || row.replacement_value_per_item || '',
@@ -995,7 +996,7 @@ export function generateGigTemplate(): string {
  * read by header name, so older files in another order still import.
  */
 export const ASSET_TEMPLATE_COLUMNS = {
-  item: ['manufacturer_model', 'category', 'type', 'description', 'insurance_class'],
+  item: ['manufacturer_model', 'category', 'type', 'notes', 'insurance_class'],
   unit: ['quantity', 'serial_number', 'tag_number', 'kit', 'replacement_value', 'insured', 'recovery_period'],
   line: ['acquisition_date', 'vendor', 'source', 'total_inv_amount', 'payment_method', 'line_amount', 'line_cost', 'item_price', 'item_cost'],
 } as const;
@@ -1014,7 +1015,7 @@ const COLUMN_DESCRIPTIONS: Record<TemplateColumn, string> = {
   manufacturer_model: 'Make and model, e.g. Shure SM58.',
   category: 'Audio, Lighting, Supplies… Needed on every equipment and expense row.',
   type: 'What kind of thing it is, e.g. Dynamic Microphone. Used for a new item.',
-  description: 'Notes about the item. Used for a new item.',
+  notes: 'Notes about the item. Used for a new item.',
   insurance_class: 'Used for a new item.',
   quantity: 'How many. Left blank: the number of serials or tags listed, or 1.',
   serial_number: 'One per unit, separated by “;”.',
