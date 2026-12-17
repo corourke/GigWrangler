@@ -226,7 +226,7 @@ describe('asset.service', () => {
       expect(chain.single).toHaveBeenCalled();
     });
 
-    // #529: a record's category, name, type, insurance class and notes are its item's.
+    // #529: a record's category, name, type and insurance class are its item's; its notes stay its own, the item's beside them.
     it('reads the item with the record, and shows the item\'s fields', async () => {
       const row = {
         id: 'asset-1', manufacturer_model: 'Old name', category: 'Old', type: 'Old type', insurance_class: null, description: 'Old note', quantity: 2,
@@ -240,7 +240,7 @@ describe('asset.service', () => {
       expect(chain.select).toHaveBeenCalledWith(expect.stringContaining('item:equipment_items('));
       expect(result).toEqual(expect.objectContaining({
         id: 'asset-1', quantity: 2, category: 'Audio', manufacturer_model: 'Shure SM58', type: 'Microphone',
-        insurance_class: 'Class A', description: 'Item notes',
+        insurance_class: 'Class A', description: 'Old note', item_notes: 'Item notes',
       }));
     });
 
