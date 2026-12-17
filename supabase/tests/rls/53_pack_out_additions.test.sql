@@ -23,9 +23,9 @@ INSERT INTO kits (id, organization_id, name, created_by, updated_by) VALUES
   (rls_test.u('kit_a4'), rls_test.u('org_a'), 'A light kit', rls_test.u('a_admin'), rls_test.u('a_admin')),
   (rls_test.u('kit_a5'), rls_test.u('org_a'), 'A cable kit', rls_test.u('a_admin'), rls_test.u('a_admin')),
   (rls_test.u('kit_c'),  rls_test.u('org_c'), 'C kit', rls_test.u('c_admin'), rls_test.u('c_admin'));
-INSERT INTO assets (id, organization_id, acquisition_date, category, manufacturer_model, quantity, tag_number, status, created_by, updated_by)
-VALUES (rls_test.u('unit_s'), rls_test.u('org_a'), DATE '2026-01-15', 'Audio', 'QSC K12.2', 1, 'S-1', 'Active', rls_test.u('a_admin'), rls_test.u('a_admin')),
-       (rls_test.u('unit_m'), rls_test.u('org_a'), DATE '2026-01-15', 'Audio', 'QSC K12.2', 1, 'S-2', 'Maintenance', rls_test.u('a_admin'), rls_test.u('a_admin'));
+INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, quantity, tag_number, status, created_by, updated_by)
+VALUES (rls_test.u('unit_s'), rls_test.u('org_a'), DATE '2026-01-15', public.equipment_item_for(rls_test.u('org_a'), 'QSC K12.2', 'Audio'), 1, 'S-1', 'Active', rls_test.u('a_admin'), rls_test.u('a_admin')),
+       (rls_test.u('unit_m'), rls_test.u('org_a'), DATE '2026-01-15', public.equipment_item_for(rls_test.u('org_a'), 'QSC K12.2', 'Audio'), 1, 'S-2', 'Maintenance', rls_test.u('a_admin'), rls_test.u('a_admin'));
 
 CREATE FUNCTION rls_test.add_kit(p_org text, p_kit text, p_by text, p_flag boolean) RETURNS text LANGUAGE sql AS $$
   SELECT format('INSERT INTO gig_kit_assignments (organization_id, gig_id, kit_id, assigned_by, added_at_pack_out) VALUES (%s, %s, %s, %s, %s)',

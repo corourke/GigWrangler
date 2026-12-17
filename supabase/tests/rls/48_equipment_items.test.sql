@@ -24,10 +24,10 @@ BEGIN
 END $$;
 CREATE FUNCTION rls_test.add_asset(p_org text, p_model text, p_cat text, p_qty int DEFAULT 1, p_serial text DEFAULT NULL)
 RETURNS uuid LANGUAGE sql AS $$
-  INSERT INTO assets (organization_id, acquisition_date, category, manufacturer_model, quantity, serial_number, type,
-                      description, insurance_class, created_by, updated_by)
-  VALUES (rls_test.u(p_org), '2026-01-01', p_cat, p_model, p_qty, p_serial, 'Microphone, Vocal', 'first notes', 'Class A',
-          rls_test.u('a_admin'), rls_test.u('a_admin'))
+  INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, quantity, serial_number, created_by, updated_by)
+  VALUES (rls_test.u(p_org), '2026-01-01',
+          public.equipment_item_for(rls_test.u(p_org), p_model, p_cat, 'Microphone, Vocal', 'first notes', 'Class A', rls_test.u('a_admin')),
+          p_qty, p_serial, rls_test.u('a_admin'), rls_test.u('a_admin'))
   RETURNING id $$;
 CREATE FUNCTION rls_test.item_of(p_asset uuid) RETURNS uuid LANGUAGE sql AS
   $$ SELECT equipment_item_id FROM assets WHERE id = p_asset $$;
@@ -39,6 +39,13 @@ SELECT rls_test.expect('Every equipment record must have an item',
   (SELECT count(*)::int FROM information_schema.columns WHERE table_name = 'assets' AND column_name = 'equipment_item_id' AND is_nullable = 'NO'), 1);
 SELECT rls_test.expect('Equipment records point at their purchase line',
   (SELECT count(*)::int FROM information_schema.columns WHERE table_name = 'assets' AND column_name = 'purchase_line_id'), 1);
+
+SELECT rls_test.expect('A unit or lot carries none of its item''s text (#529)',
+  (SELECT count(*)::int FROM information_schema.columns WHERE table_name = 'assets'
+    AND column_name IN ('category', 'manufacturer_model', 'type', 'description', 'insurance_class')), 0);
+SELECT rls_test.expect('A record made without an item is refused',
+  rls_test.su($q$INSERT INTO assets (organization_id, acquisition_date, created_by, updated_by)
+    VALUES ('00000000-0000-0000-0000-00000000000a', '2026-01-01', '00000000-0000-0000-0001-000000000000', '00000000-0000-0000-0001-000000000000')$q$), -1);
 
 -- 2. Find or create the item -------------------------------------------------------
 CREATE TEMP TABLE t_assets AS SELECT
@@ -59,12 +66,9 @@ SELECT rls_test.expect('The item takes the first record''s name (whitespace tidi
      AND i.manufacturer_model = 'Shure SM58' AND i.category = 'Audio' AND i.type = 'Microphone, Vocal'
      AND i.description = 'first notes' AND i.insurance_class = 'Class A'), 1);
 
-UPDATE assets SET category = 'Lighting' WHERE id = (SELECT sm58_messy FROM t_assets);
-SELECT rls_test.expect('Changing a record''s category moves it to that item',
+UPDATE assets SET equipment_item_id = (SELECT rls_test.item_of(sm58_lighting) FROM t_assets) WHERE id = (SELECT sm58_messy FROM t_assets);
+SELECT rls_test.expect('Pointing a record at another item moves it there',
   (SELECT count(*)::int FROM t_assets WHERE rls_test.item_of(sm58_messy) = rls_test.item_of(sm58_lighting)), 1);
-UPDATE assets SET manufacturer_model = 'Shure Beta 58A' WHERE id = (SELECT sm58_messy FROM t_assets);
-SELECT rls_test.expect('Renaming a record to a new model makes a new item',
-  (SELECT count(*)::int FROM equipment_items WHERE manufacturer_model = 'Shure Beta 58A' AND category = 'Lighting'), 1);
 UPDATE assets SET equipment_item_id = (SELECT rls_test.item_of(sm58) FROM t_assets) WHERE id = (SELECT sm58_lighting FROM t_assets);
 SELECT rls_test.expect('An item set directly is kept',
   (SELECT count(*)::int FROM t_assets WHERE rls_test.item_of(sm58_lighting) = rls_test.item_of(sm58)), 1);
@@ -78,8 +82,8 @@ SELECT rls_test.expect('A lot (no serial, no tag) can have a quantity',
 SELECT rls_test.expect('A record with a serial number can''t have quantity 2',
   rls_test.su($q$SELECT rls_test.add_asset('org_a', 'QSC K12.2', 'Audio', 2, 'SN1')$q$), -1);
 SELECT rls_test.expect('A record with a tag can''t have quantity 2',
-  rls_test.su($q$INSERT INTO assets (organization_id, acquisition_date, category, manufacturer_model, quantity, tag_number, created_by, updated_by)
-    VALUES ('00000000-0000-0000-0000-00000000000a', '2026-01-01', 'Audio', 'Box', 2, 'T-1', '00000000-0000-0000-0001-000000000000', '00000000-0000-0000-0001-000000000000')$q$), -1);
+  rls_test.su($q$INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, quantity, tag_number, created_by, updated_by)
+    VALUES ('00000000-0000-0000-0000-00000000000a', '2026-01-01', public.equipment_item_for('00000000-0000-0000-0000-00000000000a'::uuid, 'Box', 'Audio'), 2, 'T-1', '00000000-0000-0000-0001-000000000000', '00000000-0000-0000-0001-000000000000')$q$), -1);
 SELECT rls_test.expect('A blank serial doesn''t count',
   rls_test.su($q$SELECT rls_test.add_asset('org_a', 'Cable', 'Audio', 4, '  ')$q$), 1);
 SELECT rls_test.expect('Raising a serial-numbered unit''s quantity is refused',
