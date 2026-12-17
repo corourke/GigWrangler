@@ -299,7 +299,7 @@ describe('AssetScreen', () => {
       render(<AssetScreen {...mockProps} />)
       const whatItIs = screen.getByRole('region', { name: 'What it is' })
       expect(within(whatItIs).getByLabelText('Insurance Class')).toBeInTheDocument()
-      expect(within(whatItIs).getByLabelText('Description')).toBeInTheDocument()
+      expect(within(whatItIs).getByLabelText('Notes')).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: 'Lifecycle' })).not.toBeInTheDocument()
       expect(screen.queryByLabelText('Status')).not.toBeInTheDocument()
     })

@@ -506,6 +506,9 @@ describe('generateAssetTemplate: grouped columns and a kit (#183 D)', () => {
     const [header, ...examples] = Papa.parse<string[]>(generateAssetTemplate()).data.filter((r) => r.length > 1);
     expect(header).toEqual([...ASSET_TEMPLATE_COLUMNS.item, ...ASSET_TEMPLATE_COLUMNS.unit, ...ASSET_TEMPLATE_COLUMNS.line]);
     expect(ASSET_TEMPLATE_COLUMNS.item.slice(0, 2)).toEqual(['manufacturer_model', 'category']);
+    // The item's Notes (#529): the column is "notes".
+    expect(ASSET_TEMPLATE_COLUMNS.item).toContain('notes');
+    expect(ASSET_TEMPLATE_COLUMNS.item).not.toContain('description');
     expect(ASSET_TEMPLATE_COLUMNS.unit).toContain('kit');
     expect(header).not.toContain('retired_on');
     expect(header).not.toContain('liquidation_amt');
@@ -533,5 +536,21 @@ describe('ASSET_COLUMN_GUIDE: the screen’s grouped column guide (#183 D2, mock
     const { ASSET_COLUMN_GUIDE } = await import('./csvImport');
     const required = ASSET_COLUMN_GUIDE.flatMap((g) => g.columns).filter((c) => c.required).map((c) => c.name);
     expect(required).toEqual(['manufacturer_model', 'category', 'acquisition_date']);
+  });
+});
+
+describe('the item notes column (#529)', () => {
+  const base = { source: '1', acquisition_date: '2026-01-05', manufacturer_model: 'Shure SM58', category: 'Audio', quantity: '1', item_price: '99', line_amount: '99' };
+
+  it('reads the "notes" column as the item\'s notes', () => {
+    expect(validateAssetRow({ ...base, notes: 'Vocal mic' }, 1).data.description).toBe('Vocal mic');
+  });
+
+  it('still reads an older file\'s "description" column', () => {
+    expect(validateAssetRow({ ...base, description: 'Vocal mic' }, 1).data.description).toBe('Vocal mic');
+  });
+
+  it('prefers "notes" when a file has both', () => {
+    expect(validateAssetRow({ ...base, notes: 'New', description: 'Old' }, 1).data.description).toBe('New');
   });
 });
