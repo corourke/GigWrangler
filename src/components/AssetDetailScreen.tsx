@@ -270,8 +270,16 @@ export default function AssetDetailScreen({
                   <div className="mt-1 text-gray-600 prose prose-sm max-w-none">
                     {asset.description
                       ? <ReactMarkdown>{asset.description}</ReactMarkdown>
-                      : 'No description provided.'}
+                      : 'No notes.'}
                   </div>
+                  {asset.item_notes && (
+                    <>
+                      <p className="mt-3 text-sm font-medium text-gray-500 uppercase tracking-wider">Item notes</p>
+                      <div className="mt-1 text-gray-600 prose prose-sm max-w-none">
+                        <ReactMarkdown>{asset.item_notes}</ReactMarkdown>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </Card>

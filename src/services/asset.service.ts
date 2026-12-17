@@ -97,7 +97,11 @@ export async function getAsset(assetId: string) {
   const row = (await getRecord<Record<string, any>>('assets', assetId, {
     select: `*, ${ITEM_EMBED}`, mode: 'single', context: 'fetch asset',
   })) as Record<string, any>;
-  return withItemFields(row);
+  // The item's category, name, type and insurance class stand in for the record's; its notes come beside the
+  // record's own (`description`), which stays the record's (per-lot notes).
+  const { description: itemNotes, ...itemFields } = (row?.item ?? {}) as Record<string, any>;
+  const shown: Record<string, any> = withItemFields({ ...row, item: row?.item ? itemFields : undefined });
+  return row?.item ? { ...shown, item_notes: itemNotes ?? null } : shown;
 }
 
 /** The item's fields a record shows (#529): its item is where they live. */
@@ -411,6 +415,8 @@ export async function duplicateAsset(assetId: string) {
       maintenance_pending: _maintenancePending,
       maintenance_pending_gig_id: _maintenancePendingGigId,
       maintenance_pending_quantity: _maintenancePendingQuantity,
+      // The item's notes are the item's; the copy keeps the record's own `description`.
+      item_notes: _itemNotes,
       ...assetData
     } = original as any;
 

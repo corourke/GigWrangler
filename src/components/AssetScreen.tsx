@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
+import { Textarea } from './ui/textarea';
 import { Card } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
@@ -311,6 +312,8 @@ export default function AssetScreen({
       vendor: formData.vendor.trim() || null,
       item_price: num(formData.item_price),
       item_cost: num(formData.item_cost),
+      // This record's own notes (the item's are the item's).
+      description: formData.description.trim() || null,
       status: 'Active',
     }));
     const saved = await assetMutations.createAssets.mutateAsync(records as Parameters<typeof assetMutations.createAssets.mutateAsync>[0]);
@@ -462,6 +465,16 @@ export default function AssetScreen({
                   ? `A lot of ${loadedLotQuantity} can’t become one unit here. Splitting a lot comes with the maintenance work (#186).` : undefined}
                 lotError={errors.quantity}
               />
+              <div className="mt-3 space-y-1">
+                <Label htmlFor="record-notes">Notes</Label>
+                <Textarea
+                  id="record-notes"
+                  rows={2}
+                  value={formData.description}
+                  onChange={(e) => handleChange('description', e.target.value)}
+                  placeholder="About this unit or lot, e.g. what sets it apart from the others"
+                />
+              </div>
             </FormSection>
 
             <FormSection id="section-insurance" title="Insurance">
