@@ -3,7 +3,7 @@ import { getCurrentUser, getSupabase, getRecord, deleteOne, listRecords } from '
 import { computeFieldChanges } from '../utils/fieldChanges';
 import { sanitizeLikeInput } from '../utils/validation-utils';
 import { writeActivity, actorNameOf } from './writeActivity';
-import { pieceValue } from '../utils/equipmentItems';
+import { ITEM_EMBED, pieceValue, withAssetItem, withItemFields } from '../utils/equipmentItems';
 
 const KIT_TRACKED_FIELDS = [
   'name', 'category', 'description', 'tags', 'rental_value', 'tag_number', 'is_container',
@@ -24,7 +24,7 @@ export async function getKits(organizationId: string, filters?: {
         *,
         kit_components!kit_assets_kit_id_fkey!inner(
           quantity,
-          asset:assets(*)
+          asset:assets(*, ${ITEM_EMBED})
         )
       `)
       .eq('organization_id', organizationId)
@@ -41,7 +41,7 @@ export async function getKits(organizationId: string, filters?: {
 
     const { data, error } = await query;
     if (error) throw error;
-    return data || [];
+    return (data || []).map((k: any) => ({ ...k, kit_components: (k.kit_components || []).map(withAssetItem) }));
   } catch (err) {
     return handleApiError(err, 'fetch kits');
   }
@@ -92,7 +92,7 @@ export async function addKitAssetLines(lines: { kit_id: string; asset_id: string
  * level — not the recursive flattened view, see getKitFlattenedContents).
  */
 export async function getKit(kitId: string) {
-  return getRecord<any>('kits', kitId, {
+  const kit = await getRecord<any>('kits', kitId, {
     select: `
         *,
         kit_components!kit_assets_kit_id_fkey(
@@ -102,7 +102,7 @@ export async function getKit(kitId: string) {
           asset_id,
           child_kit_id,
           equipment_item_id,
-          asset:assets(*),
+          asset:assets(*, ${ITEM_EMBED}),
           item:equipment_items(id, manufacturer_model, category, type),
           child_kit:kits!kit_components_child_kit_id_fkey(id, name, is_container, category, rental_value)
         )
@@ -110,6 +110,7 @@ export async function getKit(kitId: string) {
     mode: 'single',
     context: 'fetch kit',
   });
+  return kit ? { ...kit, kit_components: (kit.kit_components || []).map(withAssetItem) } : kit;
 }
 
 /**
@@ -325,7 +326,7 @@ export async function updateKit(kitId: string, kitData: {
         for (const c of removed) {
           try {
             if (c.asset_id) {
-              const { data: assetRow } = await (supabase.from('assets') as any).select('manufacturer_model').eq('id', c.asset_id).single();
+              const { data: assetRow } = await (supabase.from('assets') as any).select('item:equipment_items(manufacturer_model)').eq('id', c.asset_id).single();
               await writeActivity({
                 organization_id: organizationId,
                 event_type: 'kit.asset_removed',
@@ -334,7 +335,7 @@ export async function updateKit(kitId: string, kitData: {
                 gig_id: null,
                 actor_display_name: actorDisplayName,
                 actor_org_name: actorOrgName,
-                context: { kit_name: kitName, asset_model: (assetRow as any)?.manufacturer_model ?? '' },
+                context: { kit_name: kitName, asset_model: (assetRow as any)?.item?.manufacturer_model ?? '' },
               });
             } else if (c.equipment_item_id) {
               await writeActivity({
@@ -381,7 +382,7 @@ export async function updateKit(kitId: string, kitData: {
           if (insertError) throw insertError;
           try {
             if (component.asset_id) {
-              const { data: assetRow } = await (supabase.from('assets') as any).select('manufacturer_model').eq('id', component.asset_id).single();
+              const { data: assetRow } = await (supabase.from('assets') as any).select('item:equipment_items(manufacturer_model)').eq('id', component.asset_id).single();
               await writeActivity({
                 organization_id: organizationId,
                 event_type: 'kit.asset_added',
@@ -390,7 +391,7 @@ export async function updateKit(kitId: string, kitData: {
                 gig_id: null,
                 actor_display_name: actorDisplayName,
                 actor_org_name: actorOrgName,
-                context: { kit_name: kitName, asset_model: (assetRow as any)?.manufacturer_model ?? '', quantity: component.quantity },
+                context: { kit_name: kitName, asset_model: (assetRow as any)?.item?.manufacturer_model ?? '', quantity: component.quantity },
               });
             } else if (component.equipment_item_id) {
               await writeActivity({
@@ -516,11 +517,12 @@ export async function duplicateKit(kitId: string, newName?: string) {
  * display data for rendering.
  */
 export async function getKitFlattenedContents(kitId: string) {
-  return listRecords<any>('kit_flattened_cache', {
-    select: 'asset_id, total_quantity, asset:assets(*)',
+  const rows = await listRecords<any>('kit_flattened_cache', {
+    select: `asset_id, total_quantity, asset:assets(*, ${ITEM_EMBED})`,
     filters: [{ column: 'kit_id', operator: 'eq', value: kitId }],
     context: 'fetch kit flattened contents',
   });
+  return rows.map(withAssetItem);
 }
 
 /**
@@ -577,7 +579,7 @@ export async function getKitsFlattenedSummary(kitIds: string[]): Promise<Map<str
   try {
     const { data, error } = await supabase
       .from('kit_flattened_cache')
-      .select('kit_id, asset_id, total_quantity, asset:assets(replacement_value, manufacturer_model, tag_number)')
+      .select('kit_id, asset_id, total_quantity, asset:assets(replacement_value, tag_number, item:equipment_items(manufacturer_model))')
       .in('kit_id', kitIds);
 
     if (error) throw error;
@@ -591,7 +593,7 @@ export async function getKitsFlattenedSummary(kitIds: string[]): Promise<Map<str
       existing.totalValue += (row.asset?.replacement_value || 0) * row.total_quantity;
       existing.totalItems += row.total_quantity;
       existing.assetIds.add(row.asset_id);
-      existing.assetLabels.set(row.asset_id, assetLabel(row.asset));
+      existing.assetLabels.set(row.asset_id, assetLabel(withItemFields(row.asset)));
     }
 
     // "Any" lines: N pieces of an item, valued at its average piece.
@@ -721,14 +723,14 @@ export async function getKitComponentTree(kitId: string): Promise<KitComponentTr
 
     const [{ data: kitsData, error: kitsError }, { data: componentRows, error: componentsError }] = await Promise.all([
       supabase.from('kits').select('id, name, category, is_container, tag_number').in('id', allKitIds),
-      supabase.from('kit_components').select('kit_id, asset_id, child_kit_id, equipment_item_id, quantity, asset:assets(*), item:equipment_items(id, manufacturer_model, category, type)').in('kit_id', allKitIds),
+      supabase.from('kit_components').select(`kit_id, asset_id, child_kit_id, equipment_item_id, quantity, asset:assets(*, ${ITEM_EMBED}), item:equipment_items(id, manufacturer_model, category, type)`).in('kit_id', allKitIds),
     ]);
     if (kitsError) throw kitsError;
     if (componentsError) throw componentsError;
 
     const kitsById = new Map((kitsData || []).map((k: any) => [k.id, k]));
     const componentsByKit = new Map<string, any[]>();
-    for (const row of (componentRows || []) as any[]) {
+    for (const row of (componentRows || []).map(withAssetItem) as any[]) {
       const list = componentsByKit.get(row.kit_id) || [];
       list.push(row);
       componentsByKit.set(row.kit_id, list);

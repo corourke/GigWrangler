@@ -1,4 +1,5 @@
 import { handleApiError } from '../utils/api-error-utils';
+import { ITEM_EMBED, withAssetItem } from '../utils/equipmentItems';
 import { UUID_REGEX } from '../utils/validation-utils';
 import { getCurrentUser, getSupabase, deleteOne, updateRecord, listRecords } from './base/dataAccess';
 import type { DbGigKitAssignment } from '../utils/supabase/types';
@@ -120,7 +121,7 @@ export async function updateGigKitAssignments(gigId: string, organizationId: str
  * Fetch kits assigned to a gig
  */
 export async function getGigKits(gigId: string, organizationId?: string) {
-  return listRecords<any>('gig_kit_assignments', {
+  const assignments = await listRecords<any>('gig_kit_assignments', {
     select: `
         *,
         kit:kits(
@@ -133,7 +134,7 @@ export async function getGigKits(gigId: string, organizationId?: string) {
           kit_components!kit_assets_kit_id_fkey(
             quantity,
             notes,
-            asset:assets(*)
+            asset:assets(*, ${ITEM_EMBED})
           )
         )
       `,
@@ -144,5 +145,8 @@ export async function getGigKits(gigId: string, organizationId?: string) {
     order: { column: 'assigned_at', ascending: false },
     context: 'fetch gig kits',
   });
+  return assignments.map((a: any) => (a.kit
+    ? { ...a, kit: { ...a.kit, kit_components: (a.kit.kit_components || []).map(withAssetItem) } }
+    : a));
 }
 

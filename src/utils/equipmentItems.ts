@@ -185,3 +185,7 @@ export function withItemFields<T extends Record<string, any>>(row: T): T {
   const { item, ...record } = (row ?? {}) as Record<string, any>;
   return (item ? { ...record, ...item } : record) as T;
 }
+
+/** A kit line (or flattened row) with its unit or lot read together with its item. */
+export const withAssetItem = <T extends { asset?: any }>(row: T): T =>
+  (row && row.asset ? { ...row, asset: withItemFields(row.asset) } : row);
