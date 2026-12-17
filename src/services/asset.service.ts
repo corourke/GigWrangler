@@ -94,7 +94,19 @@ export async function getDistinctAssetValues(
  * Fetch a single asset
  */
 export async function getAsset(assetId: string) {
-  return (await getRecord<Record<string, any>>('assets', assetId, { mode: 'single', context: 'fetch asset' })) as Record<string, any>;
+  const row = (await getRecord<Record<string, any>>('assets', assetId, {
+    select: `*, ${ITEM_EMBED}`, mode: 'single', context: 'fetch asset',
+  })) as Record<string, any>;
+  return withItemFields(row);
+}
+
+/** The item's fields a record shows (#529): its item is where they live. */
+const ITEM_EMBED = 'item:equipment_items(category, manufacturer_model, type, description, insurance_class)';
+
+/** A record with its item's category, name, type, insurance class and notes in place of its own old copies. */
+export function withItemFields<T extends Record<string, any>>(row: T): T {
+  const { item, ...record } = (row ?? {}) as Record<string, any>;
+  return (item ? { ...record, ...item } : record) as T;
 }
 
 /**

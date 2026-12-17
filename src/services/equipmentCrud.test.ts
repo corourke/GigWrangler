@@ -101,7 +101,7 @@ describe('asset.getAsset', () => {
   it('reads one asset by id, as a single row', async () => {
     const calls = recordingClient({ data: { id: 'a-1' }, error: null });
     await expect(getAsset('a-1')).resolves.toEqual({ id: 'a-1' });
-    expect(calls).toEqual([['from', 'assets'], ['select', '*'], ['eq', 'id', 'a-1'], ['single']]);
+    expect(calls).toEqual([['from', 'assets'], ['select', '*, item:equipment_items(category, manufacturer_model, type, description, insurance_class)'], ['eq', 'id', 'a-1'], ['single']]);
   });
   pinsErrors(() => getAsset('a-1'), 'fetch asset');
 });

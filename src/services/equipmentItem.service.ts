@@ -42,9 +42,9 @@ export async function getItem(itemId: string): Promise<EquipmentItemWithRecords>
 }
 
 /**
- * Change what an item is. Until every screen reads items (#183–#186), its
- * units and lots keep their own copies of these fields, so they are updated
- * too; the database keeps each record on this item while they match.
+ * Change what an item is. The item is the one place these fields live (#529): nothing is
+ * copied onto its units and lots here. Until their old copies are dropped, the database
+ * keeps the four that belong to the item (not the notes) in step with it.
  */
 export async function updateItem(itemId: string, fields: ItemFields): Promise<DbEquipmentItem> {
   try {
@@ -68,15 +68,6 @@ export async function updateItem(itemId: string, fields: ItemFields): Promise<Db
       throw error;
     }
 
-    if (Object.keys(shared).length > 0) {
-      const { error: recordsError } = await (supabase.from('assets') as any)
-        .update({ ...shared, updated_by: user.id })
-        .eq('equipment_item_id', itemId);
-      // The item is already saved; say so, so the error isn't read as nothing saved.
-      if (recordsError) {
-        throw new Error(`The item was saved, but its units and lots weren’t updated (${recordsError.message}). Try the change again.`);
-      }
-    }
     return data;
   } catch (err) {
     return handleApiError(err, 'update equipment item');
