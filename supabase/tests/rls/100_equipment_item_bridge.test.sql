@@ -47,11 +47,11 @@ SELECT rls_test.expect('A blank name is refused', rls_test.make_item('a_manager'
 INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, quantity, created_by, updated_by)
   SELECT rls_test.u('org_a'), '2026-01-01', id, 4, rls_test.u('a_admin'), rls_test.u('a_admin') FROM t_item;
 SELECT rls_test.expect('A record made with only its item takes the item''s category, name, type and insurance class, and no notes',
-  (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND rls_test.item_text(a.id) = 'Cables|XLR cable 25 ft|Cable|Class B|'), 1);
+  (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND rls_test.item_text(a.id) = 'Cables|XLR cable 25 ft|Cable|Class B'), 1);
 INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, quantity, category, manufacturer_model, created_by, updated_by)
   SELECT rls_test.u('org_a'), '2026-01-01', id, 1, 'Own category', 'Own model', rls_test.u('a_admin'), rls_test.u('a_admin') FROM t_item;
 SELECT rls_test.expect('A record that brings its own category and name keeps them until the old copies go; the rest comes from the item',
-  (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND rls_test.item_text(a.id) = 'Own category|Own model|Cable|Class B|'), 1);
+  (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND rls_test.item_text(a.id) = 'Own category|Own model|Cable|Class B'), 1);
 
 -- 3. The item's fields follow down to its records (the app no longer copies them) -----------------
 UPDATE equipment_items SET type = 'Audio cable', insurance_class = 'Class A' WHERE id = (SELECT id FROM t_item);
@@ -70,4 +70,4 @@ INSERT INTO equipment_items (organization_id, category, manufacturer_model, type
 UPDATE assets SET equipment_item_id = (SELECT id FROM equipment_items WHERE manufacturer_model = 'Par can' AND organization_id = rls_test.u('org_a'))
  WHERE equipment_item_id = (SELECT id FROM t_item) AND quantity = 4;
 SELECT rls_test.expect('A record pointed at another item takes that item''s category, name, type and insurance class',
-  (SELECT count(*)::int FROM assets a WHERE a.quantity = 4 AND a.acquisition_date = '2026-01-01' AND rls_test.item_text(a.id) = 'Lighting|Par can|Light|Class C|'), 1);
+  (SELECT count(*)::int FROM assets a WHERE a.quantity = 4 AND a.acquisition_date = '2026-01-01' AND rls_test.item_text(a.id) = 'Lighting|Par can|Light|Class C'), 1);
