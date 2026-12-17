@@ -76,7 +76,7 @@ export async function getPurchaseWithDetails(purchaseId: string): Promise<Purcha
         .eq('purchase_id', purchaseId);
 
       if (assetsError) throw assetsError;
-      result.assets = (assets || []).map(withItemFields);
+      result.assets = (assets || []).map(withItemFields) as unknown as DbAsset[];
     }
 
     // 3. Get attachments
@@ -393,11 +393,13 @@ export async function addLineUnits(lineId: string, units: Omit<LineUnitInput, 'l
 
 /** The units, or the lot, a purchase line made (#183). */
 export async function getLineUnits(lineId: string): Promise<DbAsset[]> {
-  return listRecords<DbAsset>('assets', {
+  const rows = await listRecords<DbAsset>('assets', {
+    select: `*, ${ITEM_EMBED}`,
     context: 'fetch purchase line equipment',
     filters: [{ column: 'purchase_line_id', operator: 'eq', value: lineId }],
     order: { column: 'created_at', ascending: true },
   });
+  return rows.map(withItemFields);
 }
 
 /** The subset of a purchase line needed to build/refresh its ledger entry. */
