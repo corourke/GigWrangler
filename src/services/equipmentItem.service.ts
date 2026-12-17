@@ -1,7 +1,7 @@
 import { getSupabase, getCurrentUser, getRecord, listRecords, fetchAllPages, inChunks } from './base/dataAccess';
 import { handleApiError } from '../utils/api-error-utils';
 import type { DbAsset, DbEquipmentItem } from '../utils/supabase/types';
-import { containerPiecesByItem, recordItemMaps, type ContainerPieces, type ItemRecord } from '../utils/equipmentItems';
+import { ITEM_NOT_FOUND_MESSAGE, containerPiecesByItem, recordItemMaps, type ContainerPieces, type ItemRecord } from '../utils/equipmentItems';
 
 // Equipment items (#162, #182): what a piece of equipment is. Its units and
 // lots are rows in `assets`, each pointing at its item (migration 20261014000000).
@@ -35,9 +35,9 @@ export async function getItems(organizationId: string): Promise<EquipmentItemWit
 export async function getItem(itemId: string): Promise<EquipmentItemWithRecords> {
   const data = await getRecord('equipment_items', itemId, {
     select: '*, records:assets(*)',
-    mode: 'single',
     context: 'fetch equipment item',
   });
+  if (!data) throw new Error(ITEM_NOT_FOUND_MESSAGE);
   return withRecords(data);
 }
 

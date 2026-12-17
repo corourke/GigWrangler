@@ -194,3 +194,6 @@ export function withItemFields<T extends Record<string, any>>(row: T): T {
 /** A kit line (or flattened row) with its unit or lot read together with its item. */
 export const withAssetItem = <T extends { asset?: any }>(row: T): T =>
   (row && row.asset ? { ...row, asset: withItemFields(row.asset) } : row);
+
+/** What an item's page says when the item no longer exists (#523). */
+export const ITEM_NOT_FOUND_MESSAGE = 'This item wasn’t found. It may have been deleted.';

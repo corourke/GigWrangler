@@ -174,8 +174,8 @@ export default function AssetScreen({
       manufacturer_model: it.manufacturer_model,
       category: it.category,
       type: it.type ?? '',
-      description: it.description ?? '',
       insurance_class: it.insurance_class ?? '',
+      // The record's own description (its notes) stays: it tells lots apart (#523).
     }));
   };
 
