@@ -176,3 +176,12 @@ export function pieceValue(records: readonly ItemRecord[]): number {
 export function itemMatchKey(s: string | null | undefined): string {
   return (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
+
+/** The select that reads a record's item with it (#529): category, name, type, notes and insurance class live on the item. */
+export const ITEM_EMBED = 'item:equipment_items(category, manufacturer_model, type, description, insurance_class)';
+
+/** A record with its item's category, name, type, insurance class and notes in place of its own old copies. */
+export function withItemFields<T extends Record<string, any>>(row: T): T {
+  const { item, ...record } = (row ?? {}) as Record<string, any>;
+  return (item ? { ...record, ...item } : record) as T;
+}

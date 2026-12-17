@@ -3,6 +3,7 @@ import { getCurrentUser, getSupabase, getRecord, deleteOne } from './base/dataAc
 import { computeFieldChanges } from '../utils/fieldChanges';
 import { sanitizeLikeInput } from '../utils/validation-utils';
 import type { DbAsset, DbInventoryTracking, ActivityLogEntry } from '../utils/supabase/types';
+import { ITEM_EMBED, withItemFields } from '../utils/equipmentItems';
 import { getEntityActivity } from './activityLog.service';
 import { writeActivity, actorNameOf } from './writeActivity';
 
@@ -98,15 +99,6 @@ export async function getAsset(assetId: string) {
     select: `*, ${ITEM_EMBED}`, mode: 'single', context: 'fetch asset',
   })) as Record<string, any>;
   return withItemFields(row);
-}
-
-/** The item's fields a record shows (#529): its item is where they live. */
-const ITEM_EMBED = 'item:equipment_items(category, manufacturer_model, type, description, insurance_class)';
-
-/** A record with its item's category, name, type, insurance class and notes in place of its own old copies. */
-export function withItemFields<T extends Record<string, any>>(row: T): T {
-  const { item, ...record } = (row ?? {}) as Record<string, any>;
-  return (item ? { ...record, ...item } : record) as T;
 }
 
 /**
