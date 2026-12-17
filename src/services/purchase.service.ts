@@ -269,8 +269,8 @@ export async function trackPurchaseLineAsEquipment(lineId: string, existingItem?
             type: existingItem.type ?? null,
             insurance_class: existingItem.insurance_class ?? null,
           }
-        : { manufacturer_model: line.description ?? '', category: line.category ?? '' }),
-      description: line.description ?? null,
+        // A new item is named from the line (its notes too); the lot's own notes start empty.
+        : { manufacturer_model: line.description ?? '', category: line.category ?? '', description: line.description ?? null }),
       serial_number: null,
       tag_number: null,
       quantity: Math.max(1, Number(line.quantity) || 1),

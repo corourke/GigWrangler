@@ -244,6 +244,21 @@ describe('asset.service', () => {
       }));
     });
 
+    // Per-lot notes: the record's own description stays its own, the item's notes come beside it.
+    it('keeps the record\'s own notes as its description and puts the item\'s notes beside them', async () => {
+      const row = {
+        id: 'asset-1', description: 'Left spool, 50 ft',
+        item: { category: 'Cable', manufacturer_model: 'XLR cable', type: null, insurance_class: null, description: 'Item notes' },
+      };
+      mockSupabase.from.mockReturnValue(makeChain({ data: row, error: null }));
+
+      const result = await getAsset('asset-1');
+
+      expect(result.description).toBe('Left spool, 50 ft');
+      expect(result.item_notes).toBe('Item notes');
+      expect(result).not.toHaveProperty('item');
+    });
+
     it('propagates errors when the asset is not found', async () => {
       const dbError = { code: 'PGRST116', message: 'Row not found' };
       mockSupabase.from.mockReturnValue(makeChain({ data: null, error: dbError }));
@@ -365,6 +380,26 @@ describe('asset.service', () => {
       expect(inserted.purchase_id ?? null).toBeNull();
       // Nor on its purchase line (#180's assets.purchase_line_id)
       expect(inserted.purchase_line_id ?? null).toBeNull();
+    });
+
+    it('the copy carries the record\'s own notes, not the item\'s', async () => {
+      const original = {
+        id: 'a1', organization_id: 'org-1', manufacturer_model: 'SM58', description: 'Left spool, 50 ft',
+        item: { category: 'Audio', manufacturer_model: 'SM58', type: null, insurance_class: null, description: 'Item notes' },
+      };
+      let inserted: any;
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'assets') {
+          const chain = makeChain({ data: original, error: null });
+          chain.insert = vi.fn((row: any) => { inserted = row; return makeChain({ data: { ...row, id: 'a2' }, error: null }); });
+          return chain;
+        }
+        return makeChain({ data: { name: 'Acme' }, error: null });
+      });
+      await duplicateAsset('a1');
+      expect(inserted.description).toBe('Left spool, 50 ft');
+      expect(inserted).not.toHaveProperty('item_notes');
+      expect(inserted).not.toHaveProperty('item');
     });
 
     it('the copy carries none of the original\'s maintenance (#186)', async () => {

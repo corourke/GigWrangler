@@ -414,6 +414,8 @@ export async function duplicateAsset(assetId: string) {
       maintenance_pending: _maintenancePending,
       maintenance_pending_gig_id: _maintenancePendingGigId,
       maintenance_pending_quantity: _maintenancePendingQuantity,
+      // The item's notes are the item's; the copy keeps the record's own `description`.
+      item_notes: _itemNotes,
       ...assetData
     } = original as any;
 
