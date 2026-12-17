@@ -349,6 +349,28 @@ describe('asset.service', () => {
   });
 
   describe('duplicateAsset', () => {
+    // #529: the copy is another unit of the same item; the item's text is not copied onto it.
+    it('the copy is on the same item and carries none of the item\'s text', async () => {
+      const original = {
+        id: 'a1', organization_id: 'org-1', equipment_item_id: 'item-1', manufacturer_model: 'SM58', category: 'Audio',
+        type: 'Microphone', description: 'Notes', insurance_class: 'Class A', quantity: 1,
+      };
+      let inserted: any;
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'assets') {
+          const chain = makeChain({ data: original, error: null });
+          chain.insert = vi.fn((row: any) => { inserted = row; return makeChain({ data: { ...row, id: 'a2' }, error: null }); });
+          return chain;
+        }
+        return makeChain({ data: { name: 'Acme' }, error: null });
+      });
+      await duplicateAsset('a1');
+      expect(inserted.equipment_item_id).toBe('item-1');
+      for (const key of ['manufacturer_model', 'category', 'type', 'description', 'insurance_class']) {
+        expect(inserted).not.toHaveProperty(key);
+      }
+    });
+
     it('the copy has no purchase link (it was not on that invoice; #131)', async () => {
       const original = { id: 'a1', manufacturer_model: 'SM58', organization_id: 'org-1', purchase_id: 'p1', purchase_line_id: 'line-1' };
       let inserted: any;
