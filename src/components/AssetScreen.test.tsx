@@ -147,6 +147,31 @@ describe('AssetScreen', () => {
     vi.mocked(svc.getAsset).mockResolvedValue({} as any)
   })
 
+  // #523: a record's own notes tell lots apart; a move never replaces them with the item's description.
+  it('editing a lot: Change item keeps the record\'s own description', async () => {
+    const svc = await import('../services/asset.service')
+    const items = await import('../services/equipmentItem.service')
+    vi.mocked(items.getItems).mockResolvedValue([k12Item, { ...otherItem, description: 'The item\'s own description' }] as never)
+    vi.mocked(svc.getAsset).mockResolvedValue({
+      id: 'u1', organization_id: 'org-1', equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio',
+      description: 'Red tape lot', serial_number: 'S1', tag_number: 'T1', quantity: 1, status: 'Active', acquisition_date: '2026-03-01',
+    } as any)
+    vi.mocked(svc.updateAsset).mockClear().mockResolvedValue({} as any)
+    const ue = userEvent.setup()
+    render(<AssetScreen {...mockProps} assetId="u1" />)
+    expect(await screen.findByDisplayValue('S1')).toBeInTheDocument()
+    await ue.click(await screen.findByRole('button', { name: 'Change item' }))
+    await ue.click(await screen.findByRole('radio', { name: /An item we already have/ }))
+    await ue.selectOptions(await screen.findByLabelText('Item'), 'item-sub')
+    await ue.click(screen.getByRole('button', { name: 'Update Unit' }))
+    await waitFor(() => expect(items.moveEquipmentToItem).toHaveBeenCalledWith('u1', 'item-sub'))
+    await waitFor(() => expect(svc.updateAsset).toHaveBeenCalled())
+    const data = vi.mocked(svc.updateAsset).mock.calls.at(-1)![1] as Record<string, unknown>
+    expect(data.description ?? 'Red tape lot').toBe('Red tape lot')
+    vi.mocked(items.getItems).mockResolvedValue([k12Item, otherItem] as never)
+    vi.mocked(svc.getAsset).mockResolvedValue({} as any)
+  })
+
   it('editing a unit: a refused move shows why and saves nothing else', async () => {
     const svc = await import('../services/asset.service')
     const items = await import('../services/equipmentItem.service')

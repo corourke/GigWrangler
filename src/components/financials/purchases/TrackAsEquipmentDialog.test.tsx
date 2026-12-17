@@ -34,15 +34,20 @@ describe('TrackAsEquipmentDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith(items[0]);
   });
 
+  it('never offers an item of a different kind', () => {
+    setup({ lineName: 'DMX cable 25 ft', lineCategory: 'Cables' })
+    expect(screen.queryByText(/Looks like an item you already have/)).not.toBeInTheDocument();
+  });
+
   it('offers a close match but never picks it silently', () => {
-    const { onConfirm } = setup();
+    const { onConfirm } = setup({ lineName: 'Wireless mic handheld' });
     expect(screen.getByText(/Looks like an item you already have/)).toHaveTextContent('Wireless mic');
     fireEvent.click(screen.getByRole('button', { name: 'Track it' }));
     expect(onConfirm).toHaveBeenCalledWith(null);
   });
 
   it('"Use this item" switches to that item', () => {
-    const { onConfirm } = setup();
+    const { onConfirm } = setup({ lineName: 'Wireless mic handheld' });
     fireEvent.click(screen.getByRole('button', { name: /Use this item/ }));
     expect(screen.getByRole('radio', { name: /An item we already have/ })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByLabelText('Item')).toHaveValue('i2');
