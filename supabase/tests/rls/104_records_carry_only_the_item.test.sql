@@ -41,3 +41,24 @@ SELECT public.move_equipment_to_item(
 SELECT rls_test.expect('A moved record is on the other item',
   (SELECT count(*)::int FROM rls_test.units_of('stage c line') u JOIN equipment_items i ON i.id = u.equipment_item_id
     WHERE i.manufacturer_model = 'Stage C lamp 2'), 1);
+
+-- An item's category change gives its depreciated records with no period the new category's default
+-- (the old keep-in-step copy did this as a side effect); a period already set is kept.
+INSERT INTO purchases (id, organization_id, row_type, purchase_date, vendor, total_inv_amount)
+  VALUES (rls_test.u('c1h'), rls_test.u('org_a'), 'header', '2026-02-01', 'V', 100);
+INSERT INTO equipment_items (id, organization_id, category, manufacturer_model)
+  VALUES (rls_test.u('c1item'), rls_test.u('org_a'), 'Networking', 'Stage C switch');
+INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, created_by, updated_by)
+  VALUES (rls_test.u('c1a'), rls_test.u('org_a'), '2026-02-01', rls_test.u('c1item'), rls_test.u('a_admin'), rls_test.u('a_admin')),
+         (rls_test.u('c1b'), rls_test.u('org_a'), '2026-02-01', rls_test.u('c1item'), rls_test.u('a_admin'), rls_test.u('a_admin'));
+INSERT INTO purchases (id, organization_id, parent_id, row_type, purchase_date, quantity, item_cost, line_cost, description, tax_treatment, asset_id)
+  VALUES (rls_test.u('c1l'), rls_test.u('org_a'), rls_test.u('c1h'), 'line', '2026-02-01', 1, 100, 100, 'c1 line', 'depreciate', rls_test.u('c1a'));
+UPDATE assets SET purchase_line_id = rls_test.u('c1l'), recovery_period = 9 WHERE id = rls_test.u('c1b');
+UPDATE assets SET recovery_period = NULL WHERE id = rls_test.u('c1a');
+SELECT rls_test.expect('Networking has no default, so the period is blank',
+  (SELECT count(*)::int FROM assets WHERE id = rls_test.u('c1a') AND recovery_period IS NULL), 1);
+UPDATE equipment_items SET category = 'Computer' WHERE id = rls_test.u('c1item');
+SELECT rls_test.expect('An item''s category change fills a depreciated record''s blank period',
+  (SELECT count(*)::int FROM assets WHERE id = rls_test.u('c1a') AND recovery_period = 5), 1);
+SELECT rls_test.expect('...and keeps a period already set',
+  (SELECT count(*)::int FROM assets WHERE id = rls_test.u('c1b') AND recovery_period = 9), 1);
