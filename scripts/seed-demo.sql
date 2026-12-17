@@ -476,16 +476,15 @@ SELECT a.*, k.k AS unit_no, CASE WHEN k.k = 0 THEN a.qty ELSE 1 END AS own_qty,
  ) k;
 
 INSERT INTO public.assets
-  (id, organization_id, equipment_item_id, acquisition_date, vendor, item_cost, category, insurance_policy_added,
-   manufacturer_model, type, serial_number, description, replacement_value, quantity, created_by, updated_by,
+  (id, organization_id, equipment_item_id, acquisition_date, vendor, item_cost, insurance_policy_added,
+   serial_number, replacement_value, quantity, created_by, updated_by,
    tag_number, status, item_price, purchase_id)
 SELECT pg_temp.d(4, o.n * 100 + o.unit_no), pg_temp.d(1,1), pg_temp.d(15, o.n),
        COALESCE(pg_temp.anchor() - p.ago, pg_temp.anchor() - (260 + o.n * 23)),
        o.vendor,
        round(o.price * COALESCE(p.factor, 1), 2),
-       o.category, (o.price * o.own_qty >= 500), o.model, o.type,
+       (o.price * o.own_qty >= 500),
        CASE WHEN o.unit_no > 0 THEN 'DSL' || lpad(o.n::text, 3, '0') || '-' || (24000 + o.n * 37 + o.unit_no)::text END,
-       CASE WHEN o.n = 15 AND o.unit_no IN (3, 4) THEN 'DMX input drops out; on the repair bench' END,
        round(o.price * 1.15), o.own_qty, pg_temp.d(2,1), pg_temp.d(2,1),
        -- A serial or tag means one physical thing (#180): only units carry them.
        CASE WHEN o.unit_no > 0 THEN 'DSL-' || lpad((o.n * 10 + o.unit_no)::text, 4, '0') END,
