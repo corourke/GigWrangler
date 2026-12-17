@@ -10,6 +10,9 @@ import type {
 } from '../utils/taxReports';
 import type { ReportAsset, ReportInvoice } from '../utils/taxSummaryReports';
 
+/** An equipment record as read, with its item (#529): the category, name and notes are the item's. */
+type AssetWithItem = Omit<ReportAsset, 'manufacturer_model' | 'description' | 'category'> & { item: { manufacturer_model: string; description: string | null; category: string } | null };
+
 export interface TaxReportData {
   lines: ReportPurchaseLine[];
   gigRows: ReportGigRow[];
@@ -56,11 +59,11 @@ export async function getTaxReportData(organizationId: string): Promise<TaxRepor
       if (error) throw error;
       return ((data ?? []) as { name: string }[]).map(r => r.name);
     })(),
-    fetchAllPages<ReportAsset>((from, to) => (supabase.from('assets') as any)
+    fetchAllPages<AssetWithItem>((from, to) => supabase.from('assets')
       .select('id, item:equipment_items(manufacturer_model, description, category), acquisition_date, item_cost, status, retired_on, recovery_period, purchase_line_id, quantity, liquidation_amt, serial_number, tag_number, equipment_item_id, written_off_from')
       .eq('organization_id', organizationId)
       .order('id')
-      .range(from, to)).then((rows) => rows.map(withItemFields)),
+      .range(from, to)).then((rows) => rows.map(withItemFields) as unknown as ReportAsset[]),
     fetchAllPages<ReportInvoice>((from, to) => supabase.from('purchases')
       .select('id, purchase_date, vendor, description, total_inv_amount')
       .eq('organization_id', organizationId)
