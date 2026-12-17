@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import ReactMarkdown from 'react-markdown';
 import { Edit2, Trash2, Copy, Loader2, History, CreditCard, ExternalLink, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -265,14 +264,6 @@ export default function AssetDetailScreen({
                     />
                   </div>
                 )}
-                <div className="md:col-span-2">
-                  <p className="text-sm font-medium text-gray-500 uppercase tracking-wider">Notes</p>
-                  <div className="mt-1 text-gray-600 prose prose-sm max-w-none">
-                    {asset.description
-                      ? <ReactMarkdown>{asset.description}</ReactMarkdown>
-                      : 'No description provided.'}
-                  </div>
-                </div>
               </div>
             </Card>
 
