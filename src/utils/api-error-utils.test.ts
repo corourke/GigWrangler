@@ -175,7 +175,7 @@ describe('unwrapFunctionsError: account setup (#533)', () => {
     return {
       name: 'FunctionsHttpError',
       message: 'Edge Function returned a non-2xx status code',
-      context: { json: () => Promise.resolve(body), clone: () => ({ json: () => Promise.resolve(body) }), status },
+      context: { response: { json: () => Promise.resolve(body), clone: () => ({ json: () => Promise.resolve(body) }), status } },
     };
   };
 
