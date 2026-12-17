@@ -12,7 +12,7 @@ import AppHeader from './AppHeader';
 import { PageHeader } from './layout/PageHeader';
 import { Organization, User, UserRole } from '../utils/supabase/types';
 import { updateAsset } from '../services/asset.service';
-import { moveEquipmentToItem } from '../services/equipmentItem.service';
+import { findOrCreateEquipmentItem, moveEquipmentToItem } from '../services/equipmentItem.service';
 import { useAssetData, useAssetMutations, useAssetFormLookups } from './asset/useAssetData';
 import type { DbInventoryTracking, ActivityLogEntry } from '../utils/supabase/types';
 import ActivityFeed from './ActivityFeed';
@@ -298,10 +298,14 @@ export default function AssetScreen({
   // Adding: one record per unit row, or one lot, all saved together.
   const createRecords = async () => {
     const d = itemDraft;
-    const item: ItemChoice = d.mode === 'existing' && d.existing
-      ? { equipment_item_id: d.existing.id, manufacturer_model: d.existing.manufacturer_model, category: d.existing.category,
-          type: d.existing.type, insurance_class: d.existing.insurance_class, description: d.existing.description }
-      : { manufacturer_model: d.manufacturer_model, category: d.category, type: d.type, insurance_class: d.insurance_class, description: d.description };
+    // A new item is found or made first; the records then name it by id and carry none of its fields (#529).
+    const itemId = d.mode === 'existing' && d.existing
+      ? d.existing.id
+      : await findOrCreateEquipmentItem(organization.id, {
+          manufacturer_model: d.manufacturer_model, category: d.category, type: d.type,
+          description: d.description, insurance_class: d.insurance_class,
+        });
+    const item: ItemChoice = { equipment_item_id: itemId };
     const built = buildLineUnits(organization.id, 0, kind === 'units' ? rows.length : quantity, {
       item, kind, units: rows, replacement_value: num(formData.replacement_value), insured: formData.insurance_policy_added,
     });

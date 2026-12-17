@@ -10,7 +10,7 @@ export interface UnitRow {
 
 /** An item we already have (its model and category fill the transition columns), or a new one. */
 export type ItemChoice =
-  | { equipment_item_id: string; manufacturer_model: string; category: string; type?: string | null; insurance_class?: string | null; description?: string | null }
+  | { equipment_item_id: string; manufacturer_model?: string; category?: string; type?: string | null; insurance_class?: string | null; description?: string | null }
   | { equipment_item_id?: undefined; manufacturer_model: string; category: string; type?: string | null; insurance_class?: string | null; description?: string | null };
 
 export interface LineEquipment {
