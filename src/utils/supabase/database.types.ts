@@ -2388,6 +2388,10 @@ export type Database = {
         Args: { p_line_id: string; p_units: Json[] }
         Returns: string[]
       }
+      find_or_create_equipment_item: {
+        Args: { p_org: string; p_category: string; p_model: string; p_type?: string | null; p_notes?: string | null; p_insurance_class?: string | null }
+        Returns: string
+      }
       delete_equipment_item: {
         Args: { p_item_id: string }
         Returns: undefined

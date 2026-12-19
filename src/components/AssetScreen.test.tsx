@@ -29,6 +29,7 @@ vi.mock('../services/equipmentItem.service', () => ({
   getItem: vi.fn(() => Promise.resolve(k12Item)),
   getItems: vi.fn(() => Promise.resolve([k12Item, otherItem])),
   moveEquipmentToItem: vi.fn().mockResolvedValue(undefined),
+  findOrCreateEquipmentItem: vi.fn().mockResolvedValue('item-new'),
 }))
 
 // Mock all dependencies
@@ -372,8 +373,14 @@ describe('AssetScreen', () => {
       await waitFor(() => expect(createAssets).toHaveBeenCalledTimes(1))
       const records = vi.mocked(createAssets).mock.calls[0][0] as any[]
       expect(records.map((r) => [r.serial_number, r.tag_number, r.quantity])).toEqual([['SN1', null, 1], [null, 'DSL-0152', 1], ['SN3', null, 1]])
-      expect(records.every((r) => r.manufacturer_model === 'Shure ULXD2/SM58' && r.category === 'Audio'
-        && r.insurance_class === 'Class B' && r.replacement_value === 1099 && r.acquisition_date === '2026-10-02')).toBe(true)
+      // The new item is found or made first; the records name it by id and carry none of its fields (#529).
+      const { findOrCreateEquipmentItem } = await import('../services/equipmentItem.service')
+      expect(findOrCreateEquipmentItem).toHaveBeenCalledWith('org-1', expect.objectContaining({
+        manufacturer_model: 'Shure ULXD2/SM58', category: 'Audio', insurance_class: 'Class B',
+      }))
+      expect(records.every((r) => r.equipment_item_id === 'item-new' && r.replacement_value === 1099 && r.acquisition_date === '2026-10-02')).toBe(true)
+      for (const key of ['manufacturer_model', 'category', 'type', 'insurance_class']) expect(records[0]).not.toHaveProperty(key)
+      expect(records[0].description).toBeNull() // the record's own Notes, empty here
       expect(onBackToItem).toHaveBeenCalledWith('item-k12')
     })
 
@@ -412,8 +419,25 @@ describe('AssetScreen', () => {
       fireEvent.change(screen.getByLabelText(/Acquisition Date/), { target: { value: '2025-05-02' } })
       await ue.click(screen.getByRole('button', { name: 'Add Unit' }))
       await waitFor(() => expect(createAssets).toHaveBeenCalledWith([expect.objectContaining({
-        equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio', tag_number: 'DSL-0107', quantity: 1,
+        equipment_item_id: 'item-k12', tag_number: 'DSL-0107', quantity: 1,
       })]))
+      // The item's fields live on the item (#529): the new unit names the item and nothing else of it.
+      const sent = vi.mocked(createAssets).mock.calls.at(-1)![0][0] as Record<string, unknown>
+      for (const key of ['manufacturer_model', 'category', 'type', 'insurance_class']) expect(sent).not.toHaveProperty(key)
+      expect(sent.description).toBeNull() // the record's own Notes, empty here
+    })
+
+    it('a lot added with Notes saves them on the record', async () => {
+      const ue = userEvent.setup()
+      const { createAssets } = await import('../services/asset.service')
+      vi.mocked(createAssets).mockClear()
+      render(<AssetScreen {...mockProps} itemId="item-k12" />)
+      await screen.findByText('Audio · Speaker, Powered, Full-Range · Class B')
+      await ue.click(screen.getByRole('radio', { name: /Lot/ }))
+      await ue.type(screen.getByLabelText('Notes'), 'Red tape lot')
+      fireEvent.change(screen.getByLabelText(/Acquisition Date/), { target: { value: '2025-05-02' } })
+      await ue.click(screen.getByRole('button', { name: 'Add Lot' }))
+      await waitFor(() => expect(createAssets).toHaveBeenCalledWith([expect.objectContaining({ description: 'Red tape lot' })]))
     })
 
     it('a lot added with Notes saves them on the record', async () => {

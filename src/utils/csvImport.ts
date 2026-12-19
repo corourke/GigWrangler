@@ -932,6 +932,17 @@ export function processAssetRows(inputs: { rowIndex: number; raw: Record<string,
       continue;
     }
     if (members.some((r) => !r.isValid)) continue; // held until it's fixed
+    // A purchase needs a date (#491): from its invoice row, or from a row of its own.
+    if (!String(group.header.acquisition_date ?? '').trim()) {
+      for (const r of members) {
+        r.errors.push({
+          field: 'acquisition_date',
+          message: 'This purchase needs a date. Give the row a date, or put it under an invoice row that has one.',
+        });
+        r.isValid = false;
+      }
+      continue;
+    }
 
     applyCostAllocation(group.header, group.items);
     totalInv += money(group.header.total_inv_amount);

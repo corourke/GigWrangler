@@ -10,7 +10,7 @@ export interface UnitRow {
 
 /** An item we already have (its model and category fill the transition columns), or a new one. */
 export type ItemChoice =
-  | { equipment_item_id: string; manufacturer_model: string; category: string; type?: string | null; insurance_class?: string | null; description?: string | null }
+  | { equipment_item_id: string; manufacturer_model?: string; category?: string; type?: string | null; insurance_class?: string | null; description?: string | null }
   | { equipment_item_id?: undefined; manufacturer_model: string; category: string; type?: string | null; insurance_class?: string | null; description?: string | null };
 
 export interface LineEquipment {
@@ -30,8 +30,9 @@ export type LineUnitInput = {
   organization_id: string;
   line_index?: number;
   equipment_item_id?: string;
-  manufacturer_model: string;
-  category: string;
+  /** With a new item: its fields. With an existing item (equipment_item_id): none. */
+  manufacturer_model?: string;
+  category?: string;
   type?: string | null;
   insurance_class?: string | null;
   description?: string | null;
@@ -76,9 +77,8 @@ export function buildLineUnits(organizationId: string, lineIndex: number, quanti
   const picked = eq.item.equipment_item_id;
   const fresh = eq.item as Extract<ItemChoice, { equipment_item_id?: undefined }>;
   const item = picked
-    // The item's fields go on the records too, while assets still carries them (#180).
-    ? { equipment_item_id: picked, manufacturer_model: eq.item.manufacturer_model, category: eq.item.category,
-        type: eq.item.type ?? null, insurance_class: eq.item.insurance_class ?? null }  // no notes: a record's are its own
+    // An existing item is named by its id alone: its fields live on the item (#529).
+    ? { equipment_item_id: picked }
     : {
         manufacturer_model: fresh.manufacturer_model.trim(),
         category: fresh.category.trim(),
