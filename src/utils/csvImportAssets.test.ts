@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateAssetRow, applyCostAllocation, parseAndValidateCSV, revalidateAssetRows, type AssetRow, type ParsedRow } from './csvImport';
+import { validateAssetRow, processAssetRows, applyCostAllocation, parseAndValidateCSV, revalidateAssetRows, type AssetRow, type ParsedRow } from './csvImport';
 
 /**
  * Helper to create a File-like Blob for testing parseAndValidateCSV
@@ -533,5 +533,40 @@ describe('ASSET_COLUMN_GUIDE: the screen’s grouped column guide (#183 D2, mock
     const { ASSET_COLUMN_GUIDE } = await import('./csvImport');
     const required = ASSET_COLUMN_GUIDE.flatMap((g) => g.columns).filter((c) => c.required).map((c) => c.name);
     expect(required).toEqual(['manufacturer_model', 'category', 'acquisition_date']);
+  });
+});
+
+// #491: a purchase's date can come from a row of its own or from its invoice row; one with neither is refused here,
+// so the database never receives a purchase with no date.
+describe('assets import: every purchase has a date (#491)', () => {
+  const asset = (rowIndex: number, over: Record<string, string> = {}) => ({
+    rowIndex,
+    raw: { source: '1', manufacturer_model: 'Shure SM58', category: 'Audio', quantity: '1', item_price: '99', line_amount: '99', vendor: 'Sweetwater', ...over },
+  });
+  const invoice = (rowIndex: number, over: Record<string, string> = {}) => ({
+    rowIndex, raw: { source: '0', acquisition_date: '2026-01-05', vendor: 'Sweetwater', total_inv_amount: '99', ...over },
+  });
+
+  it('refuses a line with no date and no invoice row to take one from', () => {
+    const { validRows, invalidRows } = processAssetRows([asset(2)]);
+    expect(validRows).toHaveLength(0);
+    expect(invalidRows[0].errors.map((e) => e.message).join(' ')).toMatch(/needs a date/i);
+  });
+
+  it('accepts a line with its own date', () => {
+    const { validRows } = processAssetRows([asset(2, { acquisition_date: '2026-01-05' })]);
+    expect(validRows).toHaveLength(1);
+  });
+
+  it('accepts a line with no date under an invoice row that has one', () => {
+    const { validRows, invalidRows } = processAssetRows([invoice(2), asset(3)]);
+    expect(invalidRows).toHaveLength(0);
+    expect(validRows.map((r) => r.rowIndex)).toEqual([2, 3]);
+  });
+
+  it('refuses a line with its own total but no date', () => {
+    const { validRows, invalidRows } = processAssetRows([asset(2, { total_inv_amount: '99' })]);
+    expect(validRows).toHaveLength(0);
+    expect(invalidRows[0].errors.map((e) => e.message).join(' ')).toMatch(/needs a date/i);
   });
 });
