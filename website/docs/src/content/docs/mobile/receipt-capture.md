@@ -7,14 +7,14 @@ sidebar:
 
 Snap a receipt on your phone the moment you get it, and review it later on a computer. The phone only captures: the receipt goes into your organization's scan queue, it's scanned straight away, and you check it and save the purchase on the computer, as with any [scanned invoice](/financials/receipts-and-invoices/).
 
-Admins and Managers can capture receipts. Staff and Viewers don't see the camera button.
+Admins and Managers can capture receipts. Staff and Viewers don't see the buttons.
 
 ## Capturing a receipt
 
-There are two places to start, both a camera button:
+There are two places to start:
 
 - **For the organization:** the camera button in the header of the phone's **Gigs** list.
-- **For a gig:** the camera button on the gig's phone page. The receipt is queued as a cost of that gig.
+- **For a gig:** **Capture receipt** in the **Financials** card of the gig's phone page, in view and in edit mode. The receipt is queued as a cost of that gig.
 
 The **Capture receipt** sheet opens. It says where the receipt goes: "Goes to the scan queue. Review it on desktop under Purchases.", or from a gig, "Goes to the scan queue as a cost of *gig*."
 
