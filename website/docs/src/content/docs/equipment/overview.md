@@ -32,5 +32,22 @@ or choose **Print → Packing list** on the gig.
 - **[Assigning equipment to a gig](/equipment/assigning-to-a-gig/)** — kit
   assignments, the gig's **Assigned Kits** card, what's not returned, and write-offs.
 
+## Changing items
+
+### Moving a unit or lot to another item
+
+If a unit or lot is under the wrong item, an Admin or Manager can open its record, select **Change item** next to the item, and choose the right one. Its purchase, cost and date stay as they are, and a kit that lists that exact unit or lot still does. It can only move to an item of your own organization.
+
+A depreciated unit or lot from a filed tax year can't move to an item in a different category: "This equipment is depreciated in the filed 2025 tax year, so it can't move to an item in another category." Moving it to an item in the same category is fine.
+
+### Deleting an item
+
+An item with nothing left under it can be deleted. On the item's page, Admins and Managers select **Delete item**, then confirm: "Delete the item "*name*"? It has no units or lots left." You see "Item deleted".
+
+**Delete item** is greyed out, with the reason, while:
+
+- the item still has units or lots, retired and written-off ones included: "Move or delete its 3 units or lots first."
+- a kit has an "any" line for it: "A kit uses this item ("any" lines). Remove those lines first."
+
 <!-- TODO: 2–3 sentence framing of assets vs kits, and when a rental house vs a
      production company would use each. Plan §4, Prompts 2 & 7. -->
