@@ -15,7 +15,14 @@ Admins and Managers assign kits in edit mode.
 
 1. Open the gig and select **Edit**.
 2. On the **Equipment** tab, open **Select kit to assign...** at the top right of the
-   **Assigned Kits** card, and choose a kit. Kits already on the gig aren't offered.
+   **Assigned Kits** card, and choose a kit.
+
+Kits already on the gig are greyed out in the list: "Already assigned" for a kit you
+assigned, or "Included in Full Band Sound Package" for a kit that another assigned kit
+holds, at any depth. A kit inside several assigned kits reads "Included in … and 1
+other" (or "and 2 others").
+
+![The Select kit to assign list on a gig with Full Band Sound Package assigned: Club Lighting Package and Solo Singer Kit can be chosen; Full Band Sound Package is greyed with "Already assigned", and FOH Console Package, Main PA, Mic Case and XLR Cable Box are greyed with "Included in Full Band Sound Package"](../../../assets/screenshots/equipment/assigning-to-a-gig-kit-picker.png)
 
 The kit is added and saved straight away. The table lists each kit's **Name**,
 **Tag #**, **Category** and **Rental Value**. In **Actions**, the notes button opens
@@ -23,7 +30,15 @@ The kit is added and saved straight away. The table lists each kit's **Name**,
 the trash button takes the kit off the gig.
 
 Assign the top kit you'll take, such as "Full Band Sound Package". Its nested kits and
-containers come with it. If two kits on the same gig contain the same equipment, an
+containers come with it, listed indented under it. They're part of that kit, not
+separate assignments, so they have no notes or trash button of their own.
+
+If the kit you add holds a kit that's already assigned on its own, you're asked
+**Remove the direct assignment?**, for example "Full Band Sound Package already
+includes Mic Case, which is also assigned directly. Remove the direct assignment?"
+**Remove Mic Case** (or **Remove them**, for several) takes the separate assignment off
+and adds the new kit. **Keep both** adds the new kit and keeps the other assignment.
+Closing the question adds nothing. If two kits on the same gig contain the same equipment, an
 **Overlapping equipment** warning names them. Conflicts with other gigs show here too;
 see [Conflict detection](/gigs/conflict-detection/).
 
@@ -36,7 +51,8 @@ A kit added from a phone while packing has an **Added at pack-out** label. See
 
 Open a gig and select the **Equipment** tab. The **Assigned Kits** card at the top lists your
 organization's kits assigned to the gig, with how many there are, such as "2 kits". If
-there are none, you'll see "No kits assigned yet".
+there are none, you'll see "No kits assigned yet". The kits each one holds are listed
+indented under it.
 
 The columns are:
 
@@ -50,7 +66,7 @@ The columns are:
 Select **Columns** to choose which columns to show. GigWrangler remembers your choice in
 this browser.
 
-![The Assigned Kits card for Harvest Gala Dinner & Dance with Status and Location turned on: Full Band Sound Package, KIT-004, Audio, 62 pieces, Checked Out 6 of 29 at Staging Area; Club Lighting Package, KIT-003, Lighting, 25 pieces, Not packed](../../../assets/screenshots/equipment/assigning-to-a-gig-equipment-table.png)
+![The Assigned Kits card for Harvest Gala Dinner & Dance with Status and Location turned on: Full Band Sound Package, KIT-004, Audio, 62 pieces, Checked Out 6 of 29 at Staging Area, with the kits it holds (FOH Console Package, Main PA, Mic Case, XLR Cable Box) indented under it; Club Lighting Package, KIT-003, Lighting, 25 pieces, Not packed](../../../assets/screenshots/equipment/assigning-to-a-gig-equipment-table.png)
 
 ### Status and Location
 
