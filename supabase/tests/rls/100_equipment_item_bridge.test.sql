@@ -1,9 +1,6 @@
--- #529 stage A: until the records' own copies of the item's fields are dropped, the database keeps them
--- in step with the item, and the app can create records and items by the item alone.
+-- #529: the app can find or make an item by name and category, and make a record by its item alone.
 -- Checks read as: rls_test.expect(label, <1 = went through, -1 = refused, or a row count>, expected).
 
-CREATE FUNCTION rls_test.item_text(p_asset uuid) RETURNS text LANGUAGE sql AS
-  $$ SELECT concat_ws('|', category, manufacturer_model, type, insurance_class, description) FROM assets WHERE id = p_asset $$;
 CREATE TABLE rls_test.made (id uuid);
 -- find_or_create_equipment_item as the actor, KEEPING its effects; 1 = it returned an id (left in rls_test.made), -1 = refused.
 CREATE FUNCTION rls_test.make_item(p_actor text, p_org text, p_category text, p_model text, p_type text DEFAULT NULL, p_notes text DEFAULT NULL, p_ins text DEFAULT NULL)
@@ -43,31 +40,15 @@ SELECT rls_test.expect('Another organization gets its own item for the same name
 SELECT rls_test.expect('...a different one', (SELECT count(*)::int FROM rls_test.made m, t_item t WHERE m.id <> t.id), 1);
 SELECT rls_test.expect('A blank name is refused', rls_test.make_item('a_manager', 'org_a', 'Cables', '  '), -1);
 
--- 2. A record made by its item alone is filled in -----------------------------------------------
+-- 2. A record is made by its item alone ---------------------------------------------------------
 INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, quantity, created_by, updated_by)
   SELECT rls_test.u('org_a'), '2026-01-01', id, 4, rls_test.u('a_admin'), rls_test.u('a_admin') FROM t_item;
-SELECT rls_test.expect('A record made with only its item takes the item''s category, name, type and insurance class, and no notes',
-  (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND rls_test.item_text(a.id) = 'Cables|XLR cable 25 ft|Cable|Class B'), 1);
-INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, quantity, category, manufacturer_model, created_by, updated_by)
-  SELECT rls_test.u('org_a'), '2026-01-01', id, 1, 'Own category', 'Own model', rls_test.u('a_admin'), rls_test.u('a_admin') FROM t_item;
-SELECT rls_test.expect('A record that brings its own category and name keeps them until the old copies go; the rest comes from the item',
-  (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND rls_test.item_text(a.id) = 'Own category|Own model|Cable|Class B'), 1);
-
--- 3. The item's fields follow down to its records (the app no longer copies them) -----------------
-UPDATE equipment_items SET type = 'Audio cable', insurance_class = 'Class A' WHERE id = (SELECT id FROM t_item);
-SELECT rls_test.expect('Changing the item''s type and insurance class changes its records''',
-  (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND a.type = 'Audio cable' AND a.insurance_class = 'Class A'), 2);
-UPDATE equipment_items SET manufacturer_model = 'XLR cable 50 ft' WHERE id = (SELECT id FROM t_item);
-SELECT rls_test.expect('Renaming the item renames its records, which stay on the item',
-  (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND a.manufacturer_model = 'XLR cable 50 ft'), 2);
-UPDATE equipment_items SET description = 'New notes' WHERE id = (SELECT id FROM t_item);
-SELECT rls_test.expect('Changing the item''s notes touches no record text',
-  (SELECT count(*)::int FROM assets a, t_item t WHERE a.equipment_item_id = t.id AND a.description IS NOT NULL), 0);
-
--- 4. Pointing a record at another item takes that item's fields -------------------------------
-INSERT INTO equipment_items (organization_id, category, manufacturer_model, type, insurance_class)
-  VALUES (rls_test.u('org_a'), 'Lighting', 'Par can', 'Light', 'Class C');
-UPDATE assets SET equipment_item_id = (SELECT id FROM equipment_items WHERE manufacturer_model = 'Par can' AND organization_id = rls_test.u('org_a'))
- WHERE equipment_item_id = (SELECT id FROM t_item) AND quantity = 4;
-SELECT rls_test.expect('A record pointed at another item takes that item''s category, name, type and insurance class',
-  (SELECT count(*)::int FROM assets a WHERE a.quantity = 4 AND a.acquisition_date = '2026-01-01' AND rls_test.item_text(a.id) = 'Lighting|Par can|Light|Class C'), 1);
+SELECT rls_test.expect('A record made with only its item reads its category, name, type and insurance class from the item',
+  (SELECT count(*)::int FROM assets a JOIN equipment_items i ON i.id = a.equipment_item_id, t_item t
+    WHERE a.equipment_item_id = t.id AND i.category = 'Cables' AND i.manufacturer_model = 'XLR cable 25 ft'
+      AND i.type = 'Cable' AND i.insurance_class = 'Class B' AND a.description IS NULL), 1);
+-- Changing the item changes what every record of it reads: there is nothing to keep in step.
+UPDATE equipment_items SET type = 'Audio cable', manufacturer_model = 'XLR cable 50 ft' WHERE id = (SELECT id FROM t_item);
+SELECT rls_test.expect('Changing the item changes what its records read',
+  (SELECT count(*)::int FROM assets a JOIN equipment_items i ON i.id = a.equipment_item_id, t_item t
+    WHERE a.equipment_item_id = t.id AND i.type = 'Audio cable' AND i.manufacturer_model = 'XLR cable 50 ft'), 1);

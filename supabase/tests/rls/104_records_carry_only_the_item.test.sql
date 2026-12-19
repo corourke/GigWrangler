@@ -46,6 +46,10 @@ SELECT rls_test.expect('A moved record is on the other item',
 
 -- An item's category change gives its depreciated records with no period the new category's default
 -- (the old keep-in-step copy did this as a side effect); a period already set is kept.
+INSERT INTO rls_test.ids VALUES
+  ('c1h', '00000000-0000-0000-0000-0000000010f1'), ('c1item', '00000000-0000-0000-0000-0000000010f2'),
+  ('c1a', '00000000-0000-0000-0000-0000000010f3'), ('c1b', '00000000-0000-0000-0000-0000000010f4'),
+  ('c1l', '00000000-0000-0000-0000-0000000010f5');
 INSERT INTO purchases (id, organization_id, row_type, purchase_date, vendor, total_inv_amount)
   VALUES (rls_test.u('c1h'), rls_test.u('org_a'), 'header', '2026-02-01', 'V', 100);
 INSERT INTO equipment_items (id, organization_id, category, manufacturer_model)
