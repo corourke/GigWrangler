@@ -261,14 +261,9 @@ export async function trackPurchaseLineAsEquipment(lineId: string, existingItem?
     // Under an item we already have (#516): its identity, so the record agrees with its item.
     const [id] = await addLineUnits(lineId, [{
       organization_id: line.organization_id,
+      // An existing item by its id alone: its fields live on the item (#529).
       ...(existingItem
-        ? {
-            equipment_item_id: existingItem.id,
-            manufacturer_model: existingItem.manufacturer_model,
-            category: existingItem.category,
-            type: existingItem.type ?? null,
-            insurance_class: existingItem.insurance_class ?? null,
-          }
+        ? { equipment_item_id: existingItem.id }
         // A new item is named from the line (its notes too); the lot's own notes start empty.
         : { manufacturer_model: line.description ?? '', category: line.category ?? '', description: line.description ?? null }),
       serial_number: null,

@@ -201,7 +201,7 @@ describe('asset activity entries', () => {
     await duplicateAsset('a1');
     expect(logged()).toMatchInlineSnapshot(`
       [
-        "{"organization_id":"o1","event_type":"asset.created","entity_type":"asset","entity_id":"a2","gig_id":null,"context":{"context_version":1,"actor_display_name":"Sam Ruiz","actor_org_name":"Acme Audio","asset_model":"Shure SM58 (Copy)","category":"Audio"}}",
+        "{"organization_id":"o1","event_type":"asset.created","entity_type":"asset","entity_id":"a2","gig_id":null,"context":{"context_version":1,"actor_display_name":"Sam Ruiz","actor_org_name":"Acme Audio","asset_model":"Shure SM58","category":"Audio"}}",
       ]
     `);
   });
