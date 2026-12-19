@@ -1,5 +1,6 @@
 import type { App } from '../lib/types.ts';
-import { requireUser } from '../lib/auth.ts';
+import { requireUser, requireUserDuringSetup } from '../lib/auth.ts';
+import { accountSetupPending, ACCOUNT_SETUP_REQUIRED } from '../lib/pure/accountSetup.ts';
 import { supabaseAdmin } from '../lib/supabaseAdmin.ts';
 import { newPasswordError } from '../lib/pure/password.ts';
 import { log } from '../../_shared/log.ts';
@@ -12,7 +13,7 @@ const PROFILE_UPDATE_FIELDS = [
 // User profiles: create and update your own; read your own or one sharing an organization or a gig.
 export function registerUsers(app: App) {
   // Create caller's own profile
-  app.post('/users', requireUser, async (c) => {
+  app.post('/users', requireUserDuringSetup, async (c) => {
     const user = c.get('user');
 
     let body: any;
@@ -49,9 +50,13 @@ export function registerUsers(app: App) {
   });
 
   // Get a user profile: yourself, or someone sharing an organization or a gig with you
-  app.get('/users/:id', requireUser, async (c) => {
+  app.get('/users/:id', requireUserDuringSetup, async (c) => {
     const userId = c.req.param('id');
     const viewer = c.get('user');
+    // Before account setup is finished, only your own profile (#533).
+    if (userId !== viewer.id && accountSetupPending((viewer as any).app_metadata)) {
+      return c.json({ error: ACCOUNT_SETUP_REQUIRED }, 403);
+    }
     const { data: allowed, error: accessError } = await supabaseAdmin.rpc('users_share_org_or_gig', {
       p_viewer_id: viewer.id, p_target_id: userId,
     });
@@ -76,7 +81,7 @@ export function registerUsers(app: App) {
 
   // Replace a temporary password: an account an Admin created with a password chooses its own at
   // first sign-in. Only while that is pending (app_metadata.must_change_password), and it clears it.
-  app.put('/me/password', requireUser, async (c) => {
+  app.put('/me/password', requireUserDuringSetup, async (c) => {
     const user = c.get('user');
     if ((user as any).app_metadata?.must_change_password !== true) {
       return c.json({ error: 'Change your password from your account settings' }, 403);
