@@ -105,6 +105,10 @@ GigWrangler stops two kinds of mistake:
 - **Loops.** You can't put a kit inside one of its own nested kits. The picker shows "Would create a circular reference — this kit is already nested inside …".
 - **Doubles.** You can't add a kit that holds a unit or lot already in this kit. It shows "Contains assets already in this kit".
 
+On a gig, assigning a kit brings its nested kits with it. They're listed under it on
+the gig's **Assigned Kits** card, and can't be assigned again on their own: the list of
+kits says "Included in …". See [Assigning a kit](/equipment/assigning-to-a-gig/#assigning-a-kit).
+
 When you open a kit nested more than six levels deep, you'll see "This kit is nested … levels deep — is that intentional?".
 
 ## Containers
