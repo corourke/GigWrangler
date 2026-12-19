@@ -49,5 +49,11 @@ An item with nothing left under it can be deleted. On the item's page, Admins an
 - the item still has units or lots, retired and written-off ones included: "Move or delete its 3 units or lots first."
 - a kit has an "any" line for it: "A kit uses this item ("any" lines). Remove those lines first."
 
+### Notes on a unit or lot, and on its item
+
+Each unit or lot has its own **Notes**, for anything about that piece or lot alone, such as where it was repaired or what's special about it. Type them on the unit's or lot's edit form. A new unit or lot starts with no notes; **Duplicate** copies them, and **Change item** keeps them.
+
+The item has notes of its own, for what applies to every unit and lot of it. On a unit's or lot's page they show below its own **Notes**, as **Item notes**, read-only. To change them, open the item's page and edit its **Notes**. When you add a new item, its box is called **Item notes**.
+
 <!-- TODO: 2–3 sentence framing of assets vs kits, and when a rental house vs a
      production company would use each. Plan §4, Prompts 2 & 7. -->
