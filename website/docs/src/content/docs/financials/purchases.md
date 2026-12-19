@@ -44,6 +44,12 @@ Click a line to open it. You'll see its price and cost figures, and these action
 - **Delete Item**: removes the line, and the gig's money-out row if the line is a gig's expense. Its equipment record, if any, is kept.
 - **Track as equipment** (lines that aren't yet): creates one equipment record holding the line's whole quantity (a lot), so you can tag it and put it in kits. Its tax treatment doesn't change, and if it's a gig's expense it stays one. This works for purchases from filed years too.
 
+  **Track as equipment?** asks which item the lot is:
+  - **A new item** (the default): an item named after the line.
+  - **An item we already have**: choose it under **Item** (**Choose an item…**). The lot takes that item's name and category.
+
+  If the line looks like an item you already have, you see "Looks like an item you already have: *item* · *category*" with **Use this item**. Nothing is chosen for you. With no items yet, you see "There are no items yet. Track this line as a new item." Select **Track it**, or **Cancel**.
+
 To change a line's tax treatment, **Edit** the purchase.
 
 ### Linking a line to a gig
