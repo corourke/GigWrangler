@@ -18,7 +18,7 @@ import { deleteEquipmentItem, type ItemFields } from '../services/equipmentItem.
 import { invalidateAfterItemChange, queryKeys } from '../lib/queryKeys';
 import { useItemDetailData } from './equipment/useItemDetailData';
 import { whereTheyAreLines } from '../utils/whereaboutText';
-import { recordKind, summarizeItem } from '../utils/equipmentItems';
+import { ITEM_NOT_FOUND_MESSAGE, recordKind, summarizeItem } from '../utils/equipmentItems';
 import { useAutoSave } from '../utils/hooks/useAutoSave';
 import { canManage } from '../utils/permissions';
 import type { Organization, User, UserRole, DbAsset } from '../utils/supabase/types';
@@ -186,7 +186,7 @@ export default function ItemDetailScreen({
           {loadError ? (
             <>
               <Alert variant="destructive"><AlertDescription>{loadError}</AlertDescription></Alert>
-              <Button variant="outline" onClick={load} className="mt-4">Retry</Button>
+              {loadError !== ITEM_NOT_FOUND_MESSAGE && <Button variant="outline" onClick={load} className="mt-4">Retry</Button>}
             </>
           ) : (
             <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
@@ -261,7 +261,7 @@ export default function ItemDetailScreen({
                   <Input id="item-insurance" value={form.insurance_class ?? ''} onChange={(e) => change('insurance_class', e.target.value)} />
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
-                  <Label htmlFor="item-description">Description</Label>
+                  <Label htmlFor="item-description">Notes</Label>
                   <Textarea id="item-description" rows={3} value={form.description ?? ''} onChange={(e) => change('description', e.target.value)} />
                 </div>
                 <p className="md:col-span-2 text-xs text-muted-foreground">
@@ -276,7 +276,7 @@ export default function ItemDetailScreen({
                 <Field label="Category">{item.category}</Field>
                 <Field label="Type">{item.type}</Field>
                 <Field label="Insurance class">{item.insurance_class}</Field>
-                <div className="md:col-span-2"><Field label="Description">{item.description}</Field></div>
+                <div className="md:col-span-2"><Field label="Notes">{item.description}</Field></div>
               </div>
             )}
           </Section>

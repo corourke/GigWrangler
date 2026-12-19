@@ -1,7 +1,7 @@
 import { getSupabase, getCurrentUser, getRecord, listRecords, fetchAllPages, inChunks } from './base/dataAccess';
 import { handleApiError } from '../utils/api-error-utils';
 import type { DbAsset, DbEquipmentItem } from '../utils/supabase/types';
-import { containerPiecesByItem, recordItemMaps, type ContainerPieces, type ItemRecord } from '../utils/equipmentItems';
+import { ITEM_NOT_FOUND_MESSAGE, containerPiecesByItem, recordItemMaps, type ContainerPieces, type ItemRecord } from '../utils/equipmentItems';
 
 // Equipment items (#162, #182): what a piece of equipment is. Its units and
 // lots are rows in `assets`, each pointing at its item (migration 20261014000000).
@@ -35,16 +35,16 @@ export async function getItems(organizationId: string): Promise<EquipmentItemWit
 export async function getItem(itemId: string): Promise<EquipmentItemWithRecords> {
   const data = await getRecord('equipment_items', itemId, {
     select: '*, records:assets(*)',
-    mode: 'single',
     context: 'fetch equipment item',
   });
+  if (!data) throw new Error(ITEM_NOT_FOUND_MESSAGE);
   return withRecords(data);
 }
 
 /**
- * Change what an item is. Until every screen reads items (#183–#186), its
- * units and lots keep their own copies of these fields, so they are updated
- * too; the database keeps each record on this item while they match.
+ * Change what an item is. The item is the one place these fields live (#529): nothing is
+ * copied onto its units and lots here. Until their old copies are dropped, the database
+ * keeps the four that belong to the item (not the notes) in step with it.
  */
 export async function updateItem(itemId: string, fields: ItemFields): Promise<DbEquipmentItem> {
   try {
@@ -68,15 +68,6 @@ export async function updateItem(itemId: string, fields: ItemFields): Promise<Db
       throw error;
     }
 
-    if (Object.keys(shared).length > 0) {
-      const { error: recordsError } = await (supabase.from('assets') as any)
-        .update({ ...shared, updated_by: user.id })
-        .eq('equipment_item_id', itemId);
-      // The item is already saved; say so, so the error isn't read as nothing saved.
-      if (recordsError) {
-        throw new Error(`The item was saved, but its units and lots weren’t updated (${recordsError.message}). Try the change again.`);
-      }
-    }
     return data;
   } catch (err) {
     return handleApiError(err, 'update equipment item');
@@ -94,6 +85,31 @@ export async function moveEquipmentToItem(assetId: string, itemId: string): Prom
     if (error) throw error;
   } catch (err) {
     return handleApiError(err, 'move equipment to another item');
+  }
+}
+
+/**
+ * Finds the item with this name and category (case and spacing aside), or makes it (#529). An item
+ * that already exists is left as it is; the other fields are used only for a new one. Returns its id.
+ */
+export async function findOrCreateEquipmentItem(
+  organizationId: string,
+  item: { manufacturer_model: string; category: string; type?: string | null; description?: string | null; insurance_class?: string | null },
+): Promise<string> {
+  try {
+    const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+    const { data, error } = await getSupabase().rpc('find_or_create_equipment_item', {
+      p_org: organizationId,
+      p_category: item.category.trim(),
+      p_model: item.manufacturer_model.trim(),
+      p_type: blank(item.type),
+      p_notes: blank(item.description),
+      p_insurance_class: blank(item.insurance_class),
+    });
+    if (error) throw error;
+    return data as string;
+  } catch (err) {
+    return handleApiError(err, 'find or create equipment item');
   }
 }
 

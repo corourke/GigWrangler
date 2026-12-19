@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { createClient } from '../utils/supabase/client';
+import { ACCOUNT_SETUP_REQUIRED_EVENT } from '../utils/api-error-utils';
 import type { User, Organization, OrganizationMembership } from '../utils/supabase/types';
 import { getCompleteUserData, createUserProfile } from '../services/user.service';
 import { convertPendingToActive } from '../services/organization.service';
@@ -183,6 +184,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshProfileRef = React.useRef(refreshProfile);
   refreshProfileRef.current = refreshProfile;
+
+  // The server refuses an account that still has to finish setting up and says so (#533): show that step.
+  useEffect(() => {
+    const onRefused = () => setMustChangePassword(true);
+    window.addEventListener(ACCOUNT_SETUP_REQUIRED_EVENT, onRefused);
+    return () => window.removeEventListener(ACCOUNT_SETUP_REQUIRED_EVENT, onRefused);
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();

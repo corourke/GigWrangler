@@ -277,3 +277,45 @@ describe('ItemDetailScreen: delete an empty item (#516)', () => {
     expect(screen.queryByRole('button', { name: 'Delete item' })).not.toBeInTheDocument()
   })
 })
+
+// #529: the item's description is called Notes.
+describe('ItemDetailScreen: Notes (#529)', () => {
+  beforeEach(() => { vi.clearAllMocks(); vi.mocked(getItem).mockResolvedValue(item as never) })
+
+  it('shows the item\'s notes under Notes, not Description', async () => {
+    render(<ItemDetailScreen {...props} />)
+    await screen.findByRole('heading', { level: 1, name: 'QSC K12.2' })
+    expect(screen.getByText('Notes')).toBeInTheDocument()
+    expect(screen.queryByText('Description')).not.toBeInTheDocument()
+    expect(screen.getByText('12″ two-way powered loudspeaker.')).toBeInTheDocument()
+  })
+
+  it('edits it as Notes', async () => {
+    const ue = userEvent.setup()
+    render(<ItemDetailScreen {...props} />)
+    await ue.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(screen.getByLabelText('Notes')).toHaveValue('12″ two-way powered loudspeaker.')
+    expect(screen.queryByLabelText('Description')).not.toBeInTheDocument()
+  })
+})
+
+// #523: an item that was deleted shows a plain message, not a database error.
+describe('ItemDetailScreen: an item that is gone (#523)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('says it was not found, with no Retry, and goes back to the list', async () => {
+    vi.mocked(getItem).mockRejectedValue(new Error('This item wasn’t found. It may have been deleted.'))
+    const ue = userEvent.setup()
+    render(<ItemDetailScreen {...props} />)
+    expect(await screen.findByText('This item wasn’t found. It may have been deleted.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    await ue.click(screen.getByRole('button', { name: 'Back to Items' }))
+    expect(props.onBack).toHaveBeenCalled()
+  })
+
+  it('still offers Retry for another load error', async () => {
+    vi.mocked(getItem).mockRejectedValue(new Error('Network down'))
+    render(<ItemDetailScreen {...props} />)
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+})

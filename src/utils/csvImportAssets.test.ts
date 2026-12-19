@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateAssetRow, applyCostAllocation, parseAndValidateCSV, revalidateAssetRows, type AssetRow, type ParsedRow } from './csvImport';
+import { validateAssetRow, processAssetRows, applyCostAllocation, parseAndValidateCSV, revalidateAssetRows, type AssetRow, type ParsedRow } from './csvImport';
 
 /**
  * Helper to create a File-like Blob for testing parseAndValidateCSV
@@ -506,6 +506,9 @@ describe('generateAssetTemplate: grouped columns and a kit (#183 D)', () => {
     const [header, ...examples] = Papa.parse<string[]>(generateAssetTemplate()).data.filter((r) => r.length > 1);
     expect(header).toEqual([...ASSET_TEMPLATE_COLUMNS.item, ...ASSET_TEMPLATE_COLUMNS.unit, ...ASSET_TEMPLATE_COLUMNS.line]);
     expect(ASSET_TEMPLATE_COLUMNS.item.slice(0, 2)).toEqual(['manufacturer_model', 'category']);
+    // The item's Notes (#529): the column is "notes".
+    expect(ASSET_TEMPLATE_COLUMNS.item).toContain('notes');
+    expect(ASSET_TEMPLATE_COLUMNS.item).not.toContain('description');
     expect(ASSET_TEMPLATE_COLUMNS.unit).toContain('kit');
     expect(header).not.toContain('retired_on');
     expect(header).not.toContain('liquidation_amt');
@@ -533,5 +536,56 @@ describe('ASSET_COLUMN_GUIDE: the screen’s grouped column guide (#183 D2, mock
     const { ASSET_COLUMN_GUIDE } = await import('./csvImport');
     const required = ASSET_COLUMN_GUIDE.flatMap((g) => g.columns).filter((c) => c.required).map((c) => c.name);
     expect(required).toEqual(['manufacturer_model', 'category', 'acquisition_date']);
+  });
+});
+
+describe('the item notes column (#529)', () => {
+  const base = { source: '1', acquisition_date: '2026-01-05', manufacturer_model: 'Shure SM58', category: 'Audio', quantity: '1', item_price: '99', line_amount: '99' };
+
+  it('reads the "notes" column as the item\'s notes', () => {
+    expect(validateAssetRow({ ...base, notes: 'Vocal mic' }, 1).data.description).toBe('Vocal mic');
+  });
+
+  it('still reads an older file\'s "description" column', () => {
+    expect(validateAssetRow({ ...base, description: 'Vocal mic' }, 1).data.description).toBe('Vocal mic');
+  });
+
+  it('prefers "notes" when a file has both', () => {
+    expect(validateAssetRow({ ...base, notes: 'New', description: 'Old' }, 1).data.description).toBe('New');
+  });
+});
+
+// #491: a purchase's date can come from a row of its own or from its invoice row; one with neither is refused here,
+// so the database never receives a purchase with no date.
+describe('assets import: every purchase has a date (#491)', () => {
+  const asset = (rowIndex: number, over: Record<string, string> = {}) => ({
+    rowIndex,
+    raw: { source: '1', manufacturer_model: 'Shure SM58', category: 'Audio', quantity: '1', item_price: '99', line_amount: '99', vendor: 'Sweetwater', ...over },
+  });
+  const invoice = (rowIndex: number, over: Record<string, string> = {}) => ({
+    rowIndex, raw: { source: '0', acquisition_date: '2026-01-05', vendor: 'Sweetwater', total_inv_amount: '99', ...over },
+  });
+
+  it('refuses a line with no date and no invoice row to take one from', () => {
+    const { validRows, invalidRows } = processAssetRows([asset(2)]);
+    expect(validRows).toHaveLength(0);
+    expect(invalidRows[0].errors.map((e) => e.message).join(' ')).toMatch(/needs a date/i);
+  });
+
+  it('accepts a line with its own date', () => {
+    const { validRows } = processAssetRows([asset(2, { acquisition_date: '2026-01-05' })]);
+    expect(validRows).toHaveLength(1);
+  });
+
+  it('accepts a line with no date under an invoice row that has one', () => {
+    const { validRows, invalidRows } = processAssetRows([invoice(2), asset(3)]);
+    expect(invalidRows).toHaveLength(0);
+    expect(validRows.map((r) => r.rowIndex)).toEqual([2, 3]);
+  });
+
+  it('refuses a line with its own total but no date', () => {
+    const { validRows, invalidRows } = processAssetRows([asset(2, { total_inv_amount: '99' })]);
+    expect(validRows).toHaveLength(0);
+    expect(invalidRows[0].errors.map((e) => e.message).join(' ')).toMatch(/needs a date/i);
   });
 });

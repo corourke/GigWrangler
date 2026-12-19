@@ -32,15 +32,19 @@ is which:
 - **1-Asset**: equipment you'll track.
 - **2-Expense**: something you expense, such as batteries. It isn't tracked.
 
+Every purchase needs a date: on the line itself, or on the invoice row above it. A
+line with neither is refused with "This purchase needs a date. Give the row a date, or
+put it under an invoice row that has one."
+
 The columns come in three groups:
 
 | Group | Columns |
 |---|---|
-| The item | manufacturer_model, category, type, description, insurance_class |
+| The item | manufacturer_model, category, type, notes, insurance_class |
 | Your units or lot | quantity, serial_number, tag_number, kit, replacement_value, insured, recovery_period |
 | The purchase line | acquisition_date, vendor, source, total_inv_amount, payment_method, line_amount, line_cost, item_price, item_cost |
 
-GigWrangler reads columns by their names, so their order doesn't matter.
+GigWrangler reads columns by their names, so their order doesn't matter. **notes** is notes about the item, used for a new item; a unit's or lot's own notes aren't imported. An older file with a **description** column instead still imports the same way.
 
 ### Units and lots
 

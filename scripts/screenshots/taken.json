@@ -7,8 +7,19 @@
       "src/utils/packingSummary.ts"
     ],
     "anchor": "2026-12-15",
-    "taken": "2026-12-15",
-    "appCommit": "5c433718"
+    "taken": "2026-12-16",
+    "appCommit": "08c84210"
+  },
+  "equipment/assigning-to-a-gig-kit-picker": {
+    "page": "equipment/assigning-to-a-gig.md",
+    "user": "admin",
+    "sources": [
+      "src/components/gig/GigKitAssignmentsSection.tsx",
+      "src/utils/kitNesting.ts"
+    ],
+    "anchor": "2026-12-15",
+    "taken": "2026-12-16",
+    "appCommit": "08c84210"
   },
   "equipment/assigning-to-a-gig-not-returned": {
     "page": "equipment/assigning-to-a-gig.md",

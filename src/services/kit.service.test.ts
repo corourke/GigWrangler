@@ -315,7 +315,7 @@ describe('kit.service', () => {
           chain.insert = vi.fn().mockReturnValue(makeChain({ data: null, error: null }));
           return chain;
         }
-        if (table === 'assets') return makeChain({ data: { manufacturer_model: 'LED Par' }, error: null });
+        if (table === 'assets') return makeChain({ data: { item: { manufacturer_model: 'LED Par' } }, error: null });
         return makeChain({ data: {}, error: null });
       });
       (requireAuth as any).mockResolvedValue({ supabase: mockSupabase, user: { id: 'u1' } });

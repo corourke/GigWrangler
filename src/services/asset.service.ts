@@ -3,6 +3,7 @@ import { getCurrentUser, getSupabase, getRecord, deleteOne } from './base/dataAc
 import { computeFieldChanges } from '../utils/fieldChanges';
 import { sanitizeLikeInput } from '../utils/validation-utils';
 import type { DbAsset, DbInventoryTracking, ActivityLogEntry } from '../utils/supabase/types';
+import { ITEM_EMBED, withItemFields } from '../utils/equipmentItems';
 import { getEntityActivity } from './activityLog.service';
 import { writeActivity, actorNameOf } from './writeActivity';
 
@@ -23,13 +24,14 @@ export async function getAssets(organizationId: string, filters?: {
 }) {
   const supabase = getSupabase();
   try {
+    // A category filter reads the item's category (#529), so the item must be there.
+    const embed = filters?.category ? ITEM_EMBED.replace('equipment_items(', 'equipment_items!inner(') : ITEM_EMBED;
     let query = (supabase.from('assets') as any)
-      .select('*')
-      .eq('organization_id', organizationId)
-      .order('manufacturer_model');
+      .select(`*, ${embed}`)
+      .eq('organization_id', organizationId);
 
     if (filters?.category) {
-      query = query.eq('category', filters.category);
+      query = query.eq('item.category', filters.category);
     }
 
     if (filters?.insurance_added !== undefined) {
@@ -42,12 +44,21 @@ export async function getAssets(organizationId: string, filters?: {
 
     if (filters?.search) {
       const s = sanitizeLikeInput(filters.search);
-      query = query.or(`manufacturer_model.ilike.%${s}%,serial_number.ilike.%${s}%,description.ilike.%${s}%`);
+      // The name and notes are the item's: find the items first, then the records of those items or with that serial number.
+      const { data: matched, error: matchError } = await (supabase.from('equipment_items') as any)
+        .select('id')
+        .eq('organization_id', organizationId)
+        .or(`manufacturer_model.ilike.%${s}%,description.ilike.%${s}%`);
+      if (matchError) throw matchError;
+      const itemIds = ((matched ?? []) as { id: string }[]).map((i) => i.id);
+      query = query.or(`serial_number.ilike.%${s}%${itemIds.length ? `,equipment_item_id.in.(${itemIds.join(',')})` : ''}`);
     }
 
     const { data, error } = await query;
     if (error) throw error;
-    return data || [];
+    return ((data || []) as any[])
+      .map(withItemFields)
+      .sort((a, b) => String(a.manufacturer_model ?? '').localeCompare(String(b.manufacturer_model ?? '')));
   } catch (err) {
     return handleApiError(err, 'fetch assets');
   }
@@ -63,7 +74,8 @@ export async function getDistinctAssetValues(
 ): Promise<string[]> {
   const supabase = getSupabase();
   try {
-    let query = (supabase.from('assets') as any)
+    // Category and type are the item's (#529); the vendor is the record's.
+    let query = (supabase.from(field === 'vendor' ? 'assets' : 'equipment_items') as any)
       .select(field)
       .eq('organization_id', organizationId)
       .not(field, 'is', null);
@@ -94,7 +106,10 @@ export async function getDistinctAssetValues(
  * Fetch a single asset
  */
 export async function getAsset(assetId: string) {
-  return (await getRecord<Record<string, any>>('assets', assetId, { mode: 'single', context: 'fetch asset' })) as Record<string, any>;
+  const row = (await getRecord<Record<string, any>>('assets', assetId, {
+    select: `*, ${ITEM_EMBED}`, mode: 'single', context: 'fetch asset',
+  })) as Record<string, any>;
+  return withItemFields(row);
 }
 
 /**
@@ -388,6 +403,11 @@ export async function duplicateAsset(assetId: string) {
       purchase_line_id: _purchaseLineId,
       // Nor depreciated, so it has no recovery period (#125).
       recovery_period: _recoveryPeriod,
+      // Its category, name, type and insurance class are its item's (#529); its own notes (description) are kept.
+      category: _category,
+      manufacturer_model: _manufacturerModel,
+      type: _type,
+      insurance_class: _insuranceClass,
       // Nor in maintenance or flagged for it: that's the original's (#186).
       maintenance_notes: _maintenanceNotes,
       maintenance_location: _maintenanceLocation,
@@ -399,13 +419,14 @@ export async function duplicateAsset(assetId: string) {
       maintenance_pending: _maintenancePending,
       maintenance_pending_gig_id: _maintenancePendingGigId,
       maintenance_pending_quantity: _maintenancePendingQuantity,
+      // The item's notes are the item's; the copy keeps the record's own `description`.
+      item_notes: _itemNotes,
       ...assetData
     } = original as any;
 
     const { data, error } = await (supabase.from('assets') as any)
       .insert({
         ...assetData,
-        manufacturer_model: `${original.manufacturer_model} (Copy)`,
         created_by: user.id,
         updated_by: user.id,
       })
@@ -427,7 +448,7 @@ export async function duplicateAsset(assetId: string) {
         gig_id: null,
         actor_display_name: actorDisplayName,
         actor_org_name: actorOrgName,
-        context: { asset_model: data.manufacturer_model ?? '', category: data.category ?? '' },
+        context: { asset_model: original.manufacturer_model ?? '', category: original.category ?? '' },
       });
     } catch (e) {
       console.error('Activity log failed:', e);

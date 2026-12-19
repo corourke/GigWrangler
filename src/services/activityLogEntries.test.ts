@@ -201,7 +201,7 @@ describe('asset activity entries', () => {
     await duplicateAsset('a1');
     expect(logged()).toMatchInlineSnapshot(`
       [
-        "{"organization_id":"o1","event_type":"asset.created","entity_type":"asset","entity_id":"a2","gig_id":null,"context":{"context_version":1,"actor_display_name":"Sam Ruiz","actor_org_name":"Acme Audio","asset_model":"Shure SM58 (Copy)","category":"Audio"}}",
+        "{"organization_id":"o1","event_type":"asset.created","entity_type":"asset","entity_id":"a2","gig_id":null,"context":{"context_version":1,"actor_display_name":"Sam Ruiz","actor_org_name":"Acme Audio","asset_model":"Shure SM58","category":"Audio"}}",
       ]
     `);
   });
@@ -527,7 +527,7 @@ describe('kit activity entries', () => {
   const kits = (over: Record<string, any> = {}) => {
     routes['kits.select'] = q => (filterVal(q, 'id') === 'k1' ? ok(kitRow(over)) : ok({ name: 'Drum Sub-kit' }));
     routes['kits.update'] = q => ok([savedRow(kitRow(over), q.payload)]);
-    routes['assets.select'] = ok({ manufacturer_model: 'Shure SM58' });
+    routes['assets.select'] = ok({ item: { manufacturer_model: 'Shure SM58' } });
     routes['equipment_items.select'] = ok({ manufacturer_model: 'XLR Cable 25ft' });
   };
 

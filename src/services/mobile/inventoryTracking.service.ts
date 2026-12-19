@@ -2,7 +2,7 @@ import { idbStore } from '../../utils/idb/store';
 import { offlineSyncService } from './offlineSync.service';
 import { getSupabase } from '../base/dataAccess';
 import { NOT_RETURNED_STATUS, RETURNED_STATUS } from '../../config/inventoryWorkflow';
-import { isAvailable, recordKind } from '../../utils/equipmentItems';
+import { isAvailable, recordKind, withItemFields } from '../../utils/equipmentItems';
 import { placementOf, type TrackingRow } from '../../utils/locations';
 import { pickLots } from '../../utils/pickLots';
 
@@ -596,13 +596,13 @@ export const inventoryTrackingService = {
 
     const { data: assets } = await supabase
       .from('assets')
-      .select('id, name, manufacturer_model, description, category, tag_number, serial_number, quantity, status, equipment_item_id')
+      .select('id, tag_number, serial_number, quantity, status, equipment_item_id, item:equipment_items(category, manufacturer_model, type, description, insurance_class)')
       .eq('organization_id', organizationId)
       .eq('tag_number', trimmed)
       .limit(1);
 
     if (assets && assets.length > 0) {
-      return { type: 'asset' as const, item: assets[0] };
+      return { type: 'asset' as const, item: withItemFields(assets[0] as any) };
     }
 
     return null;

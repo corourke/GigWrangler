@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getItems, getItem, updateItem, getContainerPieces, getItemKitLines, moveEquipmentToItem, deleteEquipmentItem } from './equipmentItem.service';
+import { getItems, getItem, updateItem, getContainerPieces, getItemKitLines, moveEquipmentToItem, deleteEquipmentItem, findOrCreateEquipmentItem } from './equipmentItem.service';
 import { createClient } from '../utils/supabase/client';
 import { requireAuth } from '../utils/supabase/auth-utils';
 
@@ -12,6 +12,7 @@ function makeChain(result: { data: any; error: any }) {
     chain[m] = vi.fn().mockReturnValue(chain);
   });
   chain.single = vi.fn().mockResolvedValue(result);
+  chain.maybeSingle = vi.fn().mockResolvedValue(result);
   chain.then = (resolve: any, reject: any) => Promise.resolve(result).then(resolve, reject);
   return chain;
 }
@@ -53,39 +54,24 @@ describe('equipmentItem.service', () => {
   });
 
   describe('updateItem', () => {
-    it('updates the item, then copies the shared fields onto its units and lots', async () => {
+    // #529: the item is the one place these fields live; the database keeps the records' old copies in step.
+    it('updates only the item, and copies nothing onto its units and lots', async () => {
       const itemChain = makeChain({ data: { id: 'k12', manufacturer_model: 'QSC K12.2' }, error: null });
-      const assetChain = makeChain({ data: null, error: null });
-      supabase.from.mockImplementation((t: string) => (t === 'equipment_items' ? itemChain : assetChain));
+      supabase.from.mockReturnValue(itemChain);
 
-      await updateItem('k12', { manufacturer_model: 'QSC K12.2', insurance_class: 'Class B' });
+      await updateItem('k12', { manufacturer_model: 'QSC K12.2', insurance_class: 'Class B', description: 'Notes' });
 
       expect(itemChain.update).toHaveBeenCalledWith(expect.objectContaining({
-        manufacturer_model: 'QSC K12.2', insurance_class: 'Class B', updated_by: 'user-1',
+        manufacturer_model: 'QSC K12.2', insurance_class: 'Class B', description: 'Notes', updated_by: 'user-1',
       }));
-      expect(assetChain.update).toHaveBeenCalledWith(expect.objectContaining({
-        manufacturer_model: 'QSC K12.2', insurance_class: 'Class B',
-      }));
-      expect(assetChain.eq).toHaveBeenCalledWith('equipment_item_id', 'k12');
-    });
-
-    it('says the units and lots weren’t updated when copying onto them fails', async () => {
-      const itemChain = makeChain({ data: { id: 'k12' }, error: null });
-      const assetChain = makeChain({ data: null, error: { code: '42501', message: 'permission denied for table assets' } });
-      supabase.from.mockImplementation((t: string) => (t === 'equipment_items' ? itemChain : assetChain));
-
-      await expect(updateItem('k12', { manufacturer_model: 'QSC K12.3' })).rejects.toThrow(
-        'The item was saved, but its units and lots weren’t updated (permission denied for table assets). Try the change again.',
-      );
+      expect(supabase.from).not.toHaveBeenCalledWith('assets');
     });
 
     it('saves a cleared optional field as empty (null), not as a blank string', async () => {
       const itemChain = makeChain({ data: { id: 'k12' }, error: null });
-      const assetChain = makeChain({ data: null, error: null });
-      supabase.from.mockImplementation((t: string) => (t === 'equipment_items' ? itemChain : assetChain));
+      supabase.from.mockReturnValue(itemChain);
       await updateItem('k12', { insurance_class: '  ', description: '', manufacturer_model: ' QSC K12.2 ' });
       expect(itemChain.update).toHaveBeenCalledWith(expect.objectContaining({ insurance_class: null, description: null, manufacturer_model: 'QSC K12.2' }));
-      expect(assetChain.update).toHaveBeenCalledWith(expect.objectContaining({ insurance_class: null, description: null }));
     });
 
     it('doesn’t touch the records for fields that only the item has', async () => {
@@ -200,6 +186,16 @@ describe('equipmentItem.service', () => {
       await expect(moveEquipmentToItem('asset-1', 'item-2')).rejects.toMatchObject({ message: expect.stringContaining('own organization') });
     });
 
+    it('finds or makes an item by its name and category with the database function (#529)', async () => {
+      supabase.rpc.mockResolvedValue({ data: 'item-7', error: null });
+      await expect(findOrCreateEquipmentItem('org-1', {
+        manufacturer_model: ' XLR cable ', category: 'Cables', type: 'Cable', description: 'Black', insurance_class: '',
+      })).resolves.toBe('item-7');
+      expect(supabase.rpc).toHaveBeenCalledWith('find_or_create_equipment_item', {
+        p_org: 'org-1', p_category: 'Cables', p_model: 'XLR cable', p_type: 'Cable', p_notes: 'Black', p_insurance_class: null,
+      });
+    });
+
     it('deletes an empty item with the database function', async () => {
       supabase.rpc.mockResolvedValue({ data: null, error: null });
       await expect(deleteEquipmentItem('item-1')).resolves.toBeUndefined();
@@ -209,6 +205,13 @@ describe('equipmentItem.service', () => {
     it('passes on why a delete was refused', async () => {
       supabase.rpc.mockResolvedValue({ data: null, error: { message: 'This item still has 2 record(s), retired ones included.' } });
       await expect(deleteEquipmentItem('item-1')).rejects.toMatchObject({ message: expect.stringContaining('still has 2 record') });
+    });
+  });
+
+  describe('getItem: an item that is gone (#523)', () => {
+    it('says the item was not found, not a database error', async () => {
+      supabase.from.mockReturnValue(makeChain({ data: null, error: null }));
+      await expect(getItem('gone')).rejects.toThrow('This item wasn’t found. It may have been deleted.');
     });
   });
 });
