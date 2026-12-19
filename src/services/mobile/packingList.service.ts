@@ -1,6 +1,6 @@
 import { getSupabase } from '../base/dataAccess';
 import { idbStore } from '../../utils/idb/store';
-import { isRetired, recordKind } from '../../utils/equipmentItems';
+import { ITEM_EMBED, isRetired, recordKind, withItemFields } from '../../utils/equipmentItems';
 import { compareNewestFirst, piecesHome, placementOf, type TrackingRow } from '../../utils/locations';
 
 /** Tracking rows per request: PostgREST's default most. */
@@ -135,10 +135,10 @@ export const packingListService = {
     if (assetIdsNeeded.length > 0) {
       const { data: assets, error: assetsError } = await supabase
         .from('assets')
-        .select('*')
+        .select(`*, ${ITEM_EMBED}`)
         .in('id', assetIdsNeeded);
       if (assetsError) throw assetsError;
-      assetMap = new Map((assets || []).map((a: any) => [a.id, a]));
+      assetMap = new Map((assets || []).map((a: any) => [a.id, withItemFields(a)]));
     }
 
     const assetsByKit = new Map<string, any[]>();
@@ -157,7 +157,7 @@ export const packingListService = {
     // including everything nested inside, container boundaries included.
     const { data: directRows, error: directError } = allKitIds.length > 0
       ? await supabase.from('kit_components')
-        .select('kit_id, asset_id, equipment_item_id, quantity, asset:assets(*), item:equipment_items(id, manufacturer_model)')
+        .select(`kit_id, asset_id, equipment_item_id, quantity, asset:assets(*, ${ITEM_EMBED}), item:equipment_items(id, manufacturer_model)`)
         .in('kit_id', allKitIds)
       : { data: [], error: null };
     if (directError) throw directError;
@@ -174,7 +174,7 @@ export const packingListService = {
       }
       if (!row.asset_id) continue; // a sub-kit component, not an asset — it gets its own row via hierarchy_edges instead
       const list = directAssetsByKit.get(row.kit_id) ?? [];
-      list.push({ asset_id: row.asset_id, quantity: row.quantity, asset: row.asset || null });
+      list.push({ asset_id: row.asset_id, quantity: row.quantity, asset: row.asset ? withItemFields(row.asset) : null });
       directAssetsByKit.set(row.kit_id, list);
     }
 
@@ -299,9 +299,9 @@ export const packingListService = {
     const extraIds = [...new Set((tracking || []).map((r: any) => r.asset_id).filter((id: string | null) => id && !listedIds.has(id)))];
     const extraAssets: Record<string, any> = {};
     if (extraIds.length > 0) {
-      const { data: extras, error: extrasError } = await supabase.from('assets').select('*').in('id', extraIds);
+      const { data: extras, error: extrasError } = await supabase.from('assets').select(`*, ${ITEM_EMBED}`).in('id', extraIds);
       if (extrasError) throw extrasError;
-      for (const a of (extras || []) as any[]) if (extraIds.includes(a.id)) extraAssets[a.id] = a;
+      for (const a of (extras || []) as any[]) if (extraIds.includes(a.id)) extraAssets[a.id] = withItemFields(a);
     }
 
     const scannedByIds = Array.from(new Set((tracking || []).map((record: any) => record.scanned_by).filter(Boolean)));

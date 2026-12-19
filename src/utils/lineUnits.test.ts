@@ -25,9 +25,11 @@ describe('buildLineUnits (#183)', () => {
     expect(u).not.toHaveProperty('equipment_item_id');
   });
 
-  it('names a picked item, with its model and category for the transition columns', () => {
-    const [u] = buildLineUnits('org-1', 0, 1, { item: { equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio' }, kind: 'units', units: [{ serial_number: 'GAA1', tag_number: '' }] });
-    expect(u).toMatchObject({ equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio' });
+  // Per-lot notes: a record's notes are its own, so an item's text never rides along onto its records.
+  it('names a picked item with its fields for now, but no notes go on the record', () => {
+    const [u] = buildLineUnits('org-1', 0, 1, { item: { equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio', type: 'Speaker', insurance_class: 'Class B', description: 'Item notes' }, kind: 'units', units: [{ serial_number: 'GAA1', tag_number: '' }] });
+    expect(u).toMatchObject({ equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio', type: 'Speaker', insurance_class: 'Class B' });
+    expect(u).not.toHaveProperty('description');
   });
 
   it('sends the insured flag and the recovery period when given', () => {

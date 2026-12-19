@@ -66,7 +66,7 @@ const KIT_SELECT = [
   '          asset_id,',
   '          child_kit_id,',
   '          equipment_item_id,',
-  '          asset:assets(*),',
+  '          asset:assets(*, item:equipment_items(category, manufacturer_model, type, description, insurance_class)),',
   '          item:equipment_items(id, manufacturer_model, category, type),',
   '          child_kit:kits!kit_components_child_kit_id_fkey(id, name, is_container, category, rental_value)',
   '        )',
@@ -86,7 +86,7 @@ const GIG_KITS_SELECT = [
   '          kit_components!kit_assets_kit_id_fkey(',
   '            quantity,',
   '            notes,',
-  '            asset:assets(*)',
+  '            asset:assets(*, item:equipment_items(category, manufacturer_model, type, description, insurance_class))',
   '          )',
   '        )',
   '      ',
@@ -101,7 +101,7 @@ describe('asset.getAsset', () => {
   it('reads one asset by id, as a single row', async () => {
     const calls = recordingClient({ data: { id: 'a-1' }, error: null });
     await expect(getAsset('a-1')).resolves.toEqual({ id: 'a-1' });
-    expect(calls).toEqual([['from', 'assets'], ['select', '*'], ['eq', 'id', 'a-1'], ['single']]);
+    expect(calls).toEqual([['from', 'assets'], ['select', '*, item:equipment_items(category, manufacturer_model, type, description, insurance_class)'], ['eq', 'id', 'a-1'], ['single']]);
   });
   pinsErrors(() => getAsset('a-1'), 'fetch asset');
 });
@@ -124,10 +124,14 @@ describe('asset.deleteAsset', () => {
 });
 
 describe('equipmentItem.getItem', () => {
-  it('reads one item with its records, as a single row', async () => {
+  it('reads one item with its records (a missing row is reported as not found, #523)', async () => {
     const calls = recordingClient({ data: { id: 'i-1', records: [{ id: 'a-1' }] }, error: null });
     await expect(getItem('i-1')).resolves.toEqual({ id: 'i-1', records: [{ id: 'a-1' }] });
-    expect(calls).toEqual([['from', 'equipment_items'], ['select', '*, records:assets(*)'], ['eq', 'id', 'i-1'], ['single']]);
+    expect(calls).toEqual([['from', 'equipment_items'], ['select', '*, records:assets(*)'], ['eq', 'id', 'i-1'], ['maybeSingle']]);
+  });
+  it('says a missing item was not found', async () => {
+    recordingClient({ data: null, error: null });
+    await expect(getItem('i-1')).rejects.toThrow('This item wasn’t found. It may have been deleted.');
   });
   it('gives an item with no records an empty list', async () => {
     recordingClient({ data: { id: 'i-1', records: null }, error: null });
@@ -228,7 +232,7 @@ describe('kit.getKitFlattenedContents', () => {
     const calls = recordingClient({ data: [{ asset_id: 'a-1', total_quantity: 2 }], error: null });
     await expect(getKitFlattenedContents('k-1')).resolves.toEqual([{ asset_id: 'a-1', total_quantity: 2 }]);
     expect(calls).toEqual([
-      ['from', 'kit_flattened_cache'], ['select', 'asset_id, total_quantity, asset:assets(*)'], ['eq', 'kit_id', 'k-1'], ['then'],
+      ['from', 'kit_flattened_cache'], ['select', 'asset_id, total_quantity, asset:assets(*, item:equipment_items(category, manufacturer_model, type, description, insurance_class))'], ['eq', 'kit_id', 'k-1'], ['then'],
     ]);
   });
   it('reads no rows as []', async () => {

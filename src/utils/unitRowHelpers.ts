@@ -50,3 +50,28 @@ export function suggestItems<T extends { manufacturer_model: string; category: s
     .slice(0, limit)
     .map((s) => s.item);
 }
+
+// Words that don't tell one kind of item from another: with "XLR cable 25 ft" and "DMX cable 25 ft",
+// "cable" and "ft" are shared by everything of that sort, "XLR" and "DMX" are what differ.
+const GENERIC = new Set(['cable', 'cables', 'cord', 'cords', 'wire', 'ft', 'foot', 'feet', 'pack', 'set', 'kit', 'pcs', 'pc', 'pair', 'black', 'white']);
+const distinguishing = (s: string) =>
+  new Set(words(s.replace(/(\d)([a-z])/gi, '$1 $2').replace(/([a-z])(\d)/gi, '$1 $2')).filter((w) => !GENERIC.has(w)));
+const subset = (a: ReadonlySet<string>, b: ReadonlySet<string>) => [...a].every((w) => b.has(w));
+
+/**
+ * The one item a purchase line most likely is (#523), for "Track as equipment" to offer: its
+ * distinguishing words (not "cable" or "ft") must all appear in the other's, one way or the other.
+ * So "XLR Cable 25ft Black" suggests "XLR cable 25 ft", and a DMX cable, a 50 ft one or another
+ * kind never. The same category, then the longer shared name, wins.
+ */
+export function closeMatch<T extends { manufacturer_model: string; category: string }>(
+  items: readonly T[], line: string, category?: string,
+): T | undefined {
+  const typed = distinguishing(line);
+  if (!typed.size) return undefined;
+  const cat = category?.trim().toLowerCase();
+  return items
+    .map((item, order) => ({ item, order, words: distinguishing(item.manufacturer_model), same: !!cat && item.category.trim().toLowerCase() === cat }))
+    .filter((c) => c.words.size > 0 && (subset(c.words, typed) || subset(typed, c.words)))
+    .sort((a, b) => Number(b.same) - Number(a.same) || b.words.size - a.words.size || a.order - b.order)[0]?.item;
+}

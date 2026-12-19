@@ -184,13 +184,13 @@ export async function getCategoryUsage(kind: CategoryKind, organizationId: strin
     q = (supabase.from('purchases') as any).select('category')
       .eq('organization_id', organizationId).neq('row_type', 'header').eq('tax_treatment', 'expense');
   } else {
-    q = (supabase.from('assets') as any).select('category').eq('organization_id', organizationId);
+    q = (supabase.from('assets') as any).select('item:equipment_items(category)').eq('organization_id', organizationId);
   }
   const { data, error } = await q;
   if (error) throw error;
   const counts: Record<string, number> = {};
-  for (const r of (data ?? []) as { category: string | null }[]) {
-    const k = (r.category ?? '').trim().toLowerCase();
+  for (const r of (data ?? []) as { category?: string | null; item?: { category: string | null } | null }[]) {
+    const k = ((kind === 'expense' ? r.category : r.item?.category) ?? '').trim().toLowerCase();
     if (k) counts[k] = (counts[k] ?? 0) + 1;
   }
   return counts;
@@ -203,14 +203,14 @@ export async function getTypeUsage(organizationId: string, category: string): Pr
     await getCurrentUser();
     const supabase = getSupabase();
     const { data, error } = await (supabase.from('assets') as any)
-      .select('type')
+      .select('item:equipment_items!inner(type, category)')
       .eq('organization_id', organizationId)
-      .eq('category', category)
-      .not('type', 'is', null);
+      .eq('item.category', category)
+      .not('item.type', 'is', null);
     if (error) throw error;
     const counts = new Map<string, number>();
-    for (const r of (data ?? []) as { type: string }[]) {
-      const t = (r.type ?? '').trim();
+    for (const r of (data ?? []) as { item: { type: string | null } | null }[]) {
+      const t = (r.item?.type ?? '').trim();
       if (t) counts.set(t, (counts.get(t) ?? 0) + 1);
     }
     return [...counts].map(([type, count]) => ({ type, count }))

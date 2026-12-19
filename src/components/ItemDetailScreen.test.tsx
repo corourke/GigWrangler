@@ -298,3 +298,24 @@ describe('ItemDetailScreen: Notes (#529)', () => {
     expect(screen.queryByLabelText('Description')).not.toBeInTheDocument()
   })
 })
+
+// #523: an item that was deleted shows a plain message, not a database error.
+describe('ItemDetailScreen: an item that is gone (#523)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('says it was not found, with no Retry, and goes back to the list', async () => {
+    vi.mocked(getItem).mockRejectedValue(new Error('This item wasn’t found. It may have been deleted.'))
+    const ue = userEvent.setup()
+    render(<ItemDetailScreen {...props} />)
+    expect(await screen.findByText('This item wasn’t found. It may have been deleted.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    await ue.click(screen.getByRole('button', { name: 'Back to Items' }))
+    expect(props.onBack).toHaveBeenCalled()
+  })
+
+  it('still offers Retry for another load error', async () => {
+    vi.mocked(getItem).mockRejectedValue(new Error('Network down'))
+    render(<ItemDetailScreen {...props} />)
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+})

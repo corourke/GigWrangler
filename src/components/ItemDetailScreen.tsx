@@ -18,7 +18,7 @@ import { deleteEquipmentItem, type ItemFields } from '../services/equipmentItem.
 import { invalidateAfterItemChange, queryKeys } from '../lib/queryKeys';
 import { useItemDetailData } from './equipment/useItemDetailData';
 import { whereTheyAreLines } from '../utils/whereaboutText';
-import { recordKind, summarizeItem } from '../utils/equipmentItems';
+import { ITEM_NOT_FOUND_MESSAGE, recordKind, summarizeItem } from '../utils/equipmentItems';
 import { useAutoSave } from '../utils/hooks/useAutoSave';
 import { canManage } from '../utils/permissions';
 import type { Organization, User, UserRole, DbAsset } from '../utils/supabase/types';
@@ -186,7 +186,7 @@ export default function ItemDetailScreen({
           {loadError ? (
             <>
               <Alert variant="destructive"><AlertDescription>{loadError}</AlertDescription></Alert>
-              <Button variant="outline" onClick={load} className="mt-4">Retry</Button>
+              {loadError !== ITEM_NOT_FOUND_MESSAGE && <Button variant="outline" onClick={load} className="mt-4">Retry</Button>}
             </>
           ) : (
             <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>

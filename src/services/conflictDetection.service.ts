@@ -5,7 +5,7 @@ import { bestClash, gigWindows, loadPrepContext, prepInfo, withPrepGigs, type Cl
 import type { PrepEntry } from '../utils/prepCalendarItems';
 import type { OrganizationRole } from '../utils/supabase/types';
 import { assetLabel } from './kit.service';
-import { recordKind } from '../utils/equipmentItems';
+import { recordKind, withItemFields } from '../utils/equipmentItems';
 import { loadEquipmentNeeds, needsOf, type ExtraNeeds } from './equipmentNeeds.service';
 import { containersIn, itemNeedRows, lotShortfalls, type GigNeeds, type ItemNeed, type ItemNeedRow, type KitLine, type NeedsContext, type ShortMoment } from '../utils/equipmentNeeds';
 
@@ -148,7 +148,7 @@ async function loadLoose(supabase: any, gigIds: readonly string[], organizationI
   for (let from = 0; ; from += LOOSE_PAGE) {
     const { data, error } = await supabase
       .from('inventory_tracking')
-      .select('id, gig_id, asset_id, quantity, scanned_at, created_at, asset:assets(equipment_item_id, manufacturer_model, tag_number, serial_number, quantity)')
+      .select('id, gig_id, asset_id, quantity, scanned_at, created_at, asset:assets(equipment_item_id, tag_number, serial_number, quantity, item:equipment_items(manufacturer_model))')
       .in('gig_id', gigIds)
       .eq('organization_id', organizationId)
       .is('kit_id', null)
@@ -163,7 +163,7 @@ async function loadLoose(supabase: any, gigIds: readonly string[], organizationI
       if (seen.has(key)) continue;
       seen.add(key);
       const list = byGig.get(r.gig_id) ?? [];
-      list.push({ asset_id: r.asset_id, quantity: Math.max(1, Number(r.quantity ?? 1) || 1), asset: r.asset ?? null });
+      list.push({ asset_id: r.asset_id, quantity: Math.max(1, Number(r.quantity ?? 1) || 1), asset: r.asset ? withItemFields(r.asset) : null });
       byGig.set(r.gig_id, list);
     }
     if ((data ?? []).length < LOOSE_PAGE) break;
@@ -434,7 +434,7 @@ export async function checkEquipmentConflicts(gigId: string, startTime: string, 
     const { data: flattenedRows, error: flattenError } = realKitIds.length
       ? await supabase
         .from('kit_flattened_cache')
-        .select('kit_id, asset_id, asset:assets(manufacturer_model, tag_number, serial_number, quantity)')
+        .select('kit_id, asset_id, asset:assets(tag_number, serial_number, quantity, item:equipment_items(manufacturer_model))')
         .in('kit_id', realKitIds)
       : { data: [], error: null };
     if (flattenError) throw flattenError;
@@ -446,7 +446,7 @@ export async function checkEquipmentConflicts(gigId: string, startTime: string, 
       const set = assetsByKit.get(row.kit_id) ?? new Set<string>();
       set.add(row.asset_id);
       assetsByKit.set(row.kit_id, set);
-      if (row.asset) labels.set(row.asset_id, assetLabel(row.asset));
+      if (row.asset) labels.set(row.asset_id, assetLabel(withItemFields(row.asset)));
     }
 
     addLooseUnits(looseByGig, assetsByKit, labels);
@@ -734,7 +734,7 @@ export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], orga
     if (allKitIds.length > 0) {
       const { data: flattenedRows, error: flattenError } = await supabase
         .from('kit_flattened_cache')
-        .select('kit_id, asset_id, asset:assets(manufacturer_model, tag_number, serial_number, quantity)')
+        .select('kit_id, asset_id, asset:assets(tag_number, serial_number, quantity, item:equipment_items(manufacturer_model))')
         .in('kit_id', allKitIds);
       if (flattenError) throw flattenError;
       for (const row of (flattenedRows || []) as any[]) {
@@ -742,7 +742,7 @@ export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], orga
         const set = assetsByKit.get(row.kit_id) ?? new Set<string>();
         set.add(row.asset_id);
         assetsByKit.set(row.kit_id, set);
-        if (row.asset) labels.set(row.asset_id, assetLabel(row.asset));
+        if (row.asset) labels.set(row.asset_id, assetLabel(withItemFields(row.asset)));
       }
     }
 
