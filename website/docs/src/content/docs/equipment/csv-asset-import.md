@@ -44,7 +44,7 @@ The columns come in three groups:
 | Your units or lot | quantity, serial_number, tag_number, kit, replacement_value, insured, recovery_period |
 | The purchase line | acquisition_date, vendor, source, total_inv_amount, payment_method, line_amount, line_cost, item_price, item_cost |
 
-GigWrangler reads columns by their names, so their order doesn't matter. **notes** is notes about the item, used for a new item. An older file with a **description** column instead still imports the same way.
+GigWrangler reads columns by their names, so their order doesn't matter. **notes** is notes about the item, used for a new item; a unit's or lot's own notes aren't imported. An older file with a **description** column instead still imports the same way.
 
 ### Units and lots
 
