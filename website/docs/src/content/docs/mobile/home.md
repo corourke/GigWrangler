@@ -17,6 +17,8 @@ At the top is a card for each gig you're working today, labelled with its start 
 
 "Today" is the gig's date in its own time zone, so a gig at 11 PM shows on its own day, and an all-day gig counts for its whole date. Staff see the gigs they're staffing; Admins and Managers see their organization's gigs.
 
+If a gig on this screen (today's or in the week ahead) has a **Prep** item today, such as an equipment check, a **Prep today** section lists it as "Prep: *item* · *gig*" with its time. Tap one to open its gig. It needs a connection.
+
 Tap **Open day sheet** on a card to open its [day sheet](/mobile/today-sheet/). **Choose another gig** opens a list of gigs, to open any gig's day sheet. See [Opening a day sheet](/mobile/today-sheet/#opening-a-day-sheet).
 
 ## Needs you
