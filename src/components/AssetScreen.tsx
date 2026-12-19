@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
+import { Textarea } from './ui/textarea';
 import { Card } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
@@ -12,7 +13,7 @@ import AppHeader from './AppHeader';
 import { PageHeader } from './layout/PageHeader';
 import { Organization, User, UserRole } from '../utils/supabase/types';
 import { updateAsset } from '../services/asset.service';
-import { moveEquipmentToItem } from '../services/equipmentItem.service';
+import { findOrCreateEquipmentItem, moveEquipmentToItem } from '../services/equipmentItem.service';
 import { useAssetData, useAssetMutations, useAssetFormLookups } from './asset/useAssetData';
 import type { DbInventoryTracking, ActivityLogEntry } from '../utils/supabase/types';
 import ActivityFeed from './ActivityFeed';
@@ -174,8 +175,8 @@ export default function AssetScreen({
       manufacturer_model: it.manufacturer_model,
       category: it.category,
       type: it.type ?? '',
-      description: it.description ?? '',
       insurance_class: it.insurance_class ?? '',
+      // The record's own description (its notes) stays: it tells lots apart (#523).
     }));
   };
 
@@ -298,10 +299,14 @@ export default function AssetScreen({
   // Adding: one record per unit row, or one lot, all saved together.
   const createRecords = async () => {
     const d = itemDraft;
-    const item: ItemChoice = d.mode === 'existing' && d.existing
-      ? { equipment_item_id: d.existing.id, manufacturer_model: d.existing.manufacturer_model, category: d.existing.category,
-          type: d.existing.type, insurance_class: d.existing.insurance_class, description: d.existing.description }
-      : { manufacturer_model: d.manufacturer_model, category: d.category, type: d.type, insurance_class: d.insurance_class, description: d.description };
+    // A new item is found or made first; the records then name it by id and carry none of its fields (#529).
+    const itemId = d.mode === 'existing' && d.existing
+      ? d.existing.id
+      : await findOrCreateEquipmentItem(organization.id, {
+          manufacturer_model: d.manufacturer_model, category: d.category, type: d.type,
+          description: d.description, insurance_class: d.insurance_class,
+        });
+    const item: ItemChoice = { equipment_item_id: itemId };
     const built = buildLineUnits(organization.id, 0, kind === 'units' ? rows.length : quantity, {
       item, kind, units: rows, replacement_value: num(formData.replacement_value), insured: formData.insurance_policy_added,
     });
@@ -311,6 +316,8 @@ export default function AssetScreen({
       vendor: formData.vendor.trim() || null,
       item_price: num(formData.item_price),
       item_cost: num(formData.item_cost),
+      // This record's own notes (the item's are the item's).
+      description: formData.description.trim() || null,
       status: 'Active',
     }));
     const saved = await assetMutations.createAssets.mutateAsync(records as Parameters<typeof assetMutations.createAssets.mutateAsync>[0]);
@@ -462,6 +469,16 @@ export default function AssetScreen({
                   ? `A lot of ${loadedLotQuantity} can’t become one unit here. Splitting a lot comes with the maintenance work (#186).` : undefined}
                 lotError={errors.quantity}
               />
+              <div className="mt-3 space-y-1">
+                <Label htmlFor="record-notes">Notes</Label>
+                <Textarea
+                  id="record-notes"
+                  rows={2}
+                  value={formData.description}
+                  onChange={(e) => handleChange('description', e.target.value)}
+                  placeholder="About this unit or lot, e.g. what sets it apart from the others"
+                />
+              </div>
             </FormSection>
 
             <FormSection id="section-insurance" title="Insurance">

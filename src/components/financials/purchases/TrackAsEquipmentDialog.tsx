@@ -4,7 +4,7 @@ import { Button } from '../../ui/button';
 import { Label } from '../../ui/label';
 import { cn } from '../../ui/utils';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
-import { suggestItems } from '../../../utils/unitRowHelpers';
+import { closeMatch } from '../../../utils/unitRowHelpers';
 import type { ItemOption } from '../../equipment/form/itemDraft';
 
 interface TrackAsEquipmentDialogProps {
@@ -34,7 +34,7 @@ export default function TrackAsEquipmentDialog({
     if (open) { setMode('new'); setChosenId(''); }
   }, [open]);
 
-  const match = suggestItems(items, lineName, lineCategory ?? undefined, 1)[0];
+  const match = closeMatch(items, lineName, lineCategory ?? undefined);
   const chosen = items.find((i) => i.id === chosenId) ?? null;
   const canTrack = !busy && (mode === 'new' || !!chosen);
 

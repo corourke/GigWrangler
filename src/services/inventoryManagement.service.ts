@@ -3,7 +3,7 @@ import { handleApiError } from '../utils/api-error-utils';
 import { SCANNING_MODES, RETURNED_STATUS } from '../config/inventoryWorkflow';
 import { getKitComponentTree, flattenToScanUnits, type KitComponentTreeNode } from './kit.service';
 import type { DbInventoryTracking } from '../utils/supabase/types';
-import { isRetired, recordKind, type ItemRecord } from '../utils/equipmentItems';
+import { isRetired, recordKind, withItemFields, type ItemRecord } from '../utils/equipmentItems';
 import { bucketsAt, currentRows, lotNow, lotPieces, whereabouts, type TrackingRow } from '../utils/locations';
 
 export interface GigWithTracking {
@@ -235,7 +235,7 @@ export async function getActiveGigsWithTracking(organizationId: string): Promise
     if (nonContainerKitIds.length > 0) {
       const { data: flattened, error: flattenedError } = await supabase
         .from('kit_flattened_cache')
-        .select('kit_id, asset_id, asset:assets(id, manufacturer_model, tag_number, status)')
+        .select('kit_id, asset_id, asset:assets(id, tag_number, status, item:equipment_items(manufacturer_model))')
         .in('kit_id', nonContainerKitIds);
 
       if (flattenedError) throw flattenedError;
@@ -246,7 +246,7 @@ export async function getActiveGigsWithTracking(organizationId: string): Promise
           asset_id: row.asset_id,
           asset: {
             id: row.asset?.id,
-            manufacturer_model: row.asset?.manufacturer_model ?? null,
+            manufacturer_model: row.asset?.item?.manufacturer_model ?? null,
             tag_number: row.asset?.tag_number ?? null,
             status: row.asset?.status ?? null,
           },
@@ -394,12 +394,12 @@ export async function getItemsByLocation(
 
     const { data: assets, error: assetsError } = await supabase
       .from('assets')
-      .select('id, manufacturer_model, tag_number, serial_number, quantity, equipment_item_id, status, maintenance_location, maintenance_pending')
+      .select('id, tag_number, serial_number, quantity, equipment_item_id, status, maintenance_location, maintenance_pending, item:equipment_items(manufacturer_model)')
       .in('id', [...new Set(records.filter((r) => r.asset_id).map((r) => r.asset_id as string))]);
 
     if (assetsError) throw assetsError;
 
-    const assetMap = new Map((assets ?? []).map((a: any) => [a.id, a]));
+    const assetMap = new Map((assets ?? []).map((a: any) => [a.id, withItemFields(a)]));
     const statuses = filters.status ? [filters.status].flat() : null;
     const containers = new Set(records.filter((r) => r.kit_id && r.kit?.is_container).map((r) => r.kit_id as string));
     const isLot = (id: string) => assetMap.has(id) && recordKind(assetMap.get(id)) === 'lot';

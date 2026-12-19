@@ -54,7 +54,9 @@ describe('buildAssetImportPlan (#183 D)', () => {
     const plan = buildAssetImportPlan(ORG, rows, { items: [stored], kitNames: [] });
 
     const [unit] = plan.purchases[0].units;
-    expect(unit).toEqual(expect.objectContaining({ equipment_item_id: 'item-58', manufacturer_model: 'Shure SM58', category: 'Audio', type: 'Dynamic Microphone', insurance_class: 'Class A' }));
+    // A stored item is named by its id alone (#529).
+    expect(unit).toEqual(expect.objectContaining({ equipment_item_id: 'item-58' }));
+    for (const key of ['manufacturer_model', 'category', 'type', 'description', 'insurance_class']) expect(unit).not.toHaveProperty(key);
     expect(plan.rows[2].item).toEqual({ status: 'matched', id: 'item-58' });
     expect(plan.rows[2].notes).toContain('Differs from the stored item (type). The stored item’s details are kept.');
     expect(plan.summary).toEqual(expect.objectContaining({ itemsNew: 0, itemsMatched: 1 }));

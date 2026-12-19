@@ -1,4 +1,5 @@
 import { format } from 'date-fns';
+import { withItemFields } from '../utils/equipmentItems';
 import { getSupabase, getCurrentUser } from './base/dataAccess';
 import { handleApiError } from '../utils/api-error-utils';
 import { RETURNED_STATUS, SCANNING_MODES } from '../config/inventoryWorkflow';
@@ -36,7 +37,7 @@ export interface WrittenOffEntry {
   note: string | null;
 }
 
-const RECORD_FIELDS = 'id, manufacturer_model, tag_number, serial_number, quantity, status, retired_on';
+const RECORD_FIELDS = 'id, tag_number, serial_number, quantity, status, retired_on, item:equipment_items(manufacturer_model)';
 const RETURN_LOCATION = SCANNING_MODES.find((m) => m.resultingStatus === RETURNED_STATUS)?.locationLabel ?? null;
 
 /** What is still out at the gig, kit by kit, and what was written off there. */
@@ -75,7 +76,7 @@ export async function getGigReturns(organizationId: string, gigId: string): Prom
 
     const trackingRows = (rows.data ?? []) as (TrackingRow & { kit?: { name: string } | null })[];
     const kitNames = new Map(trackingRows.filter((r) => r.kit_id).map((r) => [r.kit_id!, r.kit?.name ?? null]));
-    const notReturned = ((records.data ?? []) as ReturnRecord[])
+    const notReturned = (((records.data ?? []) as any[]).map(withItemFields) as ReturnRecord[])
       .flatMap((record) => bucketsAt(trackingRows, record, gigId).map((b) => ({
         record, kitId: b.kit_id, kitName: b.kit_id ? kitNames.get(b.kit_id) ?? null : null,
         quantity: b.quantity, status: b.status, location: b.location,
@@ -86,7 +87,7 @@ export async function getGigReturns(organizationId: string, gigId: string): Prom
     for (const w of (writeOffs.data ?? []) as { entity_id: string; context: { note?: string | null } | null }[]) {
       notes.set(w.entity_id, w.context?.note ?? null);
     }
-    const writtenOff = ((offRecords.data ?? []) as ReturnRecord[])
+    const writtenOff = (((offRecords.data ?? []) as any[]).map(withItemFields) as ReturnRecord[])
       .map((record) => ({ record, quantity: Number(record.quantity ?? 1), note: notes.get(record.id) ?? null }))
       .sort((a, b) => a.record.manufacturer_model.localeCompare(b.record.manufacturer_model));
 

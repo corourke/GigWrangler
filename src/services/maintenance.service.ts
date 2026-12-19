@@ -5,7 +5,7 @@
 import { getSupabase } from './base/dataAccess';
 import { handleApiError } from '../utils/api-error-utils';
 import { piecesHome, type TrackingRow } from '../utils/locations';
-import { recordKind } from '../utils/equipmentItems';
+import { recordKind, withItemFields } from '../utils/equipmentItems';
 
 const TRACKING_PAGE = 1000;
 
@@ -174,7 +174,7 @@ export async function getMaintenanceList(organizationId: string): Promise<Mainte
   const supabase = getSupabase();
   try {
     const { data, error } = await (supabase.from('assets') as any)
-      .select('id, organization_id, manufacturer_model, serial_number, tag_number, quantity, status, equipment_item_id, purchase_line_id, '
+      .select('id, organization_id, item:equipment_items(manufacturer_model), serial_number, tag_number, quantity, status, equipment_item_id, purchase_line_id, '
         + 'maintenance_notes, maintenance_location, maintenance_expected_back, maintenance_since, maintenance_from, '
         + 'maintenance_pending, maintenance_pending_gig_id, maintenance_pending_quantity, '
         + 'flagged_by:users!maintenance_by(first_name, last_name, email), pending_gig:gigs!maintenance_pending_gig_id(title)')
@@ -182,7 +182,7 @@ export async function getMaintenanceList(organizationId: string): Promise<Mainte
       .or('status.eq.Maintenance,maintenance_pending.eq.true')
       .order('maintenance_since', { ascending: false, nullsFirst: false });
     if (error) throw error;
-    const records = (data ?? []) as any[];
+    const records = ((data ?? []) as any[]).map(withItemFields);
     if (records.length === 0) return { inMaintenance: [], flagged: [] };
 
     // The lots split-off pieces came from: their size now, and whether a piece would merge back.

@@ -72,7 +72,32 @@ describe('asset.service', () => {
 
       await getAssets('org-1', { category: 'Microphone' });
 
-      expect(chain.eq).toHaveBeenCalledWith('category', 'Microphone');
+      // The category is the item's (#529).
+      expect(chain.eq).toHaveBeenCalledWith('item.category', 'Microphone');
+      expect(chain.select).toHaveBeenCalledWith(expect.stringContaining('equipment_items!inner('));
+    });
+
+    it('shows each record with its item\'s name, sorted by it', async () => {
+      const chain = makeChain({ data: [
+        { id: 'b', manufacturer_model: 'old', item: { manufacturer_model: 'Zeta mic', category: 'Audio' } },
+        { id: 'a', manufacturer_model: 'old', item: { manufacturer_model: 'Alpha mic', category: 'Audio' } },
+      ], error: null });
+      mockSupabase.from.mockReturnValue(chain);
+
+      const result = await getAssets('org-1');
+
+      expect(result.map((r: any) => r.manufacturer_model)).toEqual(['Alpha mic', 'Zeta mic']);
+    });
+
+    it('searches the item\'s name and notes, and the record\'s serial number', async () => {
+      const items = makeChain({ data: [{ id: 'item-1' }], error: null });
+      const records = makeChain({ data: [], error: null });
+      mockSupabase.from.mockImplementation((t: string) => (t === 'equipment_items' ? items : records));
+
+      await getAssets('org-1', { search: 'sm58' });
+
+      expect(items.or).toHaveBeenCalledWith('manufacturer_model.ilike.%sm58%,description.ilike.%sm58%');
+      expect(records.or).toHaveBeenCalledWith('serial_number.ilike.%sm58%,equipment_item_id.in.(item-1)');
     });
 
     it('applies insurance_added filter when true', async () => {
@@ -122,6 +147,19 @@ describe('asset.service', () => {
   });
 
   describe('getDistinctAssetValues', () => {
+    // #529: category and type are the item's; the vendor is the record's.
+    it('reads category and type from the items, and the vendor from the records', async () => {
+      const chain = makeChain({ data: [], error: null });
+      mockSupabase.from.mockReturnValue(chain);
+      await getDistinctAssetValues('org-1', 'category');
+      expect(mockSupabase.from).toHaveBeenLastCalledWith('equipment_items');
+      await getDistinctAssetValues('org-1', 'type', 'Audio');
+      expect(mockSupabase.from).toHaveBeenLastCalledWith('equipment_items');
+      expect(chain.eq).toHaveBeenCalledWith('category', 'Audio');
+      await getDistinctAssetValues('org-1', 'vendor');
+      expect(mockSupabase.from).toHaveBeenLastCalledWith('assets');
+    });
+
     it('returns sorted unique category values', async () => {
       const rawData = [
         { category: 'Microphone' },
@@ -186,6 +224,39 @@ describe('asset.service', () => {
       expect(result).toEqual(mockAsset);
       expect(chain.eq).toHaveBeenCalledWith('id', 'asset-1');
       expect(chain.single).toHaveBeenCalled();
+    });
+
+    // #529: a record's category, name, type and insurance class are its item's; its notes stay its own, the item's beside them.
+    it('reads the item with the record, and shows the item\'s fields', async () => {
+      const row = {
+        id: 'asset-1', manufacturer_model: 'Old name', category: 'Old', type: 'Old type', insurance_class: null, description: 'Old note', quantity: 2,
+        item: { category: 'Audio', manufacturer_model: 'Shure SM58', type: 'Microphone', insurance_class: 'Class A', description: 'Item notes' },
+      };
+      const chain = makeChain({ data: row, error: null });
+      mockSupabase.from.mockReturnValue(chain);
+
+      const result = await getAsset('asset-1');
+
+      expect(chain.select).toHaveBeenCalledWith(expect.stringContaining('item:equipment_items('));
+      expect(result).toEqual(expect.objectContaining({
+        id: 'asset-1', quantity: 2, category: 'Audio', manufacturer_model: 'Shure SM58', type: 'Microphone',
+        insurance_class: 'Class A', description: 'Old note', item_notes: 'Item notes',
+      }));
+    });
+
+    // Per-lot notes: the record's own description stays its own, the item's notes come beside it.
+    it('keeps the record\'s own notes as its description and puts the item\'s notes beside them', async () => {
+      const row = {
+        id: 'asset-1', description: 'Left spool, 50 ft',
+        item: { category: 'Cable', manufacturer_model: 'XLR cable', type: null, insurance_class: null, description: 'Item notes' },
+      };
+      mockSupabase.from.mockReturnValue(makeChain({ data: row, error: null }));
+
+      const result = await getAsset('asset-1');
+
+      expect(result.description).toBe('Left spool, 50 ft');
+      expect(result.item_notes).toBe('Item notes');
+      expect(result).not.toHaveProperty('item');
     });
 
     it('propagates errors when the asset is not found', async () => {
@@ -293,6 +364,29 @@ describe('asset.service', () => {
   });
 
   describe('duplicateAsset', () => {
+    // #529: the copy is another unit of the same item; the item's text is not copied onto it.
+    it('the copy is on the same item, carries none of the item\'s text and keeps the record\'s own notes', async () => {
+      const original = {
+        id: 'a1', organization_id: 'org-1', equipment_item_id: 'item-1', manufacturer_model: 'SM58', category: 'Audio',
+        type: 'Microphone', description: 'Notes', insurance_class: 'Class A', quantity: 1,
+      };
+      let inserted: any;
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'assets') {
+          const chain = makeChain({ data: original, error: null });
+          chain.insert = vi.fn((row: any) => { inserted = row; return makeChain({ data: { ...row, id: 'a2' }, error: null }); });
+          return chain;
+        }
+        return makeChain({ data: { name: 'Acme' }, error: null });
+      });
+      await duplicateAsset('a1');
+      expect(inserted.equipment_item_id).toBe('item-1');
+      for (const key of ['manufacturer_model', 'category', 'type', 'insurance_class']) {
+        expect(inserted).not.toHaveProperty(key);
+      }
+      expect(inserted.description).toBe('Notes');
+    });
+
     it('the copy has no purchase link (it was not on that invoice; #131)', async () => {
       const original = { id: 'a1', manufacturer_model: 'SM58', organization_id: 'org-1', purchase_id: 'p1', purchase_line_id: 'line-1' };
       let inserted: any;
@@ -309,6 +403,26 @@ describe('asset.service', () => {
       expect(inserted.purchase_id ?? null).toBeNull();
       // Nor on its purchase line (#180's assets.purchase_line_id)
       expect(inserted.purchase_line_id ?? null).toBeNull();
+    });
+
+    it('the copy carries the record\'s own notes, not the item\'s', async () => {
+      const original = {
+        id: 'a1', organization_id: 'org-1', manufacturer_model: 'SM58', description: 'Left spool, 50 ft',
+        item: { category: 'Audio', manufacturer_model: 'SM58', type: null, insurance_class: null, description: 'Item notes' },
+      };
+      let inserted: any;
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'assets') {
+          const chain = makeChain({ data: original, error: null });
+          chain.insert = vi.fn((row: any) => { inserted = row; return makeChain({ data: { ...row, id: 'a2' }, error: null }); });
+          return chain;
+        }
+        return makeChain({ data: { name: 'Acme' }, error: null });
+      });
+      await duplicateAsset('a1');
+      expect(inserted.description).toBe('Left spool, 50 ft');
+      expect(inserted).not.toHaveProperty('item_notes');
+      expect(inserted).not.toHaveProperty('item');
     });
 
     it('the copy carries none of the original\'s maintenance (#186)', async () => {
@@ -354,7 +468,7 @@ describe('asset.service', () => {
     it('logs asset.created for duplicated asset', async () => {
       const assetId = 'a1';
       const originalAsset = { id: 'a1', manufacturer_model: 'Original', organization_id: 'org-1' };
-      const mockResult = { id: 'a2', manufacturer_model: 'Original (Copy)', organization_id: 'org-1' };
+      const mockResult = { id: 'a2', manufacturer_model: 'Original', organization_id: 'org-1' };
 
       mockSupabase.from.mockImplementation((table: string) => {
         if (table === 'assets') {
@@ -373,7 +487,7 @@ describe('asset.service', () => {
         event_type: 'asset.created',
         entity_id: 'a2',
         context: expect.objectContaining({
-          asset_model: 'Original (Copy)'
+          asset_model: 'Original'
         })
       }));
     });

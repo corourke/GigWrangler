@@ -53,7 +53,7 @@ export const orgIndexService = {
     const kits = await allRows<any>((from, to) => (supabase.from('kits') as any)
       .select('id, name, tag_number, is_container').eq('organization_id', orgId).order('id').range(from, to));
     const assets = await allRows<any>((from, to) => (supabase.from('assets') as any)
-      .select('id, tag_number, serial_number, quantity, status, retired_on, equipment_item_id, manufacturer_model, item:equipment_items(manufacturer_model)')
+      .select('id, tag_number, serial_number, quantity, status, retired_on, equipment_item_id, item:equipment_items(manufacturer_model)')
       .eq('organization_id', orgId).order('id').range(from, to));
     const index: OrgIndex = {
       org_id: orgId,
@@ -65,7 +65,7 @@ export const orgIndexService = {
         quantity: a.quantity ?? 1,
         status: a.status ?? null,
         equipment_item_id: a.equipment_item_id ?? null,
-        item_name: a.item?.manufacturer_model || a.manufacturer_model || 'Unnamed item',
+        item_name: a.item?.manufacturer_model || 'Unnamed item',
       })),
       fetched_at: Date.now(),
     };
