@@ -401,7 +401,8 @@ export function registerOrganizations(app: App) {
     // them to choose one before anything else (the same step an Admin-created account gets; PUT
     // /me/password sets it and clears the mark). A re-sent invitation sets it again.
     let passwordStepSet = false;
-    if (invited?.user?.id) {
+    // Never for an account that already chose its own password (#533).
+    if (invited?.user?.id && (invited.user.app_metadata as { password_chosen?: unknown } | undefined)?.password_chosen !== true) {
       const { error: markError } = await supabaseAdmin.auth.admin.updateUserById(invited.user.id, {
         app_metadata: { ...(invited.user.app_metadata ?? {}), must_change_password: true },
       });
