@@ -88,6 +88,31 @@ export async function moveEquipmentToItem(assetId: string, itemId: string): Prom
   }
 }
 
+/**
+ * Finds the item with this name and category (case and spacing aside), or makes it (#529). An item
+ * that already exists is left as it is; the other fields are used only for a new one. Returns its id.
+ */
+export async function findOrCreateEquipmentItem(
+  organizationId: string,
+  item: { manufacturer_model: string; category: string; type?: string | null; description?: string | null; insurance_class?: string | null },
+): Promise<string> {
+  try {
+    const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+    const { data, error } = await getSupabase().rpc('find_or_create_equipment_item', {
+      p_org: organizationId,
+      p_category: item.category.trim(),
+      p_model: item.manufacturer_model.trim(),
+      p_type: blank(item.type),
+      p_notes: blank(item.description),
+      p_insurance_class: blank(item.insurance_class),
+    });
+    if (error) throw error;
+    return data as string;
+  } catch (err) {
+    return handleApiError(err, 'find or create equipment item');
+  }
+}
+
 /** Deletes an item with no units or lots left that no kit line uses (#516); the database says why not. */
 export async function deleteEquipmentItem(itemId: string): Promise<void> {
   try {
