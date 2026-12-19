@@ -52,7 +52,7 @@ When two items for the same act overlap, both rows turn orange and show a warnin
 
 In the **Schedule** card each item shows its start (and end) time, its name with its type in a small label, such as **Prep**, and then the act and notes. The label is left out for **Other**, and where it would only repeat the name, as for **Soundcheck**. The printed gig sheet shows the type in brackets, such as "Rehearsal (Prep)". Items are grouped by day when the gig runs over more than one, and the card's heading shows the days and the time zone. A gig with no items shows "No schedule yet".
 
-On a phone, the gig detail has a collapsible **Schedule** section with the item count. It lists each time, item name with its type label, and act.
+On a phone, the gig detail has a collapsible **Schedule** section with the item count. It lists each time, item name with its type label, and act, in the gig's time zone. When the items fall on more than one day, such as a rehearsal the day before, they're grouped under a heading for each day, such as "Tue, Jul 14".
 
 Duplicating a gig copies each item's type.
 
