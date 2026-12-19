@@ -440,6 +440,19 @@ describe('AssetScreen', () => {
       await waitFor(() => expect(createAssets).toHaveBeenCalledWith([expect.objectContaining({ description: 'Red tape lot' })]))
     })
 
+    it('a lot added with Notes saves them on the record', async () => {
+      const ue = userEvent.setup()
+      const { createAssets } = await import('../services/asset.service')
+      vi.mocked(createAssets).mockClear()
+      render(<AssetScreen {...mockProps} itemId="item-k12" />)
+      await screen.findByText('Audio · Speaker, Powered, Full-Range · Class B')
+      await ue.click(screen.getByRole('radio', { name: /Lot/ }))
+      await ue.type(screen.getByLabelText('Notes'), 'Red tape lot')
+      fireEvent.change(screen.getByLabelText(/Acquisition Date/), { target: { value: '2025-05-02' } })
+      await ue.click(screen.getByRole('button', { name: 'Add Lot' }))
+      await waitFor(() => expect(createAssets).toHaveBeenCalledWith([expect.objectContaining({ description: 'Red tape lot' })]))
+    })
+
     it('a lot is one record of its quantity, with no serial or tag', async () => {
       const ue = userEvent.setup()
       const { createAssets } = await import('../services/asset.service')

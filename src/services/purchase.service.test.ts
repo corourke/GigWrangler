@@ -323,9 +323,9 @@ describe('purchase.service', () => {
       expect(await trackPurchaseLineAsEquipment('line-1')).toBe('lot-1');
       expect(mockSupabase.rpc).toHaveBeenCalledWith('add_purchase_line_units', {
         p_line_id: 'line-1',
-        // A new item is named after the line (its manufacturer and model); the line's text is not copied into notes (#529).
+        // A new item is named after the line, and its notes are the line's text; the lot's own notes start empty (#529).
         p_units: [{
-          organization_id: 'org-1', manufacturer_model: 'XLR Cable 25 ft', category: 'Cables',
+          organization_id: 'org-1', manufacturer_model: 'XLR Cable 25 ft', category: 'Cables', description: 'XLR Cable 25 ft',
           serial_number: null, tag_number: null, quantity: 3,
         }],
       });
