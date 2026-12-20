@@ -220,9 +220,9 @@ export BUILD_TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
 
 DEPLOY_STAGE="functions deploy"
 echo "Setting SENTRY_RELEASE=gigwrangler@$BUILD_TIMESTAMP for the edge functions..."
-supabase secrets set "SENTRY_RELEASE=gigwrangler@$BUILD_TIMESTAMP"
+supabase secrets set --yes "SENTRY_RELEASE=gigwrangler@$BUILD_TIMESTAMP"
 echo "Deploying edge functions..."
-supabase functions deploy
+supabase functions deploy --yes
 
 DEPLOY_STAGE="frontend build + deploy"
 echo "Building frontend..."
