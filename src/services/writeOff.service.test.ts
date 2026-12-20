@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getGigReturns, writeOffPieces, undoWriteOff, markReturned } from './writeOff.service';
-import { WRITE_OFF_LOCKED_MESSAGE } from '../utils/writeOffMessages';
+import { getGigReturns, writeOffPieces, undoWriteOff, markReturned, disposePieces, previewDisposeKitChanges } from './writeOff.service';
+import { WRITE_OFF_LOCKED_MESSAGE, DISPOSAL_LOCKED_MESSAGE } from '../utils/writeOffMessages';
 import { createClient } from '../utils/supabase/client';
 import { requireAuth } from '../utils/supabase/auth-utils';
 import { RETURNED_STATUS } from '../config/inventoryWorkflow';
@@ -95,6 +95,51 @@ describe('writeOff.service (#185)', () => {
     const dbMessage = 'Permission denied: Only Admins and Managers of this organization can undo a write-off';
     supabase.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: dbMessage } });
     await expect(undoWriteOff('x')).rejects.toMatchObject({ message: dbMessage });
+  });
+
+  // Dispose of pieces from a lot's page (no gig involved).
+  it('disposePieces calls dispose_pieces with the date, the one amount and the note', async () => {
+    supabase.rpc.mockResolvedValue({ data: 'disposed-1', error: null });
+    await expect(disposePieces({ assetId: 'cables', quantity: 3, on: '2026-12-01', amount: 40, note: 'sold' })).resolves.toBe('disposed-1');
+    expect(supabase.rpc).toHaveBeenCalledWith('dispose_pieces', {
+      p_asset_id: 'cables', p_quantity: 3, p_on: '2026-12-01', p_amount: 40, p_note: 'sold',
+    });
+    await disposePieces({ assetId: 'cables', quantity: 1, on: '2026-12-02' });
+    expect(supabase.rpc).toHaveBeenLastCalledWith('dispose_pieces', {
+      p_asset_id: 'cables', p_quantity: 1, p_on: '2026-12-02', p_amount: null, p_note: null,
+    });
+  });
+
+  it('a refused disposal throws the database\'s message', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'The 2026 tax year is locked (filed), so equipment can\'t be disposed of in it.' } });
+    await expect(disposePieces({ assetId: 'x', quantity: 1, on: '2026-12-01' })).rejects.toMatchObject({
+      message: expect.stringContaining('locked'),
+    });
+  });
+
+  it('previewDisposeKitChanges lists the kits that would change', async () => {
+    supabase.rpc.mockResolvedValue({ data: [
+      { kit_id: 'k1', kit_name: 'FOH', old_quantity: 8, new_quantity: 6 },
+      { kit_id: 'k2', kit_name: 'Monitors', old_quantity: 2, new_quantity: null },
+    ], error: null });
+    await expect(previewDisposeKitChanges('cables', 4)).resolves.toEqual([
+      { kitId: 'k1', kitName: 'FOH', oldQuantity: 8, newQuantity: 6 },
+      { kitId: 'k2', kitName: 'Monitors', oldQuantity: 2, newQuantity: null },
+    ]);
+    expect(supabase.rpc).toHaveBeenCalledWith('preview_dispose_kit_changes', { p_asset_id: 'cables', p_quantity: 4 });
+  });
+
+  it('writeOffPieces from the equipment page sends no gig or kit', async () => {
+    supabase.rpc.mockResolvedValue({ data: 'missing-1', error: null });
+    await writeOffPieces({ assetId: 'cables', quantity: 2, gigId: null, kitId: null, note: 'lost' });
+    expect(supabase.rpc).toHaveBeenCalledWith('write_off_pieces', expect.objectContaining({ p_gig_id: null, p_kit_id: null, p_quantity: 2 }));
+  });
+
+  it('undoWriteOff words a locked-year refusal of a disposal as a disposal', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'The 2026 tax year is locked (filed), so this disposal stays.' } });
+    const err = await undoWriteOff('x').catch((e) => e);
+    expect(err.message).toBe(DISPOSAL_LOCKED_MESSAGE);
+    expect(err.message).not.toMatch(/write-off/i);
   });
 
   it('markReturned writes a return row in the kit\'s bucket', async () => {

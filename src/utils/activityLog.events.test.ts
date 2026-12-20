@@ -19,6 +19,7 @@ const EXPECTED_EVENT_TYPES: ActivityEventType[] = [
   'asset.updated',
   'asset.status_changed',
   'asset.written_off',
+  'asset.disposed',
   'asset.write_off_undone',
   'asset.maintenance_flagged',
   'asset.sent_to_maintenance',
@@ -39,8 +40,8 @@ const EXPECTED_EVENT_TYPES: ActivityEventType[] = [
 ];
 
 describe('ACTIVITY_EVENTS', () => {
-  it('contains exactly 36 event types', () => {
-    expect(Object.keys(ACTIVITY_EVENTS)).toHaveLength(36);
+  it('contains exactly 37 event types', () => {
+    expect(Object.keys(ACTIVITY_EVENTS)).toHaveLength(37);
   });
 
   it('contains all expected event type keys', () => {
@@ -231,6 +232,14 @@ describe('ACTIVITY_EVENTS', () => {
     expect(cfg.format({ ...ctx, quantity: 1 })).toBe('Equipment written off: 1 piece missing');
     expect(cfg.format({ ...ctx, quantity: 3, note: 'lost at load-out' }))
       .toBe('Equipment written off: 3 pieces missing (lost at load-out)');
+  });
+
+  it('asset.disposed says how many pieces were disposed of, with the note', () => {
+    const cfg = ACTIVITY_EVENTS['asset.disposed'];
+    expect(cfg.label).toBe('Equipment Disposed Of');
+    expect(cfg.format({ ...ctx, quantity: 4 })).toBe('Equipment disposed of: 4 pieces');
+    expect(cfg.format({ ...ctx, quantity: 1, note: 'sold at a swap meet' })).toBe('Equipment disposed of: 1 piece (sold at a swap meet)');
+    expect(cfg.format(ctx)).toBe('Equipment disposed of');
   });
 
   // #186: maintenance, logged by the database functions.

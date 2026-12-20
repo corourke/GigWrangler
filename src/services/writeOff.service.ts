@@ -4,7 +4,7 @@ import { getSupabase, getCurrentUser } from './base/dataAccess';
 import { handleApiError } from '../utils/api-error-utils';
 import { RETURNED_STATUS, SCANNING_MODES } from '../config/inventoryWorkflow';
 import { bucketsAt, type TrackingRow } from '../utils/locations';
-import { WRITE_OFF_LOCKED_MESSAGE, isLockedYearUndoError } from '../utils/writeOffMessages';
+import { WRITE_OFF_LOCKED_MESSAGE, DISPOSAL_LOCKED_MESSAGE, isLockedYearUndoError, isLockedYearDisposalError } from '../utils/writeOffMessages';
 
 // #185: what is still out at a gig, and writing missing pieces off (Cameron, 10-09).
 // Writing off and undoing go through the write_off_pieces / undo_write_off RPCs
@@ -101,7 +101,8 @@ export async function getGigReturns(organizationId: string, gigId: string): Prom
 export async function writeOffPieces(params: {
   assetId: string;
   quantity: number;
-  gigId: string;
+  /** No gig when written off from the equipment's own page. */
+  gigId: string | null;
   kitId: string | null;
   stillOut?: number;
   note?: string | null;
@@ -125,6 +126,53 @@ export async function writeOffPieces(params: {
   }
 }
 
+/** Dispose of pieces from a lot (or a whole unit or lot): its own Disposed record, one optional total amount. */
+export async function disposePieces(params: {
+  assetId: string;
+  quantity: number;
+  /** yyyy-MM-dd, from Jan 1 of last year to today. */
+  on: string;
+  amount?: number | null;
+  note?: string | null;
+}): Promise<string> {
+  const supabase = getSupabase();
+  try {
+    const { data, error } = await (supabase as any).rpc('dispose_pieces', {
+      p_asset_id: params.assetId,
+      p_quantity: params.quantity,
+      p_on: params.on,
+      p_amount: params.amount ?? null,
+      p_note: params.note ?? null,
+    });
+    if (error) throw error;
+    return data as string;
+  } catch (err) {
+    return handleApiError(err, 'dispose of the equipment');
+  }
+}
+
+/** One kit line that disposing of the pieces would lower; newQuantity null = the line is removed. */
+export interface DisposeKitChange {
+  kitId: string;
+  kitName: string;
+  oldQuantity: number;
+  newQuantity: number | null;
+}
+
+/** The kits that would change, so the dialog can say so before the person confirms. */
+export async function previewDisposeKitChanges(assetId: string, quantity: number): Promise<DisposeKitChange[]> {
+  const supabase = getSupabase();
+  try {
+    const { data, error } = await (supabase as any).rpc('preview_dispose_kit_changes', { p_asset_id: assetId, p_quantity: quantity });
+    if (error) throw error;
+    return ((data ?? []) as { kit_id: string; kit_name: string; old_quantity: number; new_quantity: number | null }[]).map((r) => ({
+      kitId: r.kit_id, kitName: r.kit_name, oldQuantity: r.old_quantity, newQuantity: r.new_quantity,
+    }));
+  } catch (err) {
+    return handleApiError(err, 'check which kits would change');
+  }
+}
+
 /** Bring written-off equipment back; a split-off piece goes back into its lot. */
 export async function undoWriteOff(assetId: string): Promise<string> {
   const supabase = getSupabase();
@@ -135,7 +183,7 @@ export async function undoWriteOff(assetId: string): Promise<string> {
   } catch (err) {
     // The DB's locked-year text points to a "found" action the app doesn't have.
     if (isLockedYearUndoError(err)) {
-      const locked: any = new Error(WRITE_OFF_LOCKED_MESSAGE);
+      const locked: any = new Error(isLockedYearDisposalError(err) ? DISPOSAL_LOCKED_MESSAGE : WRITE_OFF_LOCKED_MESSAGE);
       locked.code = (err as { code?: string }).code;
       throw locked;
     }
