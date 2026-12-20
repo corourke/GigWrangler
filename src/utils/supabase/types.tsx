@@ -68,7 +68,16 @@ export type NotificationType =
   | 'assignment.accepted'
   | 'assignment.declined'
   | 'gig.changed'
-  | 'payment.reminder';
+  | 'payment.reminder'
+  | 'sign_in_rule.loosened';
+
+/** sign_in_rule.loosened: another platform moderator made the two-factor rule cover fewer people (#554). */
+export interface SignInRuleLoosenedPayload {
+  rule: 'two_factor_roles';
+  from: string;
+  to: string;
+  changed_by_name: string;
+}
 
 export interface AccessRequestCreatedPayload {
   access_request_id: string;
@@ -138,7 +147,8 @@ export type Notification = DbNotification & {
     | HealthCheckFailurePayload
     | AssignmentNotificationPayload
     | GigChangedPayload
-    | PaymentReminderPayload;
+    | PaymentReminderPayload
+    | SignInRuleLoosenedPayload;
 };
 
 export type DbAsset = Tables['assets']['Row'];
