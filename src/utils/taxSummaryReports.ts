@@ -193,12 +193,12 @@ export type ReportAsset = Pick<Tables<'assets'>,
   & Partial<Pick<Tables<'assets'>, 'quantity' | 'liquidation_amt' | 'serial_number' | 'tag_number' | 'equipment_item_id' | 'written_off_from'>>;
 
 /**
- * Pieces split off a lot when written off (#185): the record says which lot (written_off_from),
+ * Pieces split off a lot when written off or disposed of (#185): the record says which lot (written_off_from),
  * and that lot is still listed. The lot already answers for them, so they aren't flagged a
  * second time.
  */
 export function isSplitOffPiece(a: ReportAsset, all: readonly ReportAsset[]): boolean {
-  if (a.status !== 'Missing' || !a.written_off_from) return false;
+  if ((a.status !== 'Missing' && a.status !== 'Disposed') || !a.written_off_from) return false;
   return all.some(o => o.id === a.written_off_from);
 }
 
