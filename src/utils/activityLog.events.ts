@@ -233,6 +233,14 @@ export const ACTIVITY_EVENTS = {
       return `${financialName(ctx)} converted to ${financialStage(ctx)}${from ? ` from ${from}` : ''}`;
     },
   },
+  // Logged by set_organization_contact_email, for the organization (no gig). No address is kept in the entry.
+  'contact.email_changed': {
+    label: 'Contact Email Changed',
+    entityType: 'contact',
+    calendarIndicator: false,
+    contextKeys: ['contact_name', 'change'],
+    format: (ctx) => `Email ${ctx.change ?? 'changed'} for ${ctx.contact_name ?? 'a contact'}`,
+  },
   'schedule_entry.added': {
     label: 'Schedule Entry Added',
     entityType: 'schedule_entry',

@@ -35,17 +35,26 @@ const EXPECTED_EVENT_TYPES: ActivityEventType[] = [
   'financial.removed',
   'financial.converted',
   'schedule_entry.added',
+  'contact.email_changed',
 ];
 
 describe('ACTIVITY_EVENTS', () => {
-  it('contains exactly 35 event types', () => {
-    expect(Object.keys(ACTIVITY_EVENTS)).toHaveLength(35);
+  it('contains exactly 36 event types', () => {
+    expect(Object.keys(ACTIVITY_EVENTS)).toHaveLength(36);
   });
 
   it('contains all expected event type keys', () => {
     for (const key of EXPECTED_EVENT_TYPES) {
       expect(ACTIVITY_EVENTS).toHaveProperty(key);
     }
+  });
+
+  it('contact.email_changed reads as a sentence and carries no address', () => {
+    const cfg = ACTIVITY_EVENTS['contact.email_changed'];
+    expect(cfg.entityType).toBe('contact');
+    expect(cfg.format({ context_version: 1, actor_display_name: 'A', actor_org_name: 'O', change: 'added', contact_name: 'Pat Contact' } as any)).toBe('Email added for Pat Contact');
+    expect(cfg.format({ context_version: 1, actor_display_name: 'A', actor_org_name: 'O', change: 'changed', contact_name: 'Pat Contact' } as any)).toBe('Email changed for Pat Contact');
+    expect(cfg.format({ context_version: 1, actor_display_name: 'A', actor_org_name: 'O', change: 'removed', contact_name: 'Pat Contact' } as any)).toBe('Email removed for Pat Contact');
   });
 
   it('every entry has label, entityType, calendarIndicator, contextKeys, and format', () => {
