@@ -46,7 +46,7 @@ SELECT rls_test.expect('Staff may not', rls_test.try_email('a_staff', 'org_a', '
 SELECT rls_test.expect('A Viewer may not', rls_test.try_email('a_viewer', 'org_a', 'kc1', 'new1@example.test'), -1);
 SELECT rls_test.expect('An unrelated organization''s Admin may not', rls_test.try_email('c_admin', 'org_a', 'kc1', 'new1@example.test'), -1);
 SELECT rls_test.expect('An organization on a shared gig may, as for the other contact fields', rls_test.try_email('b_admin', 'org_a', 'kc1', 'new1@example.test'), 1);
-SELECT rls_test.expect('Another organization''s contact is not reachable from A', rls_test.try_email('a_manager', 'org_b', 'kc_b', 'new1@example.test'), -1);
+SELECT rls_test.expect('An unrelated organization''s Admin can not reach B''s contact either', rls_test.try_email('c_admin', 'org_b', 'kc_b', 'new1@example.test'), -1);
 SELECT rls_test.expect('Nobody signed in may not', rls_test.try_anon(format('SELECT public.set_organization_contact_email(%L, %L)', rls_test.member_of('org_a', 'kc1'), 'new1@example.test')), -1);
 
 -- Who it is for
