@@ -56,6 +56,7 @@ UPDATE public.organization_members SET role = 'Manager' WHERE user_id = rls_test
 SELECT rls_test.expect('A former Admin past grace passes', rls_test.gate('b_admin', '/rpc/search_people'), 0);
 
 -- 5. Signed out, and the account-setup rule, are as before ---------------------------------------------------------------------
+SELECT set_config('request.jwt.claim.sub', '', true);
 SELECT rls_test.expect('Signed out: the check does nothing',
   rls_test.n($$SELECT 1 FROM (SELECT set_config('request.path', '/rpc/search_people', true)) s, LATERAL (SELECT public.account_setup_gate()) g$$), 1);
 UPDATE auth.users SET raw_app_meta_data = '{"must_change_password": true}'::jsonb WHERE id = rls_test.u('c_admin');
