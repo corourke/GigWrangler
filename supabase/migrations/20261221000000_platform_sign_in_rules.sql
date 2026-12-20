@@ -184,7 +184,7 @@ BEGIN
                       WHERE o.user_id = m.user_id AND o.role::text = ANY (public.two_factor_roles_of(v_old)))
   ON CONFLICT (user_id) DO UPDATE SET required_after = EXCLUDED.required_after;
 
-  UPDATE public.platform_sign_in_rules SET two_factor_roles = p_two_factor_roles, updated_by = v_actor, updated_at = now();
+  UPDATE public.platform_sign_in_rules SET two_factor_roles = p_two_factor_roles, updated_by = v_actor, updated_at = now() WHERE id;
 
   INSERT INTO public.sign_in_rule_changes (changed_by, rule, old_value, new_value, loosening, reason)
   VALUES (v_actor, 'two_factor_roles', v_old, p_two_factor_roles, v_loosening, v_reason);
