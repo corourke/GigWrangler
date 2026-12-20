@@ -6,7 +6,8 @@ import { getAsset } from '../services/asset.service'
 import { undoWriteOff } from '../services/writeOff.service'
 import { getLockedTaxYears } from '../services/taxYear.service'
 import { waitFor } from '@testing-library/react'
-import { WRITE_OFF_LOCKED_MESSAGE } from '../utils/writeOffMessages'
+import { WRITE_OFF_LOCKED_MESSAGE, DISPOSAL_LOCKED_MESSAGE } from '../utils/writeOffMessages'
+import { toast } from 'sonner'
 import { makeUser, makeOrganization } from '../test/factories'
 import { getBackInHeaderSlot } from '../test/pageFrame'
 
@@ -20,7 +21,12 @@ vi.mock('../services/asset.service', () => ({
   getAssetInventoryTracking: vi.fn().mockResolvedValue([]),
 }))
 vi.mock('./AttachmentManager', () => ({ default: () => null }))
-vi.mock('../services/writeOff.service', () => ({ undoWriteOff: vi.fn().mockResolvedValue('asset-1') }))
+vi.mock('../services/writeOff.service', () => ({
+  undoWriteOff: vi.fn().mockResolvedValue('asset-1'),
+  disposePieces: vi.fn(),
+  writeOffPieces: vi.fn(),
+  previewDisposeKitChanges: vi.fn().mockResolvedValue([]),
+}))
 vi.mock('../services/taxYear.service', () => ({ getLockedTaxYears: vi.fn().mockResolvedValue(new Set()) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -111,5 +117,58 @@ describe('AssetDetailScreen: Undo write-off (#242)', () => {
     render(<AssetDetailScreen {...props} />)
     await screen.findAllByText('Shure SM58')
     expect(screen.queryByRole('button', { name: 'Undo write-off' })).not.toBeInTheDocument()
+  })
+})
+
+// Dispose of pieces from a lot, from the lot's own page; Undo for a disposal made that way.
+describe('AssetDetailScreen: dispose of or write off pieces', () => {
+  const lot = { id: 'asset-1', equipment_item_id: 'item-1', manufacturer_model: 'XLR Cable, 25 ft', category: 'Audio', status: 'Active', quantity: 10, retired_on: null }
+
+  it('Admins and Managers get a button that opens the dialog', async () => {
+    vi.mocked(getAsset).mockResolvedValue(lot as any)
+    render(<AssetDetailScreen {...props} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Dispose or write off' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByLabelText('How many')).toHaveAttribute('max', '10')
+  })
+
+  it('Staff and Viewers have no such button', async () => {
+    vi.mocked(getAsset).mockResolvedValue(lot as any)
+    render(<AssetDetailScreen {...props} userRole="Staff" />)
+    await screen.findAllByText('XLR Cable, 25 ft')
+    expect(screen.queryByRole('button', { name: 'Dispose or write off' })).not.toBeInTheDocument()
+  })
+
+  it('records already Disposed, Missing or Returned have none', async () => {
+    for (const status of ['Disposed', 'Missing', 'Returned']) {
+      vi.mocked(getAsset).mockResolvedValue({ ...lot, status, retired_on: '2026-10-09' } as any)
+      const { unmount } = render(<AssetDetailScreen {...props} />)
+      await screen.findAllByText('XLR Cable, 25 ft')
+      expect(screen.queryByRole('button', { name: 'Dispose or write off' })).not.toBeInTheDocument()
+      unmount()
+    }
+  })
+
+  it('a disposal made from here can be undone, with the disposal worded as one', async () => {
+    vi.mocked(getAsset).mockResolvedValue({ ...lot, status: 'Disposed', retired_on: '2026-10-09', status_before_write_off: 'Active', quantity: 4 } as any)
+    render(<AssetDetailScreen {...props} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo disposal' }))
+    await waitFor(() => expect(undoWriteOff).toHaveBeenCalledWith('asset-1'))
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Disposal undone'))
+  })
+
+  it('a record disposed of some other way has no Undo here', async () => {
+    vi.mocked(getAsset).mockResolvedValue({ ...lot, status: 'Disposed', retired_on: '2026-10-09', status_before_write_off: null } as any)
+    render(<AssetDetailScreen {...props} />)
+    await screen.findAllByText('XLR Cable, 25 ft')
+    expect(screen.queryByRole('button', { name: 'Undo disposal' })).not.toBeInTheDocument()
+  })
+
+  it('a disposal in a filed tax year can\'t be undone, and says why', async () => {
+    vi.mocked(getAsset).mockResolvedValue({ ...lot, status: 'Disposed', retired_on: '2026-10-09', status_before_write_off: 'Active' } as any)
+    vi.mocked(getLockedTaxYears).mockResolvedValueOnce(new Set([2026]))
+    render(<AssetDetailScreen {...props} />)
+    expect(await screen.findByText(DISPOSAL_LOCKED_MESSAGE)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo disposal' })).toBeDisabled()
   })
 })
