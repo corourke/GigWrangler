@@ -2810,6 +2810,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_organization_contact_email: {
+        Args: { p_email: string; p_member_id: string }
+        Returns: undefined
+      }
       set_organization_primary_contact: {
         Args: { p_actor_id?: string; p_member_id: string }
         Returns: undefined

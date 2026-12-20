@@ -543,6 +543,24 @@ export async function updateOrganizationContact(
 }
 
 /**
+ * Add, change or clear (blank) the email of a contact who has no login. The database refuses anyone
+ * who does have a login, a made-up address and an email already on another person.
+ */
+export async function setOrganizationContactEmail(memberId: string, email: string) {
+  const supabase = getSupabase();
+  try {
+    const { error } = await supabase.rpc('set_organization_contact_email', {
+      p_member_id: memberId,
+      p_email: email,
+    } as any);
+    if (error) throw error;
+    return { success: true };
+  } catch (err) {
+    return handleApiError(err, 'update contact email');
+  }
+}
+
+/**
  * Flag a member as the organization's primary contact, atomically clearing
  * any previous primary contact for that org.
  */

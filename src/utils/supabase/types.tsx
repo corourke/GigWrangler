@@ -359,6 +359,9 @@ export interface ActivityLogContext {
   subkit_name?: string;
   asset_model?: string;
   category?: string;
+  // contact.email_changed: no address is logged.
+  contact_name?: string;
+  change?: 'added' | 'changed' | 'removed';
   quantity?: number;
   // asset.written_off / asset.write_off_undone
   note?: string | null;
