@@ -28,6 +28,8 @@ CREATE TABLE public.sign_in_rule_changes (
   loosening boolean NOT NULL,
   reason text
 );
+CREATE INDEX idx_platform_sign_in_rules_updated_by ON public.platform_sign_in_rules (updated_by);
+CREATE INDEX idx_sign_in_rule_changes_changed_by ON public.sign_in_rule_changes (changed_by);
 
 DO $$
 DECLARE t text;
