@@ -133,7 +133,7 @@ SELECT public.dispose_pieces(rls_test.u('unit_d'), 1, current_date, 15, NULL);
 SELECT rls_test.expect('A unit becomes Disposed with the amount',
   (SELECT count(*)::int FROM assets WHERE id = rls_test.u('unit_d') AND status = 'Disposed' AND liquidation_amt = 15), 1);
 SELECT rls_test.expect('It can''t be disposed of twice', rls_test.run('a_manager', rls_test.dispose('unit_d', 1)), -1);
-SELECT rls_test.expect('A record disposed through the status can''t be undone as a disposal', rls_test.run('a_manager', format(
+SELECT rls_test.expect('Equipment in service can''t be undone', rls_test.run('a_manager', format(
   'SELECT public.undo_write_off(%s)', rls_test.id('lot_e'))), -1);
 
 -- 8. Missing is unchanged: its kit lines are not touched --------------------------------------------------------------
