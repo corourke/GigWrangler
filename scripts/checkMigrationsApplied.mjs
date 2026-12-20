@@ -15,8 +15,11 @@ export function migrationVersions(files) {
 export function missingMigrations(listOutput, versions) {
   if (versions.length === 0) return ['(no migrations found)'];
   const applied = new Set();
-  for (const line of String(listOutput).replace(/\u001b\[[0-9;]*m/g, '').split('\n')) {
-    const cols = line.split('|').map((c) => c.trim());
+  // A cell may be wrapped (CLI v3 prints a markdown table with backticks; quotes and colour codes too).
+  const clean = (cell) => cell.replace(/\u001b\[[0-9;]*m/g, '').replace(/^[\s`'"]+|[\s`'"]+$/g, '');
+  for (const line of String(listOutput).split('\n')) {
+    const cols = line.split('|').map(clean);
+    if (line.trim().startsWith('|')) cols.shift(); // a leading pipe makes an empty first cell
     if (cols.length >= 2 && /^\d+$/.test(cols[0]) && cols[0] === cols[1]) applied.add(cols[0]);
   }
   return versions.filter((v) => !applied.has(v));
