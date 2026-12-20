@@ -43,8 +43,14 @@ describe('deploy_prod.sh (A18)', () => {
 
   it('gives the build and the edge functions the same release', () => {
     expect(script).toMatch(/export BUILD_TIMESTAMP=/);
-    expect(script).toMatch(/supabase secrets set "SENTRY_RELEASE=gigwrangler@\$BUILD_TIMESTAMP"/);
+    expect(script).toMatch(/supabase secrets set --yes "SENTRY_RELEASE=gigwrangler@\$BUILD_TIMESTAMP"/);
     expect(script.indexOf('SENTRY_RELEASE=')).toBeLessThan(script.indexOf('supabase functions deploy'));
+  });
+
+  // CLI v3 asks for confirmation on these when output is piped; the script's own deploy prompt stays.
+  it('answers the CLI\'s own prompts on secrets set and functions deploy, with no skip switch', () => {
+    expect(script).toMatch(/^supabase functions deploy --yes$/m);
+    expect(script).not.toMatch(/AUTO_CONFIRM|SKIP_CI_CHECK/);
   });
 
   it('checks the build (no source maps left) before uploading it', () => {
