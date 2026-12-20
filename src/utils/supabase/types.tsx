@@ -363,7 +363,7 @@ export interface ActivityLogContext {
   contact_name?: string;
   change?: 'added' | 'changed' | 'removed';
   quantity?: number;
-  // asset.written_off / asset.write_off_undone
+  // asset.written_off / asset.disposed / asset.write_off_undone
   note?: string | null;
   split_from?: string | null;
   merged_from?: string | null;

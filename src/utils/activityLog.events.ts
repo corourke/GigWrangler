@@ -316,6 +316,17 @@ export const ACTIVITY_EVENTS = {
       return `Equipment written off: ${pieces(ctx.quantity)} missing${note}`;
     },
   },
+  'asset.disposed': {
+    label: 'Equipment Disposed Of',
+    entityType: 'asset',
+    calendarIndicator: false,
+    contextKeys: ['quantity', 'note'],
+    format: (ctx) => {
+      if (!ctx.quantity) return 'Equipment disposed of';
+      const note = ctx.note ? ` (${ctx.note})` : '';
+      return `Equipment disposed of: ${pieces(ctx.quantity)}${note}`;
+    },
+  },
   'asset.write_off_undone': {
     label: 'Write-off Undone',
     entityType: 'asset',
