@@ -6,6 +6,7 @@ import {
   linkExistingPersonToOrganization,
   getOrganizationContacts,
   getOrganizationInvitations,
+  setOrganizationContactEmail,
 } from './organization.service';
 import { createClient } from '../utils/supabase/client';
 import { OrganizationRole } from '../utils/supabase/types';
@@ -253,6 +254,26 @@ describe('organization.service', () => {
       expect(columns).not.toMatch(/\btoken\b/);
       expect(columns).toMatch(/\bemail\b/);
       expect(columns).toMatch(/\bexpires_at\b/);
+    });
+  });
+  describe('setOrganizationContactEmail', () => {
+    it('sends the member and the email to the database function', async () => {
+      mockSupabase.rpc.mockResolvedValue({ data: null, error: null });
+      await expect(setOrganizationContactEmail('member-1', 'pat@example.test')).resolves.toEqual({ success: true });
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('set_organization_contact_email', {
+        p_member_id: 'member-1', p_email: 'pat@example.test',
+      });
+    });
+
+    it('sends a blank email as blank, which clears it', async () => {
+      mockSupabase.rpc.mockResolvedValue({ data: null, error: null });
+      await setOrganizationContactEmail('member-1', '');
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('set_organization_contact_email', { p_member_id: 'member-1', p_email: '' });
+    });
+
+    it('passes the database\'s refusal on', async () => {
+      mockSupabase.rpc.mockResolvedValue({ data: null, error: { message: 'A person with this email already exists' } });
+      await expect(setOrganizationContactEmail('member-1', 'pat@example.test')).rejects.toThrow('A person with this email already exists');
     });
   });
 });
