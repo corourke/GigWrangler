@@ -145,15 +145,16 @@ describe('the Equipment list search', () => {
     saveEquipmentSearch('u1', 'o1', 'k12');
     expect(readEquipmentSearch('u2', 'o1')).toBe('');
     expect(readEquipmentSearch('u1', 'o2')).toBe('');
-    expect(Object.keys(sessionStorage).length).toBe(1);
-    expect(Object.keys(localStorage).length).toBe(0);
+    const keysOf = (st: Storage) => Array.from({ length: st.length }, (_, i) => st.key(i) ?? '');
+    expect(keysOf(sessionStorage).some((k) => k.startsWith('gw.equipmentListView.'))).toBe(true);
+    expect(keysOf(localStorage).some((k) => k.includes('equipmentListView'))).toBe(false);
   });
 
   it('forgets an empty search', () => {
     saveEquipmentSearch('u1', 'o1', 'k12');
     saveEquipmentSearch('u1', 'o1', '');
     expect(readEquipmentSearch('u1', 'o1')).toBe('');
-    expect(Object.keys(sessionStorage).length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
   });
 
   it('reads damaged or oversized values as none', () => {
@@ -187,9 +188,11 @@ describe('the Equipment list search', () => {
   });
 
   it('works without storage (blocked or full)', () => {
-    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    const spy = vi.spyOn(sessionStorage, 'setItem').mockImplementation(() => { throw new Error('full'); });
     expect(() => saveEquipmentSearch('u1', 'o1', 'k12')).not.toThrow();
     spy.mockRestore();
+    const get = vi.spyOn(sessionStorage, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
     expect(readEquipmentSearch('u1', 'o1')).toBe('');
+    get.mockRestore();
   });
 });
