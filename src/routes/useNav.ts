@@ -67,6 +67,7 @@ export function useNav() {
     toAdminOrgs: () => navigate('/admin/orgs'),
     toModeratorQueue: () => navigate('/admin/access-requests'),
     toStarterCategories: () => navigate('/admin/starter-categories'),
+    toSignInRules: () => navigate('/admin/sign-in-rules'),
     editOrg: (org: Organization) => navigate(`/admin/orgs/${org.id}/edit`, { state: { org } }),
 
     // Switch organization: clear selection and return to the picker.

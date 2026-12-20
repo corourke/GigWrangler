@@ -54,6 +54,7 @@ const FinancialsScreen = lazy(() => import('../components/FinancialsScreen'));
 const AdminOrganizationsScreen = lazy(() => import('../components/AdminOrganizationsScreen'));
 const ModeratorAccessRequestsScreen = lazy(() => import('../components/ModeratorAccessRequestsScreen'));
 const StarterCategoriesScreen = lazy(() => import('../components/StarterCategoriesScreen'));
+const SignInRulesScreen = lazy(() => import('../components/SignInRulesScreen'));
 const DevTableDemoScreen = lazy(() => import('../components/dev/DevTableDemoScreen'));
 const ItemDetailScreen = lazy(() => import('../components/ItemDetailScreen'));
 const AssetScreen = lazy(() => import('../components/AssetScreen'));
@@ -199,6 +200,16 @@ function ModeratorAccessRequestsRoute() {
       onEditProfile={openEditProfile}
     />
   );
+}
+
+function SignInRulesRoute() {
+  const { user } = useAuth();
+  const nav = useNav();
+  const { openEditProfile } = useAppShell();
+  if (!user) return <LoadingSpinner />;
+  if (!user.platform_moderator) return <Navigate to="/org-selection" replace />;
+  const goBack = () => (window.history.length > 1 ? nav.navigate(-1) : nav.navigate('/'));
+  return <SignInRulesScreen user={user} onBack={goBack} onLogout={nav.logoutAndHome} onEditProfile={openEditProfile} />;
 }
 
 function StarterCategoriesRoute() {
@@ -808,6 +819,7 @@ function RouteTable() {
           <Route path="/admin/orgs/:orgId/edit" element={<EditOrgRoute />} />
           <Route path="/admin/access-requests" element={<ModeratorAccessRequestsRoute />} />
           <Route path="/admin/starter-categories" element={<StarterCategoriesRoute />} />
+          <Route path="/admin/sign-in-rules" element={<SignInRulesRoute />} />
 
           {/* Org-scoped app */}
           <Route element={<RequireOrg />}>

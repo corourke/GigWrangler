@@ -2810,6 +2810,23 @@ export type Database = {
         }
         Returns: undefined
       }
+      get_sign_in_rules: { Args: never; Returns: Json }
+      list_sign_in_rule_changes: {
+        Args: { p_limit?: number }
+        Returns: {
+          changed_at: string
+          changed_by_name: string | null
+          loosening: boolean
+          new_value: string
+          old_value: string
+          reason: string | null
+          rule: string
+        }[]
+      }
+      set_sign_in_rules: {
+        Args: { p_reason?: string | null; p_two_factor_roles: string }
+        Returns: undefined
+      }
       set_organization_contact_email: {
         Args: { p_email: string; p_member_id: string }
         Returns: undefined
