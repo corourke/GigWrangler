@@ -16,6 +16,7 @@
  */
 import { toCsv } from './csv';
 import type { Tables } from './supabase/database.types';
+import type { DbAsset } from './supabase/types';
 import { money } from './money';
 import { TAX_DEPRECIATE_ABOVE, lineTaxTreatment, suggestedTaxTreatment, taxTreatmentLabel, type TaxTreatment } from './taxTreatment';
 import { tidyAssetCategory } from './purchaseCategories';
@@ -31,7 +32,7 @@ export type ReportPurchaseLine = Pick<Tables<'purchases'>,
   /** The invoice the line belongs to: where its treatment is edited. */
   | 'parent_id'> & {
   parent: Pick<Tables<'purchases'>, 'purchase_date' | 'vendor'> | null;
-  asset: Pick<Tables<'assets'>, 'id' | 'manufacturer_model' | 'category' | 'recovery_period' | 'retired_on' | 'liquidation_amt' | 'status'> | null;
+  asset: Pick<DbAsset, 'id' | 'manufacturer_model' | 'category' | 'recovery_period' | 'retired_on' | 'liquidation_amt' | 'status'> | null;
 };
 
 /**

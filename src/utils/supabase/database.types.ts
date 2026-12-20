@@ -182,13 +182,11 @@ export type Database = {
       assets: {
         Row: {
           acquisition_date: string
-          category: string
           created_at: string
           created_by: string
           description: string | null
           equipment_item_id: string
           id: string
-          insurance_class: string | null
           insurance_policy_added: boolean
           item_cost: number | null
           item_price: number | null
@@ -202,7 +200,6 @@ export type Database = {
           maintenance_pending_gig_id: string | null
           maintenance_pending_quantity: number | null
           maintenance_since: string | null
-          manufacturer_model: string
           organization_id: string
           purchase_id: string | null
           purchase_line_id: string | null
@@ -215,7 +212,6 @@ export type Database = {
           status_before_maintenance: string | null
           status_before_write_off: string | null
           tag_number: string | null
-          type: string | null
           updated_at: string
           updated_by: string
           vendor: string | null
@@ -223,13 +219,11 @@ export type Database = {
         }
         Insert: {
           acquisition_date: string
-          category: string
           created_at?: string
           created_by: string
           description?: string | null
           equipment_item_id?: string
           id?: string
-          insurance_class?: string | null
           insurance_policy_added?: boolean
           item_cost?: number | null
           item_price?: number | null
@@ -243,7 +237,6 @@ export type Database = {
           maintenance_pending_gig_id?: string | null
           maintenance_pending_quantity?: number | null
           maintenance_since?: string | null
-          manufacturer_model: string
           organization_id: string
           purchase_id?: string | null
           purchase_line_id?: string | null
@@ -256,7 +249,6 @@ export type Database = {
           status_before_maintenance?: string | null
           status_before_write_off?: string | null
           tag_number?: string | null
-          type?: string | null
           updated_at?: string
           updated_by: string
           vendor?: string | null
@@ -264,13 +256,11 @@ export type Database = {
         }
         Update: {
           acquisition_date?: string
-          category?: string
           created_at?: string
           created_by?: string
           description?: string | null
           equipment_item_id?: string
           id?: string
-          insurance_class?: string | null
           insurance_policy_added?: boolean
           item_cost?: number | null
           item_price?: number | null
@@ -284,7 +274,6 @@ export type Database = {
           maintenance_pending_gig_id?: string | null
           maintenance_pending_quantity?: number | null
           maintenance_since?: string | null
-          manufacturer_model?: string
           organization_id?: string
           purchase_id?: string | null
           purchase_line_id?: string | null
@@ -297,7 +286,6 @@ export type Database = {
           status_before_maintenance?: string | null
           status_before_write_off?: string | null
           tag_number?: string | null
-          type?: string | null
           updated_at?: string
           updated_by?: string
           vendor?: string | null

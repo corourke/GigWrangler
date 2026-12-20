@@ -16,12 +16,12 @@ SELECT public.create_purchase_transaction_v2(
                            'type', 'Cable, XLR', 'manufacturer_model', 'Kept cable', 'quantity', 4, 'item_cost', 25, 'status', 'Active',
                            'insurance_policy_added', false)]);
 SELECT rls_test.expect('The new equipment keeps its Type',
-  (SELECT count(*)::int FROM assets WHERE manufacturer_model = 'Kept cable' AND type = 'Cable, XLR'), 1);
+  (SELECT count(*)::int FROM assets a JOIN equipment_items i ON i.id = a.equipment_item_id WHERE i.manufacturer_model = 'Kept cable' AND i.type = 'Cable, XLR'), 1);
 
 -- The new equipment goes into the org's own kit, not another org's.
 CREATE FUNCTION rls_test.into_kit(p_kit text) RETURNS int LANGUAGE sql AS $$
   SELECT rls_test.try(rls_test.u('a_manager'), format(
-    'INSERT INTO kit_components (kit_id, asset_id, quantity) SELECT %L, id, 4 FROM assets WHERE manufacturer_model = %L',
+    'INSERT INTO kit_components (kit_id, asset_id, quantity) SELECT %L, a.id, 4 FROM assets a JOIN equipment_items i ON i.id = a.equipment_item_id WHERE i.manufacturer_model = %L',
     rls_test.u(p_kit), 'Kept cable'))
 $$;
 SELECT rls_test.expect('Another org''s kit is refused', rls_test.into_kit('kit_b'), -1);

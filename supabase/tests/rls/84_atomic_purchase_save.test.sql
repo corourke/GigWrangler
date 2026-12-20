@@ -26,10 +26,10 @@ INSERT INTO purchases (id, organization_id, parent_id, row_type, purchase_date, 
   (rls_test.u('pl_lot'),   rls_test.u('org_a'), rls_test.u('ph'), 'line', '2026-04-01', 10, 5,  50,  'XLR', 'expense', NULL),
   (rls_test.u('pl_units'), rls_test.u('org_a'), rls_test.u('ph'), 'line', '2026-04-01', 2, 50,  100, 'Mic', 'expense', NULL),
   (rls_test.u('ol'),       rls_test.u('org_a'), rls_test.u('oh'), 'line', '2025-04-01', 1, 50,  50,  'Old part', 'expense', NULL);
-INSERT INTO assets (id, organization_id, purchase_id, purchase_line_id, manufacturer_model, category, quantity, status, acquisition_date, created_by, updated_by) VALUES
-  (rls_test.u('a_lot'), rls_test.u('org_a'), rls_test.u('ph'), rls_test.u('pl_lot'), 'XLR', 'Audio', 10, 'Active', '2026-04-01', rls_test.u('a_admin'), rls_test.u('a_admin')),
-  (rls_test.u('a_u1'),  rls_test.u('org_a'), rls_test.u('ph'), rls_test.u('pl_units'), 'Mic', 'Audio', 1, 'Active', '2026-04-01', rls_test.u('a_admin'), rls_test.u('a_admin')),
-  (rls_test.u('a_u2'),  rls_test.u('org_a'), rls_test.u('ph'), rls_test.u('pl_units'), 'Mic', 'Audio', 1, 'Active', '2026-04-01', rls_test.u('a_admin'), rls_test.u('a_admin'));
+INSERT INTO assets (id, organization_id, purchase_id, purchase_line_id, equipment_item_id, quantity, status, acquisition_date, created_by, updated_by) VALUES
+  (rls_test.u('a_lot'), rls_test.u('org_a'), rls_test.u('ph'), rls_test.u('pl_lot'), public.equipment_item_for(rls_test.u('org_a'), 'XLR', 'Audio'), 10, 'Active', '2026-04-01', rls_test.u('a_admin'), rls_test.u('a_admin')),
+  (rls_test.u('a_u1'),  rls_test.u('org_a'), rls_test.u('ph'), rls_test.u('pl_units'), public.equipment_item_for(rls_test.u('org_a'), 'Mic', 'Audio'), 1, 'Active', '2026-04-01', rls_test.u('a_admin'), rls_test.u('a_admin')),
+  (rls_test.u('a_u2'),  rls_test.u('org_a'), rls_test.u('ph'), rls_test.u('pl_units'), public.equipment_item_for(rls_test.u('org_a'), 'Mic', 'Audio'), 1, 'Active', '2026-04-01', rls_test.u('a_admin'), rls_test.u('a_admin'));
 UPDATE purchases SET asset_id = rls_test.u('a_lot') WHERE id = rls_test.u('pl_lot');
 UPDATE purchases SET asset_id = rls_test.u('a_u1') WHERE id = rls_test.u('pl_units');
 INSERT INTO gig_financials (id, gig_id, organization_id, direction, stage, amount, amount_settled, paid_at, date, purchase_id, description, created_by) VALUES

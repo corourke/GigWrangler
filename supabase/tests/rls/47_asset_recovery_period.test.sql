@@ -71,21 +71,21 @@ SELECT rls_test.expect('It must be 5, 7 or 15',
   rls_test.run('a_manager', format('UPDATE assets SET recovery_period = 10 WHERE id = %s', rls_test.asset_of('networking asks'))), -1);
 SELECT rls_test.expect('Expensed equipment can''t have one',
   rls_test.run('a_manager', format('UPDATE assets SET recovery_period = 7 WHERE id = %s', rls_test.asset_of('expensed gear'))), -1);
-INSERT INTO assets (id, organization_id, acquisition_date, category, manufacturer_model, created_by, updated_by)
-  VALUES (rls_test.u('rman'), rls_test.u('org_a'), '2026-01-01', 'Audio', 'No purchase', rls_test.u('a_admin'), rls_test.u('a_admin'));
+INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, created_by, updated_by)
+  VALUES (rls_test.u('rman'), rls_test.u('org_a'), '2026-01-01', public.equipment_item_for(rls_test.u('org_a'), 'No purchase', 'Audio'), rls_test.u('a_admin'), rls_test.u('a_admin'));
 SELECT rls_test.expect('Equipment with no purchase line can''t have one',
   rls_test.run('a_manager', format('UPDATE assets SET recovery_period = 7 WHERE id = %s', rls_test.id('rman'))), -1);
 SELECT rls_test.expect('A new equipment record can''t start with one',
-  rls_test.run('a_manager', format('INSERT INTO assets (organization_id, acquisition_date, category, manufacturer_model, recovery_period) VALUES (%s, %L, %L, %L, 7)',
-    rls_test.id('org_a'), '2026-01-01', 'Audio', 'New')), -1);
+  rls_test.run('a_manager', format('INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, recovery_period) VALUES (%s, %L, %L, 7)',
+    rls_test.id('org_a'), '2026-01-01', public.equipment_item_for(rls_test.u('org_a'), 'New', 'Audio'))), -1);
 SELECT rls_test.expect('Staff editing other fields of depreciated equipment is not blocked by the period',
   rls_test.run('a_manager', format('UPDATE assets SET description = %L WHERE id = %s', 'notes', rls_test.asset_of('chosen 5'))), 1);
 
 -- 4. Category changes fill a missing period --------------------------------------------
 UPDATE assets SET recovery_period = NULL WHERE id = (SELECT asset_id FROM purchases WHERE description = 'networking asks');
-UPDATE assets SET category = 'Computer' WHERE id = (SELECT asset_id FROM purchases WHERE description = 'networking asks');
+UPDATE assets SET equipment_item_id = public.equipment_item_for(rls_test.u('org_a'), 'Moved model', 'Computer') WHERE id = (SELECT asset_id FROM purchases WHERE description = 'networking asks');
 SELECT rls_test.expect('Moving depreciated equipment with no period into Computer gives it 5', (rls_test.rp('networking asks') = '5')::int, 1);
-UPDATE assets SET category = 'Audio' WHERE id = (SELECT asset_id FROM purchases WHERE description = 'networking asks');
+UPDATE assets SET equipment_item_id = public.equipment_item_for(rls_test.u('org_a'), 'Moved model', 'Audio') WHERE id = (SELECT asset_id FROM purchases WHERE description = 'networking asks');
 SELECT rls_test.expect('A period already set is kept when the category changes', (rls_test.rp('networking asks') = '5')::int, 1);
 
 -- 5. Treatment changes ---------------------------------------------------------------
@@ -95,8 +95,8 @@ UPDATE purchases SET tax_treatment = 'depreciate' WHERE description = 'expensed 
 SELECT rls_test.expect('Depreciating a line fills the category''s default', (rls_test.rp('expensed gear') = '7')::int, 1);
 
 -- 6. Filed years: fill in, not change ----------------------------------------------------
-INSERT INTO assets (id, organization_id, acquisition_date, category, manufacturer_model, created_by, updated_by)
-  VALUES (rls_test.u('ra25'), rls_test.u('org_a'), '2025-02-01', 'Networking', 'Switch', rls_test.u('a_admin'), rls_test.u('a_admin'));
+INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, created_by, updated_by)
+  VALUES (rls_test.u('ra25'), rls_test.u('org_a'), '2025-02-01', public.equipment_item_for(rls_test.u('org_a'), 'Switch', 'Networking'), rls_test.u('a_admin'), rls_test.u('a_admin'));
 INSERT INTO purchases (id, organization_id, parent_id, row_type, purchase_date, vendor, total_inv_amount)
   VALUES (rls_test.u('rh25'), rls_test.u('org_a'), NULL, 'header', '2025-02-01', 'V', 900);
 INSERT INTO purchases (id, organization_id, parent_id, row_type, purchase_date, quantity, item_cost, line_cost, description, tax_treatment, asset_id)
