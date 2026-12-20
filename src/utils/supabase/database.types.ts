@@ -2824,6 +2824,14 @@ export type Database = {
         Returns: boolean
       }
       undo_write_off: { Args: { p_asset_id: string }; Returns: string }
+      dispose_pieces: {
+        Args: { p_asset_id: string; p_quantity: number; p_on?: string; p_amount?: number | null; p_note?: string | null }
+        Returns: string
+      }
+      preview_dispose_kit_changes: {
+        Args: { p_asset_id: string; p_quantity: number }
+        Returns: { kit_id: string; kit_name: string; old_quantity: number; new_quantity: number | null }[]
+      }
       unit_out_at: { Args: { p_asset_id: string }; Returns: string }
       unset_organization_primary_contact: {
         Args: { p_actor_id?: string; p_member_id: string }
