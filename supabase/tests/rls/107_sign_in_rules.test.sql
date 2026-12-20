@@ -130,3 +130,20 @@ SELECT rls_test.expect('...with who changed it, and from and to',
 SELECT rls_test.expect('A moderator reads them', rls_test.try(rls_test.u('c_viewer'), 'SELECT * FROM public.list_sign_in_rule_changes()'), 4);
 SELECT rls_test.expect('Changing nothing records nothing', rls_test.set_rule('c_viewer', 'admin'), 1);
 SELECT rls_test.expect('...still four', (SELECT count(*)::int FROM public.sign_in_rule_changes), 4);
+
+-- 8. A session that still owes the code can't use the screen's functions ----------------------------------------------
+-- They bypass the table policies (security definer), so each asks for the code itself.
+INSERT INTO auth.mfa_factors (user_id, status) VALUES (rls_test.u('a_viewer'), 'verified');
+SELECT set_config('request.jwt.claim.aal', 'aal1', true);
+SELECT rls_test.expect('Without the code: reading the rule is refused',
+  rls_test.try(rls_test.u('a_viewer'), 'SELECT public.get_sign_in_rules()'), -1);
+SELECT rls_test.expect('Without the code: the list of changes is refused',
+  rls_test.try(rls_test.u('a_viewer'), 'SELECT * FROM public.list_sign_in_rule_changes()'), -1);
+SELECT rls_test.expect('Without the code: changing the rule is refused',
+  rls_test.set_rule('a_viewer', 'admin_manager'), -1);
+SELECT set_config('request.jwt.claim.aal', 'aal2', true);
+SELECT rls_test.expect('With the code: reading the rule works',
+  rls_test.try(rls_test.u('a_viewer'), 'SELECT public.get_sign_in_rules()'), 1);
+SELECT rls_test.expect('With the code: changing the rule works', rls_test.set_rule('a_viewer', 'admin_manager'), 1);
+SELECT rls_test.expect('...and it changed', (rls_test.rule_now('a_viewer') = 'admin_manager')::int, 1);
+SELECT set_config('request.jwt.claim.aal', '', true);
