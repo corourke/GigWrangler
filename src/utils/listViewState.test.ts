@@ -7,6 +7,8 @@ import {
   readGigNavContext,
   saveGigNavContext,
   clearGigNavContext,
+  readEquipmentSearch,
+  saveEquipmentSearch,
 } from './listViewState';
 
 beforeEach(() => sessionStorage.clear());
@@ -130,3 +132,64 @@ describe('the recorded gig order (#477)', () => {
   });
 });
 
+
+// The Equipment list remembers its one search the same way the gig list does (tab only, per user and organization).
+describe('the Equipment list search', () => {
+  it('has none until one is saved, and reads it back', () => {
+    expect(readEquipmentSearch('u1', 'o1')).toBe('');
+    saveEquipmentSearch('u1', 'o1', 'k12');
+    expect(readEquipmentSearch('u1', 'o1')).toBe('k12');
+  });
+
+  it('is kept per user and organization, in sessionStorage only', () => {
+    saveEquipmentSearch('u1', 'o1', 'k12');
+    expect(readEquipmentSearch('u2', 'o1')).toBe('');
+    expect(readEquipmentSearch('u1', 'o2')).toBe('');
+    expect(Object.keys(sessionStorage).length).toBe(1);
+    expect(Object.keys(localStorage).length).toBe(0);
+  });
+
+  it('forgets an empty search', () => {
+    saveEquipmentSearch('u1', 'o1', 'k12');
+    saveEquipmentSearch('u1', 'o1', '');
+    expect(readEquipmentSearch('u1', 'o1')).toBe('');
+    expect(Object.keys(sessionStorage).length).toBe(0);
+  });
+
+  it('reads damaged or oversized values as none', () => {
+    sessionStorage.setItem('gw.equipmentListView.u1.o1', '{not json');
+    expect(readEquipmentSearch('u1', 'o1')).toBe('');
+    sessionStorage.setItem('gw.equipmentListView.u1.o1', JSON.stringify({ search: 'x'.repeat(500) }));
+    expect(readEquipmentSearch('u1', 'o1')).toBe('');
+    sessionStorage.setItem('gw.equipmentListView.u1.o1', JSON.stringify({ search: 42 }));
+    expect(readEquipmentSearch('u1', 'o1')).toBe('');
+  });
+
+  it('goes at sign-out, and for every other organization once this one shows', () => {
+    saveEquipmentSearch('u1', 'o1', 'k12');
+    saveEquipmentSearch('u1', 'o2', 'xlr');
+    saveEquipmentSearch('u2', 'o1', 'par');
+    clearListViewStateExcept('u1', 'o1');
+    expect(readEquipmentSearch('u1', 'o1')).toBe('k12');
+    expect(readEquipmentSearch('u1', 'o2')).toBe('');
+    expect(readEquipmentSearch('u2', 'o1')).toBe('');
+    clearAllListViewState();
+    expect(readEquipmentSearch('u1', 'o1')).toBe('');
+  });
+
+  it('does not disturb what the gig list remembers', () => {
+    saveListViewState('u1', 'o1', { search: 'festival' });
+    saveEquipmentSearch('u1', 'o1', 'k12');
+    expect(readListViewState('u1', 'o1').search).toBe('festival');
+    clearListViewStateExcept('u1', 'o1');
+    expect(readListViewState('u1', 'o1').search).toBe('festival');
+    expect(readEquipmentSearch('u1', 'o1')).toBe('k12');
+  });
+
+  it('works without storage (blocked or full)', () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    expect(() => saveEquipmentSearch('u1', 'o1', 'k12')).not.toThrow();
+    spy.mockRestore();
+    expect(readEquipmentSearch('u1', 'o1')).toBe('');
+  });
+});
