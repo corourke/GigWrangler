@@ -48,6 +48,9 @@ SELECT rls_test.expect('Nothing changed for the refused callers',
 SELECT rls_test.expect('Staff can''t ask what would change', rls_test.run('a_staff',
   format('SELECT * FROM public.preview_dispose_kit_changes(%s, 1)', rls_test.id('lot_d'))), -1);
 
+CREATE FUNCTION rls_test.err(p_sql text) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN EXECUTE p_sql; RETURN NULL; EXCEPTION WHEN others THEN RETURN SQLERRM; END $$;
+
 -- 2. Counts, dates, amount -----------------------------------------------------------------------
 SELECT rls_test.expect('Zero pieces is refused',            rls_test.run('a_manager', rls_test.dispose('lot_d', 0)), -1);
 SELECT rls_test.expect('More than the lot holds is refused', rls_test.run('a_manager', rls_test.dispose('lot_d', 11)), -1);
@@ -56,6 +59,9 @@ SELECT rls_test.expect('A date in the future is refused',   rls_test.run('a_mana
 SELECT rls_test.expect('A date before Jan 1 of last year is refused',
   rls_test.run('a_manager', rls_test.dispose('lot_d', 1, make_date(extract(year FROM current_date)::int - 1, 1, 1) - 1)), -1);
 SELECT rls_test.expect('A negative amount is refused',      rls_test.run('a_manager', rls_test.dispose('lot_d', 1, current_date, -5)), -1);
+SELECT rls_test.as_user('a_manager');
+SELECT rls_test.expect('The count refusal names the lot''s size without trailing zeros',
+  (SELECT count(*)::int FROM (SELECT rls_test.err(rls_test.dispose('lot_d', 11)) e) x WHERE e LIKE '%between 1 and 10'), 1);
 SELECT rls_test.expect('Nothing was disposed by the refused calls',
   (SELECT count(*)::int FROM assets WHERE status = 'Disposed'), 0);
 
@@ -74,7 +80,8 @@ SELECT rls_test.expect('The 4 pieces are their own Disposed record with the date
   (SELECT count(*)::int FROM assets m JOIN assets o ON o.id = rls_test.u('lot_d')
     WHERE m.id <> o.id AND m.written_off_from = o.id AND m.equipment_item_id = o.equipment_item_id AND m.quantity = 4
       AND m.status = 'Disposed' AND m.retired_on = make_date(extract(year FROM current_date)::int - 1, 6, 1)
-      AND m.liquidation_amt = 120 AND o.liquidation_amt = 77 AND m.item_cost = o.item_cost), 1);
+      AND m.liquidation_amt = 120 AND o.liquidation_amt = 77 AND m.item_cost = o.item_cost
+      AND m.category = o.category AND m.manufacturer_model = o.manufacturer_model), 1);
 SELECT rls_test.expect('The kit line above what remains is lowered to 6', rls_test.line('kit_a', 'lot_d'), 6);
 SELECT rls_test.expect('A kit line already at or below what remains is untouched', rls_test.line('kit_a2', 'lot_d'), 3);
 SELECT rls_test.expect('Another lot''s kit line is untouched', rls_test.line('kit_a', 'lot_e'), 2);
