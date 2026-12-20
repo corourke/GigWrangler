@@ -21,6 +21,7 @@ import { SmartDataTable, ColumnDef, RowAction } from './tables/SmartDataTable';
 import ReviewScannedDataDialog from './ReviewScannedDataDialog';
 import { TrackingStatusBadge } from './inventory/TrackingStatusBadge';
 import { SCAN_FILE_ACCEPT } from '../utils/fileAccept';
+import { clearListViewStateExcept, readEquipmentSearch, saveEquipmentSearch } from '../utils/listViewState';
 
 interface AssetListScreenProps {
   organization: Organization;
@@ -81,7 +82,16 @@ export default function AssetListScreen({
   const [scannedFile, setScannedFile] = useState<File | null>(null);
   const [showReviewDialog, setShowReviewDialog] = useState(false);
   const [trackingStatusFilter, setTrackingStatusFilter] = useState<string>('All');
-  const [searchQuery, setSearchQuery] = useState('');
+  // Kept for this tab, like the gig list's (#477, #479): per person and organization, dropped at sign-out
+  // and for every other organization once this one shows. One search for both views.
+  const [searchQuery, setSearchQueryRaw] = useState(() => {
+    clearListViewStateExcept(user.id, organization.id);
+    return readEquipmentSearch(user.id, organization.id);
+  });
+  const setSearchQuery = (value: string) => {
+    setSearchQueryRaw(value);
+    saveEquipmentSearch(user.id, organization.id, value);
+  };
 
   const handleUpdateAsset = async (id: string, updates: Partial<DbAsset>) => {
     try {
