@@ -106,6 +106,10 @@ CREATE OR REPLACE FUNCTION public.get_sign_in_rules() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public'
 AS $$
 BEGIN
+  -- These bypass the table policies (security definer), so they ask for the sign-in code themselves.
+  IF NOT public.mfa_satisfied() THEN
+    RAISE EXCEPTION 'Two-factor sign-in required' USING ERRCODE = '42501';
+  END IF;
   IF NOT public.is_platform_moderator() THEN
     RAISE EXCEPTION 'Platform moderator access required' USING ERRCODE = '42501';
   END IF;
@@ -121,6 +125,10 @@ RETURNS TABLE (changed_at timestamptz, changed_by_name text, rule text, old_valu
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public'
 AS $$
 BEGIN
+  -- These bypass the table policies (security definer), so they ask for the sign-in code themselves.
+  IF NOT public.mfa_satisfied() THEN
+    RAISE EXCEPTION 'Two-factor sign-in required' USING ERRCODE = '42501';
+  END IF;
   IF NOT public.is_platform_moderator() THEN
     RAISE EXCEPTION 'Platform moderator access required' USING ERRCODE = '42501';
   END IF;
@@ -145,6 +153,10 @@ DECLARE
   v_loosening boolean;
   v_reason text := NULLIF(btrim(p_reason), '');
 BEGIN
+  -- These bypass the table policies (security definer), so they ask for the sign-in code themselves.
+  IF NOT public.mfa_satisfied() THEN
+    RAISE EXCEPTION 'Two-factor sign-in required' USING ERRCODE = '42501';
+  END IF;
   IF NOT public.is_platform_moderator() THEN
     RAISE EXCEPTION 'Platform moderator access required' USING ERRCODE = '42501';
   END IF;
