@@ -1,4 +1,5 @@
 import { useState, useEffect, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Save, Loader2, AlertCircle, History, CreditCard, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -13,7 +14,18 @@ import AppHeader from './AppHeader';
 import { PageHeader } from './layout/PageHeader';
 import { Organization, User, UserRole } from '../utils/supabase/types';
 import { updateAsset } from '../services/asset.service';
-import { findOrCreateEquipmentItem, moveEquipmentToItem } from '../services/equipmentItem.service';
+import { deleteEquipmentItem, findOrCreateEquipmentItem, getItem, moveEquipmentToItem } from '../services/equipmentItem.service';
+import { invalidateAfterItemChange, queryKeys } from '../lib/queryKeys';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './ui/alert-dialog';
 import { useAssetData, useAssetMutations, useAssetFormLookups } from './asset/useAssetData';
 import type { DbInventoryTracking, ActivityLogEntry } from '../utils/supabase/types';
 import ActivityFeed from './ActivityFeed';
@@ -192,6 +204,10 @@ export default function AssetScreen({
     enabled: true,
   });
 
+  const queryClient = useQueryClient();
+  const [emptyOffer, setEmptyOffer] = useState<{ itemId: string; name: string; movedTo: string } | null>(null);
+  const [deletingEmptyItem, setDeletingEmptyItem] = useState(false);
+
   const assetMutations = useAssetMutations(organization.id);
   const isLoading = assetQuery.isLoading;
   const isSaving = assetMutations.createAssets.isPending || assetMutations.updateAsset.isPending;
@@ -367,8 +383,59 @@ export default function AssetScreen({
     });
     changeDetection.markAsSaved(normalizedData);
     toast.success(kind === 'units' ? 'Unit updated' : 'Lot updated');
-    const backTo = shownItem?.id;
+    // Moved off an item that has nothing left: offer to delete it (#549). An offer only.
+    if (itemChanged) {
+      const left = await itemLeftEmpty(originalItemId);
+      if (left) {
+        setEmptyOffer({ itemId: originalItemId, name: left, movedTo: newItemId });
+        return;
+      }
+    }
+    goBackAfterSave(null);
+  };
+
+  /** Back to the item (or the list) once the save is done. The item deleted is no place to go back to. */
+  const goBackAfterSave = (movedToWhenDeleted: string | null) => {
+    const backTo = movedToWhenDeleted ?? shownItem?.id;
     if (backTo && onBackToItem) onBackToItem(backTo); else onAssetUpdated();
+  };
+
+  /** The name of the item the record left when nothing is left in it; null otherwise (or when that can't be told). */
+  const itemLeftEmpty = async (itemId: string): Promise<string | null> => {
+    try {
+      const item = await getItem(itemId);
+      return item.records.length === 0 ? item.manufacturer_model : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const keepEmptyItem = () => {
+    setEmptyOffer(null);
+    goBackAfterSave(null);
+  };
+
+  // The existing delete function is the only path: the database checks again that nothing is left in the
+  // item and that no kit line uses it, and says why not. The move stays done either way.
+  const deleteEmptyItem = async () => {
+    if (!emptyOffer) return;
+    const { itemId, movedTo } = emptyOffer;
+    setDeletingEmptyItem(true);
+    try {
+      await deleteEquipmentItem(itemId);
+      toast.success('Item deleted');
+      queryClient.removeQueries({ queryKey: queryKeys.equipmentItem(itemId, organization.id) });
+      void invalidateAfterItemChange(queryClient, { organizationId: organization.id });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseItemOptions(organization.id) });
+      setEmptyOffer(null);
+      goBackAfterSave(movedTo);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete the item');
+      setEmptyOffer(null);
+      goBackAfterSave(null);
+    } finally {
+      setDeletingEmptyItem(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -869,6 +936,26 @@ export default function AssetScreen({
           </div>
         </Card>
       </div>
+
+      <AlertDialog open={!!emptyOffer} onOpenChange={(open) => { if (!open && !deletingEmptyItem) keepEmptyItem(); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete the empty item?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {emptyOffer?.name} has no units or lots left. Delete this item?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingEmptyItem}>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingEmptyItem}
+              onClick={(e) => { e.preventDefault(); void deleteEmptyItem(); }}
+            >
+              Delete item
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
