@@ -59,6 +59,26 @@ describe('missingMigrations', () => {
   it('ignores colour codes', () => {
     expect(missingMigrations(list([`\u001b[32m   20261221000000 | 20261221000000 | t\u001b[0m`]), ['20261221000000'])).toEqual([]);
   });
+  // CLI v3 prints the table as markdown, each cell wrapped in backticks.
+  const v3 = (rows) => ['| Local | Remote | Time (UTC) |', '|---|---|---|', ...rows].join('\n');
+  const v3both = (v) => `| \`${v}\` | \`${v}\` | \`2026-12-17 31:00:00\` |`;
+  it('reads a v3 table with backticks round every cell', () => {
+    expect(missingMigrations(v3([v3both('20261217310000'), v3both('20261221000000')]), ['20261217310000', '20261221000000'])).toEqual([]);
+  });
+  it('names a backtick-wrapped row that is missing on the remote', () => {
+    expect(missingMigrations(v3([v3both('20261217310000'), '| `20261221000000` | | `2026-12-21 00:00:00` |']), ['20261217310000', '20261221000000']))
+      .toEqual(['20261221000000']);
+    expect(missingMigrations(v3([v3both('20261217310000')]), ['20261217310000', '20261221000000'])).toEqual(['20261221000000']);
+  });
+  it('still reads the plain v2 table, and quotes or a dim colour round a cell', () => {
+    expect(missingMigrations(list([both('20261221000000')]), ['20261221000000'])).toEqual([]);
+    expect(missingMigrations(v3(['| "20261221000000" | \'20261221000000\' | t |']), ['20261221000000'])).toEqual([]);
+    expect(missingMigrations(v3([`| \u001b[2m\`20261221000000\`\u001b[0m | \`20261221000000\` | t |`]), ['20261221000000'])).toEqual([]);
+  });
+  it('v3 header and divider rows never count, and garbled output still fails closed', () => {
+    expect(missingMigrations(v3([]), ['20261221000000'])).toEqual(['20261221000000']);
+    expect(missingMigrations('| `` | `` | `` |', ['20261221000000'])).toEqual(['20261221000000']);
+  });
   it('with no local migrations at all, fails closed', () => {
     expect(missingMigrations(list([]), [])).toEqual(['(no migrations found)']);
   });
