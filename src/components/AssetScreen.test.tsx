@@ -603,12 +603,13 @@ describe('AssetScreen: Dispose or write off, and Cancel', () => {
     id: 'u1', organization_id: 'org-1', equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio',
     serial_number: null, tag_number: null, quantity: 10, status: 'Active', retired_on: null, acquisition_date: '2026-03-01',
   }
-  const lifecycle = () => document.getElementById('section-lifecycle') as HTMLElement
+  const lifecycle = () => document.getElementById('section-lifecycle')!.closest('section') as HTMLElement
   async function open(asset: Record<string, unknown> = lot, props: Record<string, unknown> = {}) {
     const svc = await import('../services/asset.service')
     vi.mocked(svc.getAsset).mockResolvedValue(asset as any)
-    const view = render(<AssetScreen {...mockProps} assetId="u1" {...props} />)
+    const view = render(<AssetScreen {...mockProps} assetId="u1" onBackToItem={vi.fn()} {...props} />)
     await screen.findByRole('combobox', { name: 'Status' })
+    if (asset.equipment_item_id) await waitFor(() => expect(getBackInHeaderSlot('Back to QSC K12.2')).toBeInTheDocument())
     return view
   }
   const reset = async () => {
