@@ -212,7 +212,15 @@ PROD_MUTATED="1"
 
 DEPLOY_STAGE="db push (migrations)"
 echo "Pushing migrations..."
-supabase db push --yes
+# --linked: with no target, CLI v3 pushes to the LOCAL stack when one is running.
+supabase db push --linked --yes
+
+# Fail closed: every migration must now show as applied on the remote, or nothing else is deployed.
+DEPLOY_STAGE="verifying migrations on prod"
+MIGRATION_LIST=$(supabase migration list --linked 2>&1) || die "could not list migrations on prod after the push. Output: $MIGRATION_LIST"
+echo "$MIGRATION_LIST"
+printf '%s\n' "$MIGRATION_LIST" | node scripts/checkMigrationsApplied.mjs \
+  || die "migrations are not all applied on prod after the push. Nothing else was deployed."
 
 # One release name for the web app and the edge functions in Sentry (A18): the build reads
 # BUILD_TIMESTAMP, and the functions read SENTRY_RELEASE.
