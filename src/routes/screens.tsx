@@ -592,6 +592,7 @@ function AssetEditorRoute({ create }: { create: boolean }) {
       itemId={create ? params.get('item') : null}
       onBackToItem={nav.viewItem}
       onCancel={nav.toAssets}
+      onViewAsset={nav.viewAsset}
       onAssetCreated={() => nav.toAssets()}
       onAssetUpdated={nav.toAssets}
       onNavigateToPurchases={(purchaseId) =>

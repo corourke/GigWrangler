@@ -120,33 +120,16 @@ describe('AssetDetailScreen: Undo write-off (#242)', () => {
   })
 })
 
-// Dispose of pieces from a lot, from the lot's own page; Undo for a disposal made that way.
+// The button to dispose of pieces is on the edit screen now; Undo for a disposal stays on the record's page.
 describe('AssetDetailScreen: dispose of or write off pieces', () => {
   const lot = { id: 'asset-1', equipment_item_id: 'item-1', manufacturer_model: 'XLR Cable, 25 ft', category: 'Audio', status: 'Active', quantity: 10, retired_on: null }
 
-  it('Admins and Managers get a button that opens the dialog', async () => {
+  it('the page header no longer carries the button; it is on the edit screen', async () => {
     vi.mocked(getAsset).mockResolvedValue(lot as any)
     render(<AssetDetailScreen {...props} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Dispose or write off' }))
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByLabelText('How many')).toHaveAttribute('max', '10')
-  })
-
-  it('Staff and Viewers have no such button', async () => {
-    vi.mocked(getAsset).mockResolvedValue(lot as any)
-    render(<AssetDetailScreen {...props} userRole="Staff" />)
     await screen.findAllByText('XLR Cable, 25 ft')
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Dispose or write off' })).not.toBeInTheDocument()
-  })
-
-  it('records already Disposed, Missing or Returned have none', async () => {
-    for (const status of ['Disposed', 'Missing', 'Returned']) {
-      vi.mocked(getAsset).mockResolvedValue({ ...lot, status, retired_on: '2026-10-09' } as any)
-      const { unmount } = render(<AssetDetailScreen {...props} />)
-      await screen.findAllByText('XLR Cable, 25 ft')
-      expect(screen.queryByRole('button', { name: 'Dispose or write off' })).not.toBeInTheDocument()
-      unmount()
-    }
   })
 
   it('a disposal made from here can be undone, with the disposal worded as one', async () => {

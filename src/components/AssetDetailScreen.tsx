@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { Edit2, Trash2, Copy, Loader2, History, CreditCard, ExternalLink, Undo2, PackageMinus } from 'lucide-react';
+import { Edit2, Trash2, Copy, Loader2, History, CreditCard, ExternalLink, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { Button } from './ui/button';
@@ -19,7 +19,6 @@ import { KindPill } from './equipment/ItemsTable';
 import { recordKind } from '../utils/equipmentItems';
 import { useAssetDetailData } from './asset/useAssetDetailData';
 import { WRITE_OFF_LOCKED_MESSAGE, DISPOSAL_LOCKED_MESSAGE } from '../utils/writeOffMessages';
-import DisposeDialog from './asset/DisposeDialog';
 import { formatDateOnly } from '../utils/dateOnly';
 
 interface AssetDetailScreenProps {
@@ -51,7 +50,6 @@ export default function AssetDetailScreen({
   onNavigateToPurchases,
 }: AssetDetailScreenProps) {
   const [undoing, setUndoing] = useState(false);
-  const [disposing, setDisposing] = useState(false);
   const {
     asset,
     isLoading,
@@ -61,7 +59,6 @@ export default function AssetDetailScreen({
     inventoryTracking,
     isLoadingHistory,
     lockedYears,
-    afterAssetChange,
     undoWriteOff,
     duplicateAsset,
     deleteAsset,
@@ -70,7 +67,6 @@ export default function AssetDetailScreen({
   // A record disposed of from its page (dispose_pieces sets status_before_write_off) can be undone the same way.
   const isDisposal = asset?.status === 'Disposed' && !!asset?.status_before_write_off;
   const isMissing = (asset?.status === 'Missing' || isDisposal) && canManage(userRole);
-  const canDispose = canManage(userRole) && !!asset && !['Missing', 'Disposed', 'Returned'].includes(asset.status ?? '') && !asset.retired_on;
   const writeOffYear = asset?.retired_on ? Number(String(asset.retired_on).slice(0, 4)) : null;
   const undoLocked = writeOffYear != null && lockedYears.has(writeOffYear);
 
@@ -188,12 +184,6 @@ export default function AssetDetailScreen({
                 {isDisposal ? 'Undo disposal' : 'Undo write-off'}
               </Button>
             )}
-            {canDispose && (
-              <Button variant="outline" onClick={() => setDisposing(true)}>
-                <PackageMinus className="w-4 h-4 mr-2" />
-                Dispose or write off
-              </Button>
-            )}
             {canManage(userRole) && (
               <Button
                 variant="outline"
@@ -228,9 +218,6 @@ export default function AssetDetailScreen({
 
       {isMissing && undoLocked && (
         <p className="px-6 pt-2 text-sm text-amber-700">{isDisposal ? DISPOSAL_LOCKED_MESSAGE : WRITE_OFF_LOCKED_MESSAGE}</p>
-      )}
-      {canDispose && (
-        <DisposeDialog open={disposing} onOpenChange={setDisposing} asset={asset} onDone={() => { afterAssetChange(); }} />
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
