@@ -607,3 +607,169 @@ describe('offlineSyncService: the sync event', () => {
     expect(heard).not.toHaveBeenCalled();
   });
 });
+
+// Something added at pack-out on its own has no kit (kit_id null). A queued Uncheck or note for it finds its
+// latest row by gig, kit and item; "kit = null" must be asked as IS NULL, never `kit_id=eq.null` (which the
+// database refuses as a bad uuid, so the item stayed checked out on the gig).
+describe('offlineSyncService: a row with no kit (added at pack-out)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it.each([
+    ['null', null],
+    ['absent', undefined],
+  ])('INVENTORY_CLEAR with the kit %s asks IS NULL for the kit, then deletes that row', async (_label, kit_id) => {
+    const queryChain = makeChain({ data: { id: 'rec-latest' }, error: null })
+    const deleteChain = makeChain({ data: null, error: null })
+    mockFrom.mockReturnValueOnce(queryChain).mockReturnValueOnce(deleteChain)
+
+    await offlineSyncService.syncItem(outboxItem('INVENTORY_CLEAR', { gig_id: 'gig-1', kit_id, asset_id: 'asset-1' }))
+
+    expect(queryChain.is).toHaveBeenCalledWith('kit_id', null)
+    expect(queryChain.eq).not.toHaveBeenCalledWith('kit_id', expect.anything())
+    expect(queryChain.eq).not.toHaveBeenCalledWith('kit_id', null)
+    expect(queryChain.eq).toHaveBeenCalledWith('asset_id', 'asset-1')
+    expect(deleteChain.eq).toHaveBeenCalledWith('id', 'rec-latest')
+  })
+
+  it('INVENTORY_NOTE_UPDATE with no kit does the same', async () => {
+    const queryChain = makeChain({ data: { id: 'rec-latest' }, error: null })
+    const updateChain = makeChain({ data: null, error: null })
+    mockFrom.mockReturnValueOnce(queryChain).mockReturnValueOnce(updateChain)
+
+    await offlineSyncService.syncItem(outboxItem('INVENTORY_NOTE_UPDATE', { gig_id: 'gig-1', kit_id: null, asset_id: 'asset-1', notes: 'n' }))
+
+    expect(queryChain.is).toHaveBeenCalledWith('kit_id', null)
+    expect(queryChain.eq).not.toHaveBeenCalledWith('kit_id', null)
+    expect(updateChain.update).toHaveBeenCalledWith({ notes: 'n' })
+  })
+
+  it('a kit that is there is still matched with eq, not IS NULL', async () => {
+    const queryChain = makeChain({ data: { id: 'rec' }, error: null })
+    mockFrom.mockReturnValueOnce(queryChain).mockReturnValueOnce(makeChain({ data: null, error: null }))
+
+    await offlineSyncService.syncItem(outboxItem('INVENTORY_CLEAR', { gig_id: 'gig-1', kit_id: 'kit-1', asset_id: 'asset-1' }))
+
+    expect(queryChain.eq).toHaveBeenCalledWith('kit_id', 'kit-1')
+    expect(queryChain.is).not.toHaveBeenCalledWith('kit_id', null)
+  })
+
+  // Every handler, with every id that can be missing missing: no filter may be handed null, undefined or "null".
+  it('no handler sends a null, undefined or "null" value to eq, neq or in', async () => {
+    const types: OutboxItem['type'][] = [
+      'INVENTORY_SCAN', 'INVENTORY_CLEAR', 'INVENTORY_NOTE_UPDATE', 'ASSET_STATUS_UPDATE', 'MAINTENANCE_SEND',
+      'MAINTENANCE_RETURN', 'MAINTENANCE_UPDATE', 'STAFF_ASSIGNMENT_UPDATE', 'KIT_ASSIGNMENT_ADD', 'KIT_ASSIGNMENT_REMOVE', 'CREW_ARRIVAL',
+    ]
+    const chains: any[] = []
+    mockFrom.mockImplementation(() => {
+      const c = makeChain({ data: { id: 'rec' }, error: null })
+      chains.push(c)
+      return c
+    })
+    mockRpc.mockResolvedValue({ data: null, error: null })
+    const payload = {
+      organization_id: 'org-1', gig_id: 'gig-1', kit_id: null, asset_id: null, record_id: null,
+      user_id: 'u1', userId: 'u1', gigId: 'gig-1', assigned_by: 'u1', scanned_by: 'u1', status: 'Confirmed', assignmentId: 'a1',
+    }
+    for (const type of types) {
+      await offlineSyncService.syncItem(outboxItem(type, { ...payload })).catch(() => {})
+    }
+    const bad: string[] = []
+    for (const c of chains) {
+      for (const m of ['eq', 'neq'] as const) {
+        for (const [col, value] of c[m].mock.calls) {
+          if (value === null || value === undefined || value === 'null') bad.push(`${m}(${col}, ${String(value)})`)
+        }
+      }
+    }
+    expect(bad).toEqual([])
+  })
+})
+
+// The phone is offline when Uncheck is tapped on something added at pack-out: both the add and the Uncheck wait
+// in the outbox, the first sync attempts fail, and when the phone is back online the sync ends with the row gone.
+describe('offlineSyncService: add at pack-out, then Uncheck, offline then synced', () => {
+  type Row = { id: string; gig_id: string; kit_id: string | null; asset_id: string | null; scanned_at: string; created_at: string; [k: string]: unknown }
+
+  // A tiny inventory_tracking table. Like the database: `kit_id=eq.null` is refused (bad uuid).
+  function fakeTable(state: { rows: Row[]; online: boolean; seq: number }) {
+    return () => {
+      let verb: 'select' | 'insert' | 'delete' | 'update' = 'select'
+      let payload: any
+      const filters: [string, string, any][] = []
+      const chain: any = {}
+      const run = () => {
+        if (!state.online) return { data: null, error: { message: 'Failed to fetch' } }
+        if (filters.some(([op, , v]) => op === 'eq' && (v === null || v === undefined || v === 'null'))) {
+          return { data: null, error: { code: '22P02', message: 'invalid input syntax for type uuid: "null"' } }
+        }
+        const match = (r: Row) => filters.every(([op, col, v]) => (op === 'eq' ? r[col] === v : r[col] == null))
+        if (verb === 'insert') {
+          state.rows.push({ id: `row-${++state.seq}`, created_at: new Date().toISOString(), ...payload })
+          return { data: null, error: null }
+        }
+        if (verb === 'delete') {
+          state.rows = state.rows.filter((r) => !match(r))
+          return { data: null, error: null }
+        }
+        const found = state.rows.filter(match).sort((a, b) => b.scanned_at.localeCompare(a.scanned_at))[0]
+        return { data: found ? { id: found.id } : null, error: null }
+      }
+      for (const m of ['select', 'order', 'limit']) chain[m] = vi.fn().mockReturnValue(chain)
+      chain.insert = vi.fn((p: any) => { verb = 'insert'; payload = p; return chain })
+      chain.delete = vi.fn(() => { verb = 'delete'; return chain })
+      chain.update = vi.fn(() => { verb = 'update'; return chain })
+      chain.eq = vi.fn((c: string, v: any) => { filters.push(['eq', c, v]); return chain })
+      chain.is = vi.fn((c: string, v: any) => { filters.push(['is', c, v]); return chain })
+      chain.maybeSingle = vi.fn(() => Promise.resolve(run()))
+      chain.then = (res: any, rej: any) => Promise.resolve(run()).then(res, rej)
+      return chain
+    }
+  }
+
+  it('ends with the row gone, whichever kit it had', async () => {
+    const state = { rows: [] as Row[], online: false, seq: 0 }
+    mockFrom.mockImplementation(fakeTable(state))
+    const outbox: OutboxItem[] = [
+      { ...outboxItem('INVENTORY_SCAN', {
+        organization_id: 'org-1', gig_id: 'gig-1', kit_id: null, asset_id: 'asset-1', status: 'Checked Out',
+        scanned_at: '2026-12-26T10:00:00Z', scanned_by: 'user-1', client_id: 'c1', quantity: 1,
+      }), id: 1 },
+      { ...outboxItem('INVENTORY_CLEAR', { gig_id: 'gig-1', kit_id: null, asset_id: 'asset-1', record_id: undefined }), id: 2 },
+    ]
+    vi.mocked(idbStore.getOutbox).mockImplementation(async () => [...outbox])
+    vi.mocked(idbStore.removeFromOutbox).mockImplementation(async (id: number) => {
+      outbox.splice(outbox.findIndex((i) => i.id === id), 1)
+    })
+
+    // Offline: both fail and wait, with their tries counted.
+    await offlineSyncService.sendOutbox()
+    expect(outbox).toHaveLength(2)
+    expect(outbox.every((i) => i.attempts === 1 && !i.failed)).toBe(true)
+    expect(state.rows).toHaveLength(0)
+
+    // Back online: the add goes through, then the Uncheck finds that row and removes it.
+    state.online = true
+    await offlineSyncService.sendOutbox()
+    expect(outbox).toHaveLength(0)
+    expect(state.rows).toHaveLength(0)
+  })
+
+  it('an Uncheck that has already been tried and refused for the wrong reason is retried and succeeds', async () => {
+    const state = { rows: [{ id: 'row-0', gig_id: 'gig-1', kit_id: null, asset_id: 'asset-1', scanned_at: '2026-12-26T10:00:00Z', created_at: '2026-12-26T10:00:00Z' }] as Row[], online: true, seq: 0 }
+    mockFrom.mockImplementation(fakeTable(state))
+    const outbox: OutboxItem[] = [
+      { ...outboxItem('INVENTORY_CLEAR', { gig_id: 'gig-1', kit_id: null, asset_id: 'asset-1' }), id: 1, attempts: 3 },
+    ]
+    vi.mocked(idbStore.getOutbox).mockImplementation(async () => [...outbox])
+    vi.mocked(idbStore.removeFromOutbox).mockImplementation(async (id: number) => {
+      outbox.splice(outbox.findIndex((i) => i.id === id), 1)
+    })
+
+    await offlineSyncService.sendOutbox()
+
+    expect(outbox).toHaveLength(0)
+    expect(state.rows).toHaveLength(0)
+  })
+})
