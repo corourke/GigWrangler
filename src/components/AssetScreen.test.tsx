@@ -203,6 +203,52 @@ describe('AssetScreen', () => {
     vi.mocked(svc.getAsset).mockResolvedValue({} as any)
   })
 
+  // The record has no category, name, type or insurance class of its own (#529): a save never writes them,
+  // whatever the form carried (the PATCH was refused by the database: no such column).
+  describe.each([
+    ['a unit with no type or insurance class', { type: null, insurance_class: null }],
+    ['a unit whose item has them', { type: 'Speaker, Powered, Full-Range', insurance_class: 'Class B' }],
+  ])('saving %s', (_label, itemFields) => {
+    const FORBIDDEN = ['category', 'manufacturer_model', 'type', 'insurance_class']
+    const unit = {
+      id: 'u1', organization_id: 'org-1', equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio',
+      serial_number: 'S1', tag_number: 'T1', quantity: 1, status: 'Active', acquisition_date: '2026-03-01',
+      description: 'Left spool', item_notes: 'Item notes', ...itemFields,
+    }
+    it('sends only the record\'s own fields when its Notes change', async () => {
+      const svc = await import('../services/asset.service')
+      vi.mocked(svc.getAsset).mockResolvedValue(unit as any)
+      vi.mocked(svc.updateAsset).mockClear().mockResolvedValue({} as any)
+      const ue = userEvent.setup()
+      render(<AssetScreen {...mockProps} assetId="u1" />)
+      const notes = await screen.findByLabelText('Notes')
+      await ue.clear(notes)
+      await ue.type(notes, 'Right spool')
+      await ue.click(screen.getByRole('button', { name: 'Update Unit' }))
+      await waitFor(() => expect(svc.updateAsset).toHaveBeenCalled())
+      const data = vi.mocked(svc.updateAsset).mock.calls.at(-1)![1] as Record<string, unknown>
+      expect(data.description).toBe('Right spool')
+      for (const f of [...FORBIDDEN, 'item_notes']) expect(data).not.toHaveProperty(f)
+      vi.mocked(svc.getAsset).mockResolvedValue({} as any)
+    })
+
+    it('sends none of them when nothing else changed either (a save with no edits)', async () => {
+      const svc = await import('../services/asset.service')
+      vi.mocked(svc.getAsset).mockResolvedValue(unit as any)
+      vi.mocked(svc.updateAsset).mockClear().mockResolvedValue({} as any)
+      const ue = userEvent.setup()
+      render(<AssetScreen {...mockProps} assetId="u1" />)
+      const price = await screen.findByLabelText(/Item Price/i)
+      await ue.clear(price)
+      await ue.type(price, '123')
+      await ue.click(screen.getByRole('button', { name: 'Update Unit' }))
+      await waitFor(() => expect(svc.updateAsset).toHaveBeenCalled())
+      const data = vi.mocked(svc.updateAsset).mock.calls.at(-1)![1] as Record<string, unknown>
+      for (const f of [...FORBIDDEN, 'item_notes']) expect(data).not.toHaveProperty(f)
+      vi.mocked(svc.getAsset).mockResolvedValue({} as any)
+    })
+  })
+
   it('editing a unit: a refused move shows why and saves nothing else', async () => {
     const svc = await import('../services/asset.service')
     const items = await import('../services/equipmentItem.service')
