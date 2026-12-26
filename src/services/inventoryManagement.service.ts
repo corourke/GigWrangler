@@ -3,7 +3,7 @@ import { handleApiError } from '../utils/api-error-utils';
 import { SCANNING_MODES, RETURNED_STATUS } from '../config/inventoryWorkflow';
 import { getKitComponentTree, flattenToScanUnits, type KitComponentTreeNode } from './kit.service';
 import type { DbInventoryTracking } from '../utils/supabase/types';
-import { isRetired, recordKind, withItemFields, type ItemRecord } from '../utils/equipmentItems';
+import { isRetired, recordKind, withItemFields, withAssetItem, type ItemRecord } from '../utils/equipmentItems';
 import { bucketsAt, currentRows, lotNow, lotPieces, whereabouts, type TrackingRow } from '../utils/locations';
 
 export interface GigWithTracking {
@@ -683,13 +683,14 @@ export async function getPackingListReport(organizationId: string, gigId: string
       .from('inventory_tracking')
       .select('id, gig_id, kit_id, asset_id, status, location, quantity, scanned_at, scanned_by, notes, created_at, '
         + 'scanned_by_user:users!scanned_by(first_name, last_name, email), '
-        + 'asset:asset_id(equipment_item_id, tag_number, serial_number, manufacturer_model, quantity, status, retired_on)')
+        + 'asset:asset_id(equipment_item_id, tag_number, serial_number, quantity, status, retired_on, item:equipment_items(manufacturer_model))')
       .eq('organization_id', organizationId)
       .eq('gig_id', gigId);
 
     if (trackingError) throw trackingError;
 
-    const gigRows = ((trackingData ?? []) as any[]).filter((r) => r.gig_id === gigId);
+    // A record has no name of its own: it comes through its item (withAssetItem puts it back at asset.manufacturer_model).
+    const gigRows = ((trackingData ?? []) as any[]).filter((r) => r.gig_id === gigId).map(withAssetItem);
     const latest = getLatestByKey(gigRows as unknown as DbInventoryTracking[]);
 
     // Packed means there now (#240 re-review): a unit only where its newest row anywhere puts
