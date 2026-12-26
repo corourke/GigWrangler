@@ -12,6 +12,7 @@ const { app } = await import('../app.ts');
 const { setSupabaseAdminForTests } = await import('../lib/supabaseAdmin.ts');
 const { LAST_ADMIN_MESSAGE } = await import('../lib/pure/authz.ts');
 const { TWO_FACTOR_REQUIRED } = await import('../lib/pure/twoFactor.ts');
+const { ACCOUNT_SETUP_REQUIRED } = await import('../lib/pure/accountSetup.ts');
 
 function assertEquals(actual: unknown, expected: unknown, msg = '') {
   const a = JSON.stringify(actual), e = JSON.stringify(expected);
@@ -225,3 +226,85 @@ Deno.test('choosing a password ends the pending step and records that it was cho
   });
 });
 
+// #533: an account that has not finished account setup can only choose its password, create or read its own
+// profile and sign out; everything else is refused, whatever its role.
+Deno.test('an account still to finish setup is refused everything but the setup steps', async (t) => {
+  const PENDING = token('pending-member');
+  const SET_UP = token('set-up-member');
+  const world3 = () => {
+    const fake = fakeSupabase({
+      users: {
+        [PENDING]: { id: 'u-pending', email: 'p@example.test', app_metadata: { provider: 'email', must_change_password: true } },
+        [SET_UP]: { id: 'u-setup', email: 's@example.test', app_metadata: { provider: 'email', password_chosen: true } },
+      },
+      tables: {
+        organizations: [{ id: 'o1', name: 'Org One', claimed: true }],
+        users: [{ id: 'u-pending' }, { id: 'u-setup' }],
+        organization_members: [
+          { id: 'm-pending', organization_id: 'o1', user_id: 'u-pending', role: 'Admin' },
+          { id: 'm-setup', organization_id: 'o1', user_id: 'u-setup', role: 'Admin' },
+        ],
+      },
+      rpc: { users_share_org_or_gig: () => true },
+    });
+    setSupabaseAdminForTests(fake.client);
+    return fake;
+  };
+
+  await t.step('is refused on a data route, even as an Admin', async () => {
+    world3();
+    const res = await call('GET', '/organizations/o1/members', { bearer: PENDING });
+    assert(res.status === 403, `unexpected ${res.status}`);
+    assertEquals(await res.json(), { error: ACCOUNT_SETUP_REQUIRED });
+  });
+
+  await t.step('is refused on a write route, and changes nothing', async () => {
+    const fake = world3();
+    const res = await call('POST', '/organizations/o1/invitations', { bearer: PENDING, body: { email: 'x@example.test', role: 'Staff' } });
+    assert(res.status === 403, `unexpected ${res.status}`);
+    assert(!fake.adminCalls.some((c) => c.fn === 'inviteUserByEmail'), 'nothing is sent');
+  });
+
+  await t.step('can still choose a password', async () => {
+    const fake = world3();
+    const res = await call('PUT', '/me/password', { bearer: PENDING, body: { password: 'a-long-new-password' } });
+    assert(res.status === 200, `unexpected ${res.status}`);
+    assert(fake.adminCalls.some((c) => c.fn === 'updateUserById'), 'the password is set');
+  });
+
+  await t.step('can read its own profile, not another person\'s', async () => {
+    world3();
+    assert((await call('GET', '/users/u-pending', { bearer: PENDING })).status === 200, 'own profile');
+    const other = await call('GET', '/users/u-setup', { bearer: PENDING });
+    assert(other.status === 403, `unexpected ${other.status}`);
+    assertEquals(await other.json(), { error: ACCOUNT_SETUP_REQUIRED });
+  });
+
+  await t.step('an account that has finished setup, or never had the step, is not affected', async () => {
+    world3();
+    assert((await call('GET', '/organizations/o1/members', { bearer: PENDING })).status === 403, 'pending is refused');
+    assert((await call('GET', '/organizations/o1/members', { bearer: SET_UP })).status === 200, 'set-up account is fine');
+  });
+
+  await t.step('once the password is chosen, the account works', async () => {
+    const fake = world3();
+    await call('PUT', '/me/password', { bearer: PENDING, body: { password: 'a-long-new-password' } });
+    const update = fake.adminCalls.find((c) => c.fn === 'updateUserById');
+    const attrs = update!.args[1] as { app_metadata: Record<string, unknown> };
+    assert(attrs.app_metadata.must_change_password === false, 'the flag is cleared, so a fresh token is let through');
+  });
+});
+
+// #533: inviting never puts an account that already chose its password back into the setup step.
+Deno.test('an invitation does not mark an account that already chose its password', async () => {
+  const invite = { email: 'again@example.test', role: 'Staff' };
+  const fake = world({ rpc: { invite_user_to_organization: () => ({ invitation: { id: 'i1' }, user: { id: 'u-again' } }) } });
+  fake.client.auth.admin.inviteUserByEmail = ((...args: unknown[]) => {
+    fake.adminCalls.push({ fn: 'inviteUserByEmail', args });
+    return Promise.resolve({ data: { user: { id: 'u-again', app_metadata: { provider: 'email', password_chosen: true } } }, error: null });
+  }) as never;
+  const res = await call('POST', '/organizations/o1/invitations', { bearer: ADMIN, body: invite });
+  const body = await res.json();
+  assert(res.status === 200 && body.email_sent === true, `unexpected ${res.status} ${JSON.stringify(body)}`);
+  assert(!fake.adminCalls.some((c) => c.fn === 'updateUserById'), 'the account is not marked');
+});

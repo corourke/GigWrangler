@@ -68,7 +68,16 @@ export type NotificationType =
   | 'assignment.accepted'
   | 'assignment.declined'
   | 'gig.changed'
-  | 'payment.reminder';
+  | 'payment.reminder'
+  | 'sign_in_rule.loosened';
+
+/** sign_in_rule.loosened: another platform moderator made the two-factor rule cover fewer people (#554). */
+export interface SignInRuleLoosenedPayload {
+  rule: 'two_factor_roles';
+  from: string;
+  to: string;
+  changed_by_name: string;
+}
 
 export interface AccessRequestCreatedPayload {
   access_request_id: string;
@@ -138,7 +147,8 @@ export type Notification = DbNotification & {
     | HealthCheckFailurePayload
     | AssignmentNotificationPayload
     | GigChangedPayload
-    | PaymentReminderPayload;
+    | PaymentReminderPayload
+    | SignInRuleLoosenedPayload;
 };
 
 /** A unit or lot as stored. Its category, name, type and insurance class are its item's (#529); its `description` is its own notes. */
@@ -368,8 +378,11 @@ export interface ActivityLogContext {
   subkit_name?: string;
   asset_model?: string;
   category?: string;
+  // contact.email_changed: no address is logged.
+  contact_name?: string;
+  change?: 'added' | 'changed' | 'removed';
   quantity?: number;
-  // asset.written_off / asset.write_off_undone
+  // asset.written_off / asset.disposed / asset.write_off_undone
   note?: string | null;
   split_from?: string | null;
   merged_from?: string | null;

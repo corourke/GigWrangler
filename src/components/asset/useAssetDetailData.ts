@@ -18,7 +18,7 @@ const NO_YEARS = new Set<number>();
 
 /**
  * A unit or lot page's data (A10): the record, its activity and scan history, the organization's
- * filed tax years (read only for a Missing record the role may bring back, #242), and the writes
+ * filed tax years (read only for a Missing or disposed-of record the role may bring back, #242), and the writes
  * made from the page. Keyed by the record, so a late answer for another record never shows (B12).
  */
 export function useAssetDetailData(
@@ -46,7 +46,7 @@ export function useAssetDetailData(
   const lockedYears = useQuery<Set<number>>({
     queryKey: queryKeys.lockedTaxYears(organizationId),
     queryFn: () => getLockedTaxYears(organizationId),
-    enabled: canUndoWriteOff && asset?.status === 'Missing',
+    enabled: canUndoWriteOff && (asset?.status === 'Missing' || asset?.status === 'Disposed'),
     staleTime: 0,
   });
 

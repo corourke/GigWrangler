@@ -1,3 +1,8 @@
+// The server's refusal for an account that still has its password step to finish (#533), and the
+// event the app listens for.
+export const ACCOUNT_SETUP_REQUIRED = 'Finish setting up your account first.';
+export const ACCOUNT_SETUP_REQUIRED_EVENT = 'account-setup-required';
+
 /**
  * Utility functions for handling API errors consistently across services
  */
@@ -75,6 +80,12 @@ export const unwrapFunctionsError = async (error: any): Promise<any> => {
 
     const customError: any = new Error(errorMessage);
     customError.status = response.status;
+
+    // The server refuses an account that still has to finish setting up (#533): tell the app, which
+    // shows that step. Matched on the message, which is the server's one fixed sentence.
+    if (response.status === 403 && errorMessage === ACCOUNT_SETUP_REQUIRED && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(ACCOUNT_SETUP_REQUIRED_EVENT));
+    }
 
     if (typeof body === 'object') {
       customError.details = body.details || body.error;

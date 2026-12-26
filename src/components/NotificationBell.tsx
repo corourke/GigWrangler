@@ -1,7 +1,8 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Bell, Check, X, Loader2, AlertTriangle, CalendarClock, CalendarX, UserCheck, UserX, Briefcase, CircleDollarSign } from 'lucide-react';
+import { TWO_FACTOR_ROLE_LABELS, type TwoFactorRoles } from '../services/signInRules.service';
+import { Bell, Check, X, Loader2, AlertTriangle, CalendarClock, CalendarX, UserCheck, UserX, Briefcase, CircleDollarSign, ShieldCheck } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -19,6 +20,7 @@ import { queryKeys, invalidateAfterAssignmentChange } from '../lib/queryKeys';
 import { fetchMyAssignmentState, setMyAssignmentStatus } from '../services/mobile/myAssignments.service';
 import { useNotifications, useMarkNotificationRead } from '../hooks/useNotifications';
 import type {
+  SignInRuleLoosenedPayload,
   AccessRequestCreatedPayload,
   AccessRequestOutcomePayload,
   InvitationAcceptedPayload,
@@ -248,6 +250,32 @@ export default function NotificationBell() {
                   </p>
                 </div>
                 {isPending && <Loader2 className="w-3 h-3 animate-spin shrink-0" />}
+              </DropdownMenuItem>
+            );
+          }
+
+          if (notification.type === 'sign_in_rule.loosened') {
+            const payload = notification.payload as SignInRuleLoosenedPayload;
+            const roleLabel = (v: string) => TWO_FACTOR_ROLE_LABELS[v as TwoFactorRoles] ?? v;
+            return (
+              <DropdownMenuItem
+                key={notification.id}
+                onClick={() => {
+                  markRead.mutate(notification.id);
+                  nav.toSignInRules();
+                }}
+                className="flex items-start gap-2 whitespace-normal"
+              >
+                <ShieldCheck className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div className="flex-1">
+                  <p className="text-sm">
+                    <strong>{payload.changed_by_name || 'A platform moderator'}</strong> changed the two-factor sign-in rule
+                    from {roleLabel(payload.from)} to {roleLabel(payload.to)}.
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
+                  </p>
+                </div>
               </DropdownMenuItem>
             );
           }

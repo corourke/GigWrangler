@@ -21,10 +21,13 @@ export interface GigListViewState {
 const PREFIX = 'gw.gigListView.';
 /** The order of the list a gig was last opened from (#477), for Next / Previous on the gig page. */
 const NAV_PREFIX = 'gw.gigNav.';
+/** The Equipment list's one search (#548), kept the same way. */
+const EQUIPMENT_PREFIX = 'gw.equipmentListView.';
 const MAX_NAV_IDS = 5000;
 const MAX_SEARCH_LENGTH = 200;
 const keyFor = (userId: string, orgId: string) => `${PREFIX}${userId}.${orgId}`;
 const navKeyFor = (userId: string, orgId: string) => `${NAV_PREFIX}${userId}.${orgId}`;
+const equipmentKeyFor = (userId: string, orgId: string) => `${EQUIPMENT_PREFIX}${userId}.${orgId}`;
 
 /** Keeps only the fields that hold a value this version understands. */
 function clean(raw: unknown): Partial<GigListViewState> {
@@ -63,7 +66,7 @@ function listKeys(): string[] {
   const keys: string[] = [];
   for (let i = 0; i < sessionStorage.length; i++) {
     const key = sessionStorage.key(i);
-    if (key && (key.startsWith(PREFIX) || key.startsWith(NAV_PREFIX))) keys.push(key);
+    if (key && (key.startsWith(PREFIX) || key.startsWith(NAV_PREFIX) || key.startsWith(EQUIPMENT_PREFIX))) keys.push(key);
   }
   return keys;
 }
@@ -71,10 +74,32 @@ function listKeys(): string[] {
 /** Forgets what was remembered for every user and organization except this one. */
 export function clearListViewStateExcept(userId: string, orgId: string): void {
   try {
-    const keep = [keyFor(userId, orgId), navKeyFor(userId, orgId)];
+    const keep = [keyFor(userId, orgId), navKeyFor(userId, orgId), equipmentKeyFor(userId, orgId)];
     for (const key of listKeys()) if (!keep.includes(key)) sessionStorage.removeItem(key);
   } catch {
     // Nothing to forget if storage is unavailable.
+  }
+}
+
+/** What the Equipment list's search box held, or '' when nothing is remembered. */
+export function readEquipmentSearch(userId: string, orgId: string): string {
+  try {
+    const raw = sessionStorage.getItem(equipmentKeyFor(userId, orgId));
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    const search = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>).search : undefined;
+    return typeof search === 'string' && search.length <= MAX_SEARCH_LENGTH ? search : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Remembers the Equipment list's search; an empty one is forgotten. */
+export function saveEquipmentSearch(userId: string, orgId: string, search: string): void {
+  try {
+    if (search === '') sessionStorage.removeItem(equipmentKeyFor(userId, orgId));
+    else sessionStorage.setItem(equipmentKeyFor(userId, orgId), JSON.stringify({ search: search.slice(0, MAX_SEARCH_LENGTH) }));
+  } catch {
+    // Storage blocked or full: nothing is remembered, the list works as before.
   }
 }
 

@@ -9,3 +9,10 @@ export function isLockedYearUndoError(err: unknown): boolean {
   const e = err as { code?: string; message?: string } | null;
   return /tax year is locked/i.test(e?.message ?? '') && (e?.code === undefined || e.code === '42501');
 }
+
+/** The same refusal for a disposal (dispose_pieces' Undo): the DB says "so this disposal stays". */
+export const DISPOSAL_LOCKED_MESSAGE = 'This disposal is in a filed tax year, so it can\'t be undone.';
+
+export function isLockedYearDisposalError(err: unknown): boolean {
+  return isLockedYearUndoError(err) && /this disposal stays/i.test((err as { message?: string }).message ?? '');
+}

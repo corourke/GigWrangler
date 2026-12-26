@@ -1,5 +1,6 @@
 import { useState, useEffect, type ReactNode } from 'react';
-import { Save, Loader2, AlertCircle, History, CreditCard, ExternalLink } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Save, Loader2, AlertCircle, History, CreditCard, ExternalLink, PackageMinus } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { Button } from './ui/button';
@@ -13,7 +14,18 @@ import AppHeader from './AppHeader';
 import { PageHeader } from './layout/PageHeader';
 import { Organization, User, UserRole } from '../utils/supabase/types';
 import { updateAsset } from '../services/asset.service';
-import { findOrCreateEquipmentItem, moveEquipmentToItem } from '../services/equipmentItem.service';
+import { deleteEquipmentItem, findOrCreateEquipmentItem, getItem, moveEquipmentToItem } from '../services/equipmentItem.service';
+import { invalidateAfterItemChange, invalidateAfterAssetChange, queryKeys } from '../lib/queryKeys';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './ui/alert-dialog';
 import { useAssetData, useAssetMutations, useAssetFormLookups } from './asset/useAssetData';
 import type { DbInventoryTracking, ActivityLogEntry } from '../utils/supabase/types';
 import ActivityFeed from './ActivityFeed';
@@ -30,7 +42,8 @@ import ItemSection from './equipment/form/ItemSection';
 import { emptyItemDraft, itemDraftErrors, type ItemDraft } from './equipment/form/itemDraft';
 import UnitOrLotSection, { type FormUnitRow, type UnitOrLot } from './equipment/form/UnitOrLotSection';
 import InsuranceSection from './equipment/form/InsuranceSection';
-import { isStaffOrAbove } from '../utils/permissions';
+import { isStaffOrAbove, canManage } from '../utils/permissions';
+import DisposeDialog from './asset/DisposeDialog';
 
 interface AssetScreenProps {
   organization: Organization;
@@ -42,6 +55,8 @@ interface AssetScreenProps {
   /** Back and after saving: the item page, once the item is known. */
   onBackToItem?: (itemId: string) => void;
   onCancel: () => void;
+  /** Cancel on a record with no item goes to its own page; after Dispose or write off, too. */
+  onViewAsset?: (assetId: string) => void;
   onAssetCreated: (assetId: string) => void;
   onAssetUpdated: () => void;
   onNavigateToPurchases?: (purchaseId?: string) => void;
@@ -102,6 +117,7 @@ export default function AssetScreen({
   itemId,
   onBackToItem,
   onCancel,
+  onViewAsset,
   onAssetCreated,
   onAssetUpdated,
   onNavigateToPurchases,
@@ -192,6 +208,11 @@ export default function AssetScreen({
     enabled: true,
   });
 
+  const queryClient = useQueryClient();
+  const [disposing, setDisposing] = useState(false);
+  const [emptyOffer, setEmptyOffer] = useState<{ itemId: string; name: string; movedTo: string } | null>(null);
+  const [deletingEmptyItem, setDeletingEmptyItem] = useState(false);
+
   const assetMutations = useAssetMutations(organization.id);
   const isLoading = assetQuery.isLoading;
   const isSaving = assetMutations.createAssets.isPending || assetMutations.updateAsset.isPending;
@@ -245,6 +266,10 @@ export default function AssetScreen({
   }, [assetQuery.isError]);
 
   const isMissing = formData.status === 'Missing';
+  // Dispose or write off pieces: Admins and Managers, on a record still in service (as loaded, not as edited).
+  const loadedRecord = changeDetection.originalData as Record<string, any> | undefined;
+  const canDispose = isEditMode && canManage(userRole) && !!loadedRecord
+    && !['Missing', 'Disposed', 'Returned'].includes(String(loadedRecord.status ?? '')) && !loadedRecord.retired_on;
   // Equipment status changes take Staff or above (#185 PR 2).
   const canSetStatus = isStaffOrAbove(userRole);
 
@@ -367,8 +392,74 @@ export default function AssetScreen({
     });
     changeDetection.markAsSaved(normalizedData);
     toast.success(kind === 'units' ? 'Unit updated' : 'Lot updated');
-    const backTo = shownItem?.id;
+    // Moved off an item that has nothing left: offer to delete it (#549). An offer only.
+    if (itemChanged) {
+      const left = await itemLeftEmpty(originalItemId);
+      if (left) {
+        setEmptyOffer({ itemId: originalItemId, name: left, movedTo: newItemId });
+        return;
+      }
+    }
+    goBackAfterSave(null);
+  };
+
+  /**
+   * Cancel goes where Save goes: the record's item, else the record's own page. New equipment goes back
+   * to the item it was started from, else the Equipment list. (No unsaved-changes prompt, as before.)
+   */
+  const handleCancel = () => {
+    if (isEditMode) {
+      const backTo = shownItem?.id;
+      if (backTo && onBackToItem) return onBackToItem(backTo);
+      if (assetId && onViewAsset) return onViewAsset(assetId);
+    } else if (itemId && onBackToItem) {
+      return onBackToItem(itemId);
+    }
+    onCancel();
+  };
+
+  /** Back to the item (or the list) once the save is done. The item deleted is no place to go back to. */
+  const goBackAfterSave = (movedToWhenDeleted: string | null) => {
+    const backTo = movedToWhenDeleted ?? shownItem?.id;
     if (backTo && onBackToItem) onBackToItem(backTo); else onAssetUpdated();
+  };
+
+  /** The name of the item the record left when nothing is left in it; null otherwise (or when that can't be told). */
+  const itemLeftEmpty = async (itemId: string): Promise<string | null> => {
+    try {
+      const item = await getItem(itemId);
+      return item.records.length === 0 ? item.manufacturer_model : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const keepEmptyItem = () => {
+    setEmptyOffer(null);
+    goBackAfterSave(null);
+  };
+
+  // The existing delete function is the only path: the database checks again that nothing is left in the
+  // item and that no kit line uses it, and says why not. The move stays done either way.
+  const deleteEmptyItem = async () => {
+    if (!emptyOffer) return;
+    const { itemId, movedTo } = emptyOffer;
+    setDeletingEmptyItem(true);
+    try {
+      await deleteEquipmentItem(itemId);
+      toast.success('Item deleted');
+      queryClient.removeQueries({ queryKey: queryKeys.equipmentItem(itemId, organization.id) });
+      void invalidateAfterItemChange(queryClient, { organizationId: organization.id });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseItemOptions(organization.id) });
+      setEmptyOffer(null);
+      goBackAfterSave(movedTo);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete the item');
+      setEmptyOffer(null);
+      goBackAfterSave(null);
+    } finally {
+      setDeletingEmptyItem(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -751,6 +842,20 @@ export default function AssetScreen({
                   )}
                 </div>
               </div>
+
+              {canDispose && (
+                <div className="mt-4 border-t border-gray-100 pt-4 space-y-1">
+                  <Button type="button" variant="outline" onClick={() => setDisposing(true)} disabled={changeDetection.hasChanges}>
+                    <PackageMinus className="w-4 h-4 mr-2" />
+                    Dispose or write off
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {changeDetection.hasChanges
+                      ? 'Save or cancel your edits first'
+                      : 'Splits pieces off a lot, or retires the record. Undo is on the record\'s page.'}
+                  </p>
+                </div>
+              )}
             </FormSection>
             )}
 
@@ -840,7 +945,7 @@ export default function AssetScreen({
 
             {/* Actions */}
             <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-200">
-              <Button variant="outline" onClick={onCancel} disabled={isSaving}>
+              <Button variant="outline" onClick={handleCancel} disabled={isSaving}>
                 Cancel
               </Button>
               <Button
@@ -869,6 +974,38 @@ export default function AssetScreen({
           </div>
         </Card>
       </div>
+
+      {canDispose && assetId && (
+        <DisposeDialog
+          open={disposing}
+          onOpenChange={setDisposing}
+          asset={{ id: assetId, manufacturer_model: String(formData.manufacturer_model || shownItem?.manufacturer_model || 'this equipment'), quantity: Number(formData.quantity) || 1 }}
+          onDone={() => {
+            invalidateAfterAssetChange(queryClient, { organizationId: organization.id, assetId });
+            if (onViewAsset) onViewAsset(assetId); else onAssetUpdated();
+          }}
+        />
+      )}
+
+      <AlertDialog open={!!emptyOffer} onOpenChange={(open) => { if (!open && !deletingEmptyItem) keepEmptyItem(); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete the empty item?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {emptyOffer?.name} has no units or lots left. Delete this item?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingEmptyItem}>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingEmptyItem}
+              onClick={(e) => { e.preventDefault(); void deleteEmptyItem(); }}
+            >
+              Delete item
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -31,10 +31,11 @@ vi.mock('../contexts/AuthContext', () => ({
 
 const mockToTeam = vi.fn();
 const mockToModeratorQueue = vi.fn();
+const mockToSignInRules = vi.fn();
 const mockViewGig = vi.fn();
 const mockToFinancials = vi.fn();
 vi.mock('../routes/useNav', () => ({
-  useNav: () => ({ toTeam: mockToTeam, toModeratorQueue: mockToModeratorQueue, viewGig: mockViewGig, toFinancials: mockToFinancials }),
+  useNav: () => ({ toTeam: mockToTeam, toModeratorQueue: mockToModeratorQueue, toSignInRules: mockToSignInRules, viewGig: mockViewGig, toFinancials: mockToFinancials }),
 }));
 
 vi.mock('../services/notification.service', async (importOriginal) => {
@@ -364,6 +365,29 @@ describe('NotificationBell (issue #52 — generic notifications)', () => {
     await user.click(screen.getByText(/Google Places/));
 
     await waitFor(() => expect(notificationService.markNotificationRead).toHaveBeenCalledWith('notif-8'));
+  });
+});
+
+// A moderator is told when another moderator makes the two-factor rule cover fewer people (#554).
+describe('NotificationBell: a sign-in rule that covers fewer people', () => {
+  it('says who changed it, from what and to what, and opens the Sign-in rules page', async () => {
+    vi.mocked(notificationService.getMyNotifications).mockResolvedValue([
+      {
+        id: 'notif-rule', recipient_id: 'moderator-1', type: 'sign_in_rule.loosened',
+        payload: { rule: 'two_factor_roles', from: 'admin_manager', to: 'admin', changed_by_name: 'Pat Mod' },
+        read_at: null, created_at: '2026-01-01T00:00:00Z',
+      } as any,
+    ]);
+    const user = userEvent.setup();
+    render(<NotificationBell />);
+    await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument());
+    await openBell(user);
+    expect(screen.getByText(/Pat Mod/)).toBeInTheDocument();
+    expect(screen.getByText(/two-factor sign-in rule/)).toBeInTheDocument();
+    expect(screen.getByText(/Admins and Managers/)).toBeInTheDocument();
+    await user.click(screen.getByText(/Pat Mod/));
+    await waitFor(() => expect(notificationService.markNotificationRead).toHaveBeenCalledWith('notif-rule'));
+    expect(mockToSignInRules).toHaveBeenCalled();
   });
 });
 

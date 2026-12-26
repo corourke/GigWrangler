@@ -19,6 +19,7 @@ const EXPECTED_EVENT_TYPES: ActivityEventType[] = [
   'asset.updated',
   'asset.status_changed',
   'asset.written_off',
+  'asset.disposed',
   'asset.write_off_undone',
   'asset.maintenance_flagged',
   'asset.sent_to_maintenance',
@@ -35,17 +36,26 @@ const EXPECTED_EVENT_TYPES: ActivityEventType[] = [
   'financial.removed',
   'financial.converted',
   'schedule_entry.added',
+  'contact.email_changed',
 ];
 
 describe('ACTIVITY_EVENTS', () => {
-  it('contains exactly 35 event types', () => {
-    expect(Object.keys(ACTIVITY_EVENTS)).toHaveLength(35);
+  it('contains exactly 37 event types', () => {
+    expect(Object.keys(ACTIVITY_EVENTS)).toHaveLength(37);
   });
 
   it('contains all expected event type keys', () => {
     for (const key of EXPECTED_EVENT_TYPES) {
       expect(ACTIVITY_EVENTS).toHaveProperty(key);
     }
+  });
+
+  it('contact.email_changed reads as a sentence and carries no address', () => {
+    const cfg = ACTIVITY_EVENTS['contact.email_changed'];
+    expect(cfg.entityType).toBe('contact');
+    expect(cfg.format({ context_version: 1, actor_display_name: 'A', actor_org_name: 'O', change: 'added', contact_name: 'Pat Contact' } as any)).toBe('Email added for Pat Contact');
+    expect(cfg.format({ context_version: 1, actor_display_name: 'A', actor_org_name: 'O', change: 'changed', contact_name: 'Pat Contact' } as any)).toBe('Email changed for Pat Contact');
+    expect(cfg.format({ context_version: 1, actor_display_name: 'A', actor_org_name: 'O', change: 'removed', contact_name: 'Pat Contact' } as any)).toBe('Email removed for Pat Contact');
   });
 
   it('every entry has label, entityType, calendarIndicator, contextKeys, and format', () => {
@@ -222,6 +232,14 @@ describe('ACTIVITY_EVENTS', () => {
     expect(cfg.format({ ...ctx, quantity: 1 })).toBe('Equipment written off: 1 piece missing');
     expect(cfg.format({ ...ctx, quantity: 3, note: 'lost at load-out' }))
       .toBe('Equipment written off: 3 pieces missing (lost at load-out)');
+  });
+
+  it('asset.disposed says how many pieces were disposed of, with the note', () => {
+    const cfg = ACTIVITY_EVENTS['asset.disposed'];
+    expect(cfg.label).toBe('Equipment Disposed Of');
+    expect(cfg.format({ ...ctx, quantity: 4 })).toBe('Equipment disposed of: 4 pieces');
+    expect(cfg.format({ ...ctx, quantity: 1, note: 'sold at a swap meet' })).toBe('Equipment disposed of: 1 piece (sold at a swap meet)');
+    expect(cfg.format(ctx)).toBe('Equipment disposed of');
   });
 
   // #186: maintenance, logged by the database functions.

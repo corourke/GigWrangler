@@ -2798,6 +2798,27 @@ export type Database = {
         }
         Returns: undefined
       }
+      get_sign_in_rules: { Args: never; Returns: Json }
+      list_sign_in_rule_changes: {
+        Args: { p_limit?: number }
+        Returns: {
+          changed_at: string
+          changed_by_name: string | null
+          loosening: boolean
+          new_value: string
+          old_value: string
+          reason: string | null
+          rule: string
+        }[]
+      }
+      set_sign_in_rules: {
+        Args: { p_reason?: string | null; p_two_factor_roles: string }
+        Returns: undefined
+      }
+      set_organization_contact_email: {
+        Args: { p_email: string; p_member_id: string }
+        Returns: undefined
+      }
       set_organization_primary_contact: {
         Args: { p_actor_id?: string; p_member_id: string }
         Returns: undefined
@@ -2808,6 +2829,14 @@ export type Database = {
         Returns: boolean
       }
       undo_write_off: { Args: { p_asset_id: string }; Returns: string }
+      dispose_pieces: {
+        Args: { p_asset_id: string; p_quantity: number; p_on?: string; p_amount?: number | null; p_note?: string | null }
+        Returns: string
+      }
+      preview_dispose_kit_changes: {
+        Args: { p_asset_id: string; p_quantity: number }
+        Returns: { kit_id: string; kit_name: string; old_quantity: number; new_quantity: number | null }[]
+      }
       unit_out_at: { Args: { p_asset_id: string }; Returns: string }
       unset_organization_primary_contact: {
         Args: { p_actor_id?: string; p_member_id: string }

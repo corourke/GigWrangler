@@ -146,7 +146,7 @@ export default function ItemSection({
             <p className="text-xs text-muted-foreground">The category used by your insurance company.</p>
           </div>
           <div className="space-y-2 md:col-span-2">
-            <Label htmlFor={id('description')}>Description</Label>
+            <Label htmlFor={id('description')}>Item notes</Label>
             <Textarea id={id('description')} rows={3} value={value.description} placeholder="What this item is, and how to handle it…"
               onChange={(e) => set({ description: e.target.value })} />
             <p className="text-xs text-muted-foreground">Supports Markdown formatting</p>

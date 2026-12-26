@@ -18,7 +18,7 @@ import { ASSET_STATUS_CONFIG } from '../utils/supabase/constants';
 import { KindPill } from './equipment/ItemsTable';
 import { recordKind } from '../utils/equipmentItems';
 import { useAssetDetailData } from './asset/useAssetDetailData';
-import { WRITE_OFF_LOCKED_MESSAGE } from '../utils/writeOffMessages';
+import { WRITE_OFF_LOCKED_MESSAGE, DISPOSAL_LOCKED_MESSAGE } from '../utils/writeOffMessages';
 import { formatDateOnly } from '../utils/dateOnly';
 
 interface AssetDetailScreenProps {
@@ -64,7 +64,9 @@ export default function AssetDetailScreen({
     deleteAsset,
   } = useAssetDetailData(assetId, organization.id, { canUndoWriteOff: canManage(userRole) });
   // A Missing record (#242): Undo right here, unless its tax year is filed.
-  const isMissing = asset?.status === 'Missing' && canManage(userRole);
+  // A record disposed of from its page (dispose_pieces sets status_before_write_off) can be undone the same way.
+  const isDisposal = asset?.status === 'Disposed' && !!asset?.status_before_write_off;
+  const isMissing = (asset?.status === 'Missing' || isDisposal) && canManage(userRole);
   const writeOffYear = asset?.retired_on ? Number(String(asset.retired_on).slice(0, 4)) : null;
   const undoLocked = writeOffYear != null && lockedYears.has(writeOffYear);
 
@@ -72,12 +74,12 @@ export default function AssetDetailScreen({
     setUndoing(true);
     try {
       const back = await undoWriteOff();
-      toast.success('Write-off undone');
+      toast.success(isDisposal ? 'Disposal undone' : 'Write-off undone');
       // Pieces split off a lot go back into it: this record is gone, so go to the item.
       // Otherwise the hook reloads this record.
       if (back && back !== assetId && asset?.equipment_item_id && onBackToItem) onBackToItem(asset.equipment_item_id);
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : 'Could not undo the write-off');
+      toast.error(err instanceof Error && err.message ? err.message : isDisposal ? 'Could not undo the disposal' : 'Could not undo the write-off');
     } finally {
       setUndoing(false);
     }
@@ -179,7 +181,7 @@ export default function AssetDetailScreen({
             {isMissing && (
               <Button variant="outline" onClick={handleUndoWriteOff} disabled={undoing || undoLocked}>
                 <Undo2 className="w-4 h-4 mr-2" />
-                Undo write-off
+                {isDisposal ? 'Undo disposal' : 'Undo write-off'}
               </Button>
             )}
             {canManage(userRole) && (
@@ -215,7 +217,7 @@ export default function AssetDetailScreen({
       />
 
       {isMissing && undoLocked && (
-        <p className="px-6 pt-2 text-sm text-amber-700">{WRITE_OFF_LOCKED_MESSAGE}</p>
+        <p className="px-6 pt-2 text-sm text-amber-700">{isDisposal ? DISPOSAL_LOCKED_MESSAGE : WRITE_OFF_LOCKED_MESSAGE}</p>
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">

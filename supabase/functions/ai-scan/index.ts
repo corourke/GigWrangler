@@ -6,6 +6,7 @@ import { mediaTypeFor, queueUpdateFor, staleScanCutoff } from "./scanQueue.ts";
 import { canScanInvoices, scanLimitError, scanFailure } from "./scanLimits.ts";
 import { classifyItem } from "./classifyItem.ts";
 import { log } from "../_shared/log.ts";
+import { accountSetupPending, ACCOUNT_SETUP_REQUIRED } from "../_shared/accountSetup.ts";
 
 function getCorsHeaders(req: Request): Record<string, string> {
   return corsHeaders(req.headers.get('Origin'), {
@@ -296,6 +297,14 @@ Deno.serve(async (req) => {
     if (userError || !user) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Account setup (#533): an account still to finish setting up can't use the scan.
+    if (accountSetupPending((user as { app_metadata?: { must_change_password?: unknown } }).app_metadata)) {
+      return new Response(JSON.stringify({ error: ACCOUNT_SETUP_REQUIRED }), {
+        status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }

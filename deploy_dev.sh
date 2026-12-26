@@ -59,14 +59,14 @@ echo "Confirmed: linked to dev ($DEV_REF)"
 
 if [ "$CHECK_ONLY" = true ]; then
   echo "--- Check mode: would push migrations and deploy these functions ---"
-  supabase migration list || true
+  supabase migration list --linked || true
   ls -1 supabase/functions | grep -v '^_' || true
   echo "Check complete. Nothing was deployed."
   exit 0
 fi
 
 echo "--- Pushing migrations to dev ---"
-supabase db push
+supabase db push --linked
 
 echo "--- Deploying edge functions to dev ---"
 supabase functions deploy

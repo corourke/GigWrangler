@@ -21,6 +21,20 @@ Two gigs conflict when their times overlap, including gigs where one ends just a
 
 Gigs with no start time count as the whole day in the gig's time zone. **Cancelled** gigs are ignored.
 
+### Prep time
+
+A gig holds its equipment and people from its start to its end, and also during any [**Prep** items](/gigs/schedule/) in its schedule that fall outside that span, such as an equipment check or a rehearsal days before. During a Prep item the whole gig counts: its kits and everyone assigned to it. A Prep item inside the gig's start and end adds nothing.
+
+So the warnings below, and the [Availability check](#availability-check), also count Prep time. A clash that comes from a Prep item has a **Prep** label, and a line under it says where, such as:
+
+- "Clash in Harvest Gala's Prep time (Thu Oct 8, 2:00 PM – 5:00 PM)."
+- "Clash in this gig's Prep time (…)."
+- "Clash between Prep times: … and …."
+
+In the gig list's short banner the line ends "· Prep: clash in …'s Prep time (…)". The times are in your own time zone, and a window that runs past midnight shows both days, such as "Thu Oct 8, 9:00 PM – Fri Oct 9, 1:00 AM".
+
+Prep items follow their gig: a **Cancelled** gig's Prep items don't count, and an organization that's Inactive on a gig is left out of its venue and act checks, Prep time included.
+
 ## Where warnings appear
 
 - **The gig list and calendar.** A banner above the list reads "N Conflicts Detected", with one line per conflict and a **View** button that opens that gig. An equipment line reads like "Not enough equipment: Halden HX-12P Powered Speaker (8 needed, 4 available)". On the gig page, **Back to Gigs** or **Back to Calendar** returns you to where you came from. In the calendar, gigs with a conflict are drawn in red. See [The gig list](/gigs/the-gig-list/) and [Calendar view](/gigs/calendar-view/).

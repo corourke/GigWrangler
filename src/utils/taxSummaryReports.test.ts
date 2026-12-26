@@ -277,6 +277,8 @@ describe('Needs attention: written-off pieces (#185)', () => {
     // Blank costs (11-03: $0 counts as confirmed), so the split-off piece rule is what's tested.
     rec({ id: 'free-lot', purchase_line_id: null, equipment_item_id: 'item-box', item_cost: null, quantity: 4, manufacturer_model: 'Cable box' }),
     rec({ id: 'free-m', purchase_line_id: null, equipment_item_id: 'item-box', item_cost: null, quantity: 1, manufacturer_model: 'Cable box', status: 'Missing', retired_on: '2026-10-09', written_off_from: 'free-lot' }),
+    // A piece disposed of from the lot (dispose_pieces) is answered for by its lot just the same.
+    rec({ id: 'd1', quantity: 2, status: 'Disposed', retired_on: '2026-10-09', written_off_from: 'lot' }),
     rec({ id: 'gone-unit', tag_number: 'T-1', purchase_line_id: null, equipment_item_id: 'item-mic', item_cost: null, status: 'Missing', retired_on: '2026-10-09' }),
   ];
   const r = buildNeedsAttentionReport({ lines, assets, invoices: [], expenses: { rows: [] } as any }, 2026);

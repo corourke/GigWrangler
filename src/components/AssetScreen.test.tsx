@@ -30,6 +30,7 @@ vi.mock('../services/equipmentItem.service', () => ({
   getItems: vi.fn(() => Promise.resolve([k12Item, otherItem])),
   moveEquipmentToItem: vi.fn().mockResolvedValue(undefined),
   findOrCreateEquipmentItem: vi.fn().mockResolvedValue('item-new'),
+  deleteEquipmentItem: vi.fn().mockResolvedValue(undefined),
 }))
 
 // Mock all dependencies
@@ -50,6 +51,12 @@ vi.mock('../utils/hooks/useFormWithChanges', () => ({
     updateChangedFields: vi.fn(),
     markAsSaved: vi.fn(),
   })),
+}))
+
+vi.mock('../services/writeOff.service', () => ({
+  disposePieces: vi.fn().mockResolvedValue('piece-1'),
+  writeOffPieces: vi.fn().mockResolvedValue('piece-2'),
+  previewDisposeKitChanges: vi.fn().mockResolvedValue([]),
 }))
 
 vi.mock('../utils/hooks/useAutocompleteSuggestions', () => ({
@@ -81,6 +88,7 @@ const mockProps = {
   user: makeUser(),
   userRole: 'Admin' as const,
   onCancel: vi.fn(),
+  onViewAsset: vi.fn(),
   onAssetCreated: vi.fn(),
   onAssetUpdated: vi.fn(),
   onSwitchOrganization: vi.fn(),
@@ -347,7 +355,7 @@ describe('AssetScreen', () => {
       render(<AssetScreen {...mockProps} />)
       const whatItIs = screen.getByRole('region', { name: 'What it is' })
       expect(within(whatItIs).getByLabelText('Insurance Class')).toBeInTheDocument()
-      expect(within(whatItIs).getByLabelText('Description')).toBeInTheDocument()
+      expect(within(whatItIs).getByLabelText('Item notes')).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: 'Lifecycle' })).not.toBeInTheDocument()
       expect(screen.queryByLabelText('Status')).not.toBeInTheDocument()
     })
@@ -476,6 +484,226 @@ describe('AssetScreen', () => {
       await ue.click(screen.getByRole('radio', { name: /An item we already have/ }))
       await ue.selectOptions(await screen.findByLabelText('Item'), 'item-k12')
       expect(screen.getByRole('button', { name: 'Add Unit' })).toBeInTheDocument()
+    })
+  })
+})
+
+// #549: after Change item, offer to delete the item the record left if nothing is left in it.
+describe('AssetScreen: the item left empty by Change item (#549)', () => {
+  const asset = {
+    id: 'u1', organization_id: 'org-1', equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio',
+    serial_number: 'S1', tag_number: 'T1', quantity: 1, status: 'Active', acquisition_date: '2026-03-01',
+  }
+  // item-k12 is what the unit leaves; `left` is what is still in it afterwards.
+  async function setup(left: unknown[] = []) {
+    const svc = await import('../services/asset.service')
+    const items = await import('../services/equipmentItem.service')
+    vi.mocked(svc.getAsset).mockResolvedValue(asset as any)
+    vi.mocked(svc.updateAsset).mockResolvedValue({} as any)
+    vi.mocked(items.getItem).mockImplementation(((id: string) =>
+      Promise.resolve(id === 'item-k12' ? { ...k12Item, records: left } : { ...otherItem, records: [{ id: 'u1' }] })) as never)
+    vi.mocked(items.moveEquipmentToItem).mockClear()
+    vi.mocked(items.deleteEquipmentItem).mockClear().mockResolvedValue(undefined)
+    mockProps.onAssetUpdated.mockClear()
+    return { items, svc }
+  }
+  async function moveTo(ue: ReturnType<typeof userEvent.setup>) {
+    expect(await screen.findByDisplayValue('S1')).toBeInTheDocument()
+    await ue.click(await screen.findByRole('button', { name: 'Change item' }))
+    await ue.click(await screen.findByRole('radio', { name: /An item we already have/ }))
+    await ue.selectOptions(await screen.findByLabelText('Item'), 'item-sub')
+    await ue.click(screen.getByRole('button', { name: 'Update Unit' }))
+  }
+  const restore = async () => {
+    const svc = await import('../services/asset.service')
+    const items = await import('../services/equipmentItem.service')
+    vi.mocked(svc.getAsset).mockResolvedValue({} as any)
+    vi.mocked(items.getItem).mockResolvedValue(k12Item as never)
+  }
+
+  it('offers to delete the item it left when that item is now empty', async () => {
+    const { items } = await setup([])
+    const ue = userEvent.setup()
+    render(<AssetScreen {...mockProps} assetId="u1" />)
+    await moveTo(ue)
+    expect(await screen.findByText('QSC K12.2 has no units or lots left. Delete this item?')).toBeInTheDocument()
+    expect(items.deleteEquipmentItem).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Keep it' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete item' })).toBeInTheDocument()
+    await restore()
+  })
+
+  it('Delete item deletes only that item, then carries on', async () => {
+    const { items } = await setup([])
+    const ue = userEvent.setup()
+    render(<AssetScreen {...mockProps} assetId="u1" />)
+    await moveTo(ue)
+    await ue.click(await screen.findByRole('button', { name: 'Delete item' }))
+    await waitFor(() => expect(items.deleteEquipmentItem).toHaveBeenCalledWith('item-k12'))
+    expect(items.deleteEquipmentItem).toHaveBeenCalledTimes(1)
+    expect(toast.success).toHaveBeenCalledWith('Item deleted')
+    await waitFor(() => expect(mockProps.onAssetUpdated).toHaveBeenCalled())
+    await restore()
+  })
+
+  it('Keep it deletes nothing and carries on', async () => {
+    const { items } = await setup([])
+    const ue = userEvent.setup()
+    render(<AssetScreen {...mockProps} assetId="u1" />)
+    await moveTo(ue)
+    await ue.click(await screen.findByRole('button', { name: 'Keep it' }))
+    await waitFor(() => expect(mockProps.onAssetUpdated).toHaveBeenCalled())
+    expect(items.deleteEquipmentItem).not.toHaveBeenCalled()
+    await restore()
+  })
+
+  it('shows why a refused delete was refused, and the move stays done', async () => {
+    const { items } = await setup([])
+    vi.mocked(items.deleteEquipmentItem).mockRejectedValue(new Error('A kit uses this item'))
+    const ue = userEvent.setup()
+    render(<AssetScreen {...mockProps} assetId="u1" />)
+    await moveTo(ue)
+    await ue.click(await screen.findByRole('button', { name: 'Delete item' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('A kit uses this item'))
+    expect(items.moveEquipmentToItem).toHaveBeenCalledWith('u1', 'item-sub')
+    await waitFor(() => expect(mockProps.onAssetUpdated).toHaveBeenCalled())
+    await restore()
+  })
+
+  it('offers nothing while the item it left still has units or lots', async () => {
+    const { items } = await setup([{ id: 'u2' }])
+    const ue = userEvent.setup()
+    render(<AssetScreen {...mockProps} assetId="u1" />)
+    await moveTo(ue)
+    await waitFor(() => expect(mockProps.onAssetUpdated).toHaveBeenCalled())
+    expect(screen.queryByText(/has no units or lots left/)).not.toBeInTheDocument()
+    expect(items.deleteEquipmentItem).not.toHaveBeenCalled()
+    await restore()
+  })
+
+  it('offers nothing when the item was not changed', async () => {
+    const { items } = await setup([])
+    const ue = userEvent.setup()
+    render(<AssetScreen {...mockProps} assetId="u1" />)
+    expect(await screen.findByDisplayValue('S1')).toBeInTheDocument()
+    await ue.type(screen.getByLabelText('Notes'), 'x')
+    await ue.click(await screen.findByRole('button', { name: 'Update Unit' }))
+    await waitFor(() => expect(mockProps.onAssetUpdated).toHaveBeenCalled())
+    expect(screen.queryByText(/has no units or lots left/)).not.toBeInTheDocument()
+    expect(items.moveEquipmentToItem).not.toHaveBeenCalled()
+    await restore()
+  })
+})
+
+// Dispose of or write off pieces lives in the edit screen's Lifecycle section (not the detail page header),
+// and Cancel goes where Save goes: the item, else the record's own page.
+describe('AssetScreen: Dispose or write off, and Cancel', () => {
+  beforeEach(() => vi.clearAllMocks())
+  const lot = {
+    id: 'u1', organization_id: 'org-1', equipment_item_id: 'item-k12', manufacturer_model: 'QSC K12.2', category: 'Audio',
+    serial_number: null, tag_number: null, quantity: 10, status: 'Active', retired_on: null, acquisition_date: '2026-03-01',
+  }
+  const lifecycle = () => document.getElementById('section-lifecycle')!.closest('section') as HTMLElement
+  async function open(asset: Record<string, unknown> = lot, props: Record<string, unknown> = {}) {
+    const svc = await import('../services/asset.service')
+    vi.mocked(svc.getAsset).mockResolvedValue(asset as any)
+    const view = render(<AssetScreen {...mockProps} assetId="u1" onBackToItem={vi.fn()} {...props} />)
+    await screen.findByRole('combobox', { name: 'Status' })
+    if (asset.equipment_item_id) await waitFor(() => expect(getBackInHeaderSlot('Back to QSC K12.2')).toBeInTheDocument())
+    return view
+  }
+  const reset = async () => {
+    const svc = await import('../services/asset.service')
+    vi.mocked(svc.getAsset).mockResolvedValue({} as any)
+  }
+
+  it.each(['Admin', 'Manager'] as const)('a %s sees the button in the Lifecycle section', async (userRole) => {
+    await open(lot, { userRole })
+    expect(within(lifecycle()).getByRole('button', { name: 'Dispose or write off' })).toBeEnabled()
+    await reset()
+  })
+
+  it.each(['Staff', 'Viewer'] as const)('a %s does not see it', async (userRole) => {
+    await open(lot, { userRole })
+    expect(screen.queryByRole('button', { name: 'Dispose or write off' })).not.toBeInTheDocument()
+    await reset()
+  })
+
+  it.each(['Disposed', 'Missing', 'Returned'])('a %s record does not show it', async (status) => {
+    await open({ ...lot, status, retired_on: '2026-10-09' })
+    expect(screen.queryByRole('button', { name: 'Dispose or write off' })).not.toBeInTheDocument()
+    await reset()
+  })
+
+  it('new equipment does not show it', () => {
+    render(<AssetScreen {...mockProps} />)
+    expect(screen.queryByRole('button', { name: 'Dispose or write off' })).not.toBeInTheDocument()
+  })
+
+  it('opens the same dialog, sized to the lot', async () => {
+    await open()
+    fireEvent.click(within(lifecycle()).getByRole('button', { name: 'Dispose or write off' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByLabelText('How many')).toHaveAttribute('max', '10')
+    await reset()
+  })
+
+  it('goes to the record\'s own page after it is done', async () => {
+    await open()
+    fireEvent.click(within(lifecycle()).getByRole('button', { name: 'Dispose or write off' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Dispose' }))
+    await waitFor(() => expect(mockProps.onViewAsset).toHaveBeenCalledWith('u1'))
+    await reset()
+  })
+
+  it('is off while the form has unsaved edits, and says why', async () => {
+    await open()
+    expect(within(lifecycle()).queryByText('Save or cancel your edits first')).not.toBeInTheDocument()
+    fireEvent.change(screen.getAllByLabelText(/Notes/)[0], { target: { value: 'changed' } })
+    await waitFor(() => expect(within(lifecycle()).getByRole('button', { name: 'Dispose or write off' })).toBeDisabled())
+    expect(within(lifecycle()).getByText('Save or cancel your edits first')).toBeInTheDocument()
+    await reset()
+  })
+
+  describe('Cancel', () => {
+    it('on a record with an item goes to that item, where Save goes', async () => {
+      const onBackToItem = vi.fn()
+      await open(lot, { onBackToItem })
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(onBackToItem).toHaveBeenCalledWith('item-k12')
+      expect(mockProps.onCancel).not.toHaveBeenCalled()
+      await reset()
+    })
+
+    it('on a record with no item goes to its own page', async () => {
+      await open({ ...lot, equipment_item_id: null })
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(mockProps.onViewAsset).toHaveBeenCalledWith('u1')
+      expect(mockProps.onCancel).not.toHaveBeenCalled()
+      await reset()
+    })
+
+    it('asks nothing: there is no unsaved-changes prompt, as before', async () => {
+      const confirm = vi.spyOn(window, 'confirm')
+      await open(lot, { onBackToItem: vi.fn() })
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(confirm).not.toHaveBeenCalled()
+      confirm.mockRestore()
+      await reset()
+    })
+
+    it('new equipment started from an item goes back to that item', async () => {
+      const onBackToItem = vi.fn()
+      render(<AssetScreen {...mockProps} itemId="item-k12" onBackToItem={onBackToItem} />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+      expect(onBackToItem).toHaveBeenCalledWith('item-k12')
+      expect(mockProps.onCancel).not.toHaveBeenCalled()
+    })
+
+    it('new equipment with no item goes to the Equipment list', () => {
+      render(<AssetScreen {...mockProps} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(mockProps.onCancel).toHaveBeenCalledTimes(1)
     })
   })
 })

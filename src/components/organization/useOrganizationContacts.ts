@@ -5,6 +5,7 @@ import {
   addOrganizationContact,
   linkExistingPersonToOrganization,
   updateOrganizationContact,
+  setOrganizationContactEmail,
   setOrganizationPrimaryContact,
   unsetOrganizationPrimaryContact,
   removeOrganizationContact,
@@ -69,6 +70,11 @@ export function useOrganizationContactMutations(orgId: string) {
     onSuccess: invalidate,
   });
 
+  const setContactEmail = useMutation({
+    mutationFn: (vars: { memberId: string; email: string }) => setOrganizationContactEmail(vars.memberId, vars.email),
+    onSuccess: invalidate,
+  });
+
   const setPrimary = useMutation({
     mutationFn: (memberId: string) => setOrganizationPrimaryContact(memberId),
     onSuccess: invalidate,
@@ -84,5 +90,5 @@ export function useOrganizationContactMutations(orgId: string) {
     onSuccess: invalidate,
   });
 
-  return { addContact, linkExisting, updateContact, setPrimary, unsetPrimary, removeContact };
+  return { addContact, linkExisting, updateContact, setContactEmail, setPrimary, unsetPrimary, removeContact };
 }

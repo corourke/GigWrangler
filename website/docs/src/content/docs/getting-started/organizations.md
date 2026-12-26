@@ -84,9 +84,9 @@ automatically. See [Access requests & moderation](/reference/access-requests-and
 An Admin or Manager can invite you by email (**Team** → **Add Team Member** →
 **Invite New**) and choose your role directly: Admin, Manager, Staff, or Viewer.
 Follow the link in the invitation email to join — no request or approval step
-needed. If you're new to GigWrangler, you first
-[complete your profile](/getting-started/onboarding/#completing-your-profile),
-including setting a password.
+needed. You first choose a password to sign in with from now on (at least 10
+characters), then add your name if GigWrangler doesn't have it yet (see
+[Completing your profile](/getting-started/onboarding/#completing-your-profile)).
 
 ## 4. Join via a matching email domain
 

@@ -1,5 +1,5 @@
 import { renderWithQuery as render } from '../test/renderWithQuery'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AssetListScreen from './AssetListScreen'
@@ -192,5 +192,53 @@ describe('AssetListScreen: Upload Invoice when scanning is unavailable', () => {
     expect(await screen.findByText('Manual entry')).toBeInTheDocument()
     expect(toast.error).toHaveBeenCalledWith('AI scan unavailable for this file type. Opening manual entry.')
     expect(toast.error).not.toHaveBeenCalledWith('SCAN_ACCESS_REQUIRED')
+  })
+})
+
+// The search is kept for the tab session, like the gig list's (#477, #479), until it is cleared.
+describe('AssetListScreen: the search is kept', () => {
+  const SEARCH = 'Search model, type, serial or tag…'
+  beforeEach(() => sessionStorage.clear())
+
+  it('comes back when the list is opened again', async () => {
+    const ue = userEvent.setup()
+    const first = render(<AssetListScreen {...mockProps} />)
+    await screen.findByText('QSC K12.2')
+    await ue.type(screen.getByPlaceholderText(SEARCH), 'XLR')
+    first.unmount()
+    render(<AssetListScreen {...mockProps} />)
+    expect(await screen.findByPlaceholderText(SEARCH)).toHaveValue('XLR')
+    expect(await screen.findByText('XLR Cable, 25 ft')).toBeInTheDocument()
+    expect(screen.queryByText('QSC K12.2')).not.toBeInTheDocument()
+  })
+
+  it('is one search for items and for every unit and lot', async () => {
+    const ue = userEvent.setup()
+    render(<AssetListScreen {...mockProps} />)
+    await screen.findByText('QSC K12.2')
+    await ue.type(screen.getByPlaceholderText(SEARCH), 'XLR')
+    await ue.click(screen.getByRole('tab', { name: 'Every unit & lot' }))
+    expect(screen.getByPlaceholderText(SEARCH)).toHaveValue('XLR')
+  })
+
+  it('is forgotten when cleared with the X', async () => {
+    const ue = userEvent.setup()
+    const first = render(<AssetListScreen {...mockProps} />)
+    await screen.findByText('QSC K12.2')
+    await ue.type(screen.getByPlaceholderText(SEARCH), 'XLR')
+    await ue.click(screen.getByRole('button', { name: 'Clear search' }))
+    first.unmount()
+    render(<AssetListScreen {...mockProps} />)
+    expect(await screen.findByPlaceholderText(SEARCH)).toHaveValue('')
+  })
+
+  it('is not shown to another user or organization', async () => {
+    const ue = userEvent.setup()
+    const first = render(<AssetListScreen {...mockProps} />)
+    await screen.findByText('QSC K12.2')
+    await ue.type(screen.getByPlaceholderText(SEARCH), 'XLR')
+    first.unmount()
+    render(<AssetListScreen {...mockProps} user={makeUser({ id: 'someone-else' })} />)
+    expect(await screen.findByPlaceholderText(SEARCH)).toHaveValue('')
   })
 })

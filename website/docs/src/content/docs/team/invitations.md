@@ -28,6 +28,11 @@ If the email can't be sent, you see "Invitation created, but the email couldn't 
 sent" instead. The person is still on the team. Ask them to sign up for GigWrangler
 with that address; they join the team once they confirm their email.
 
+If you see "Invitation sent, but check the password step", the email went out but the
+person may not be asked to choose a password when they accept. Send the invitation
+again (see [Managing pending invitations](#managing-pending-invitations)) to make sure
+they are.
+
 Invitations are limited, for each person who sends them and for each organization.
 Past a limit, you see "… Try again later." and no invitation is created.
 
@@ -38,12 +43,23 @@ is refused with a message. Use the **Existing User** tab instead.
 
 ## What the invitee does
 
-The invitee follows the link in the email. If they're new to GigWrangler, they
-complete their profile first (see
+The invitee follows the link in the email ("Accept the invitation and choose a
+password"). First they see **Choose your password**: "Choose a password to sign in
+with from now on." They enter a password of at least 10 characters and confirm it.
+This step can't be skipped: if they close the tab or refresh, it comes back the next
+time they follow the link. A password reset also sets it. Once they've chosen a
+password, they're never asked for it again.
+
+If GigWrangler doesn't have their name yet, they add it next (see
 [Getting into an organization](/getting-started/organizations/)). They then see
 "Invitation Accepted!", with "You've successfully joined" your organization, and
-a **Go to Dashboard** button. If the link has expired, they see "Link Expired or
-Invalid"; invite them again to send a new one.
+a **Go to Dashboard** button.
+
+An invitation link works once. Followed again, or after it expires, it shows **Link
+Expired or Invalid**: "This invitation link has already been used or has expired. If
+you've set a password, sign in. If not, reset your password with your email address."
+**Sign in** opens the sign-in page, and **Forgot password** opens its password reset.
+If neither works, invite them again to send a new link.
 
 ![The Invitation Accepted screen: "You're all set, Ingrid! You've successfully joined Demo Sound & Lighting." above Go to Dashboard](../../../assets/screenshots/team/invitations-accepted.png)
 
@@ -68,6 +84,8 @@ whenever an invitation is waiting. It shows **Email**, **Role**, **Invited By** 
   To change their role before they accept, invite them again with the new role: the
   invitation and their place on the team both take it. This also works after you've
   cancelled the invitation. A Manager can't change the role of a pending Admin.
+  Invitations sent before invited people chose their own password don't ask for one:
+  resend them so the person sets a password when they accept.
 - **To cancel:** open the row's **⋯** menu → **Cancel Invitation**, then select
   **Yes, Cancel** (or **No, Keep It**).
 

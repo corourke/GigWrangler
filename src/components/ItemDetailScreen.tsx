@@ -261,7 +261,7 @@ export default function ItemDetailScreen({
                   <Input id="item-insurance" value={form.insurance_class ?? ''} onChange={(e) => change('insurance_class', e.target.value)} />
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
-                  <Label htmlFor="item-description">Description</Label>
+                  <Label htmlFor="item-description">Notes</Label>
                   <Textarea id="item-description" rows={3} value={form.description ?? ''} onChange={(e) => change('description', e.target.value)} />
                 </div>
                 <p className="md:col-span-2 text-xs text-muted-foreground">
@@ -276,7 +276,7 @@ export default function ItemDetailScreen({
                 <Field label="Category">{item.category}</Field>
                 <Field label="Type">{item.type}</Field>
                 <Field label="Insurance class">{item.insurance_class}</Field>
-                <div className="md:col-span-2"><Field label="Description">{item.description}</Field></div>
+                <div className="md:col-span-2"><Field label="Notes">{item.description}</Field></div>
               </div>
             )}
           </Section>
