@@ -269,7 +269,7 @@ describe('asset.service', () => {
 
   describe('createAsset', () => {
     it('should insert a new asset and log activity', async () => {
-      const assetData = { manufacturer_model: 'Model A', organization_id: 'org-1' };
+      const assetData = { equipment_item_id: 'item-1', organization_id: 'org-1' };
       const mockResult = { id: 'a1', ...assetData };
       const chain = makeChain({ data: mockResult, error: null });
       mockSupabase.from.mockImplementation((table: string) => {

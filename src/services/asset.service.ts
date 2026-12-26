@@ -14,6 +14,18 @@ const ASSET_TRACKED_FIELDS = [
   'acquisition_date', 'retired_on', 'tag_number',
 ] as const;
 
+/**
+ * A unit or lot has no category, name, type or insurance class of its own (#529): they are its item's, and the
+ * table has no such columns, so a write that names one is refused. Whatever a caller hands in (a form's whole
+ * state, a spread record, a read-back with the item embedded) is cleaned here, so none can reach the table.
+ */
+const NOT_RECORD_COLUMNS = ['category', 'manufacturer_model', 'type', 'insurance_class', 'item_notes', 'item'] as const;
+function recordColumnsOnly<T extends Record<string, any>>(row: T): T {
+  const out: Record<string, any> = { ...row };
+  for (const k of NOT_RECORD_COLUMNS) delete out[k];
+  return out as T;
+}
+
 /** What the activity log names a record by: its item's name and category (the record has neither of its own, #529). */
 async function itemLabels(supabase: any, itemIds: (string | null | undefined)[]): Promise<Map<string, { model: string; category: string }>> {
   const ids = [...new Set(itemIds.filter((id): id is string => !!id))];
@@ -213,7 +225,7 @@ export async function createAssets(rows: Partial<DbAsset>[]): Promise<DbAsset[]>
     const user = await getCurrentUser();
     const supabase = getSupabase();
     const { data, error } = await (supabase.from('assets') as any)
-      .insert(rows.map((r) => ({ ...r, created_by: user.id, updated_by: user.id })))
+      .insert(rows.map((r) => ({ ...recordColumnsOnly(r), created_by: user.id, updated_by: user.id })))
       .select();
     if (error) throw error;
     const saved = (data ?? []) as DbAsset[];
@@ -250,7 +262,7 @@ export async function createAsset(assetData: Partial<DbAsset> & { cost?: number 
     const supabase = getSupabase();
 
     // Handle legacy 'cost' field mapping
-    const finalData = { ...assetData };
+    const finalData = recordColumnsOnly({ ...assetData });
     if (finalData.cost !== undefined && finalData.item_cost === undefined) {
       finalData.item_cost = finalData.cost;
       delete finalData.cost;
@@ -339,7 +351,7 @@ export async function updateAsset(assetId: string, assetData: Partial<DbAsset> &
     }
 
     // Handle legacy 'cost' field mapping
-    const finalData = { ...assetData };
+    const finalData = recordColumnsOnly({ ...assetData });
     if (finalData.cost !== undefined && finalData.item_cost === undefined) {
       finalData.item_cost = finalData.cost;
       delete finalData.cost;
