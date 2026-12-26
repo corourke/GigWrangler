@@ -19,9 +19,9 @@ INSERT INTO rls_test.ids VALUES
 INSERT INTO kits (id, organization_id, name, created_by, updated_by) VALUES
   (rls_test.u('kit_a2'), rls_test.u('org_a'), 'Second A kit', rls_test.u('a_admin'), rls_test.u('a_admin'));
 
-INSERT INTO assets (id, organization_id, acquisition_date, category, manufacturer_model, quantity, serial_number, tag_number,
+INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, quantity, serial_number, tag_number,
                     item_cost, replacement_value, liquidation_amt, status, created_by, updated_by)
-SELECT rls_test.u(name), rls_test.u('org_a'), DATE '2025-01-15', 'Audio', model, qty, NULL, tag, 20, 30, amt, 'Active',
+SELECT rls_test.u(name), rls_test.u('org_a'), DATE '2025-01-15', public.equipment_item_for(rls_test.u('org_a'), model, 'Audio'), qty, NULL, tag, 20, 30, amt, 'Active',
        rls_test.u('a_admin'), rls_test.u('a_admin')
 FROM (VALUES ('lot_d', 'XLR Cable, 25 ft', 10, NULL, 77), ('lot_e', 'Speaker Stand', 6, NULL, NULL),
              ('unit_d', 'DI Box', 1, 'DI-0900', NULL)) v(name, model, qty, tag, amt);
@@ -80,8 +80,7 @@ SELECT rls_test.expect('The 4 pieces are their own Disposed record with the date
   (SELECT count(*)::int FROM assets m JOIN assets o ON o.id = rls_test.u('lot_d')
     WHERE m.id <> o.id AND m.written_off_from = o.id AND m.equipment_item_id = o.equipment_item_id AND m.quantity = 4
       AND m.status = 'Disposed' AND m.retired_on = make_date(extract(year FROM current_date)::int - 1, 6, 1)
-      AND m.liquidation_amt = 120 AND o.liquidation_amt = 77 AND m.item_cost = o.item_cost
-      AND m.category = o.category AND m.manufacturer_model = o.manufacturer_model), 1);
+      AND m.liquidation_amt = 120 AND o.liquidation_amt = 77 AND m.item_cost = o.item_cost), 1);
 SELECT rls_test.expect('The kit line above what remains is lowered to 6', rls_test.line('kit_a', 'lot_d'), 6);
 SELECT rls_test.expect('A kit line already at or below what remains is untouched', rls_test.line('kit_a2', 'lot_d'), 3);
 SELECT rls_test.expect('Another lot''s kit line is untouched', rls_test.line('kit_a', 'lot_e'), 2);
