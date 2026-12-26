@@ -4,13 +4,16 @@
  * serves every year and report; utils/taxReports does the counting.
  */
 import { getSupabase, getCurrentUser, fetchAllPages } from './base/dataAccess';
-import { withItemFields } from '../utils/equipmentItems';
+import { withAssetItem, withItemFields } from '../utils/equipmentItems';
 import type {
   ReportPurchaseLine, ReportGigRow, ReportExpenseCategory, ScheduleCLineLabel,
 } from '../utils/taxReports';
 import type { ReportAsset, ReportInvoice } from '../utils/taxSummaryReports';
 
 /** An equipment record as read, with its item (#529): the category, name and notes are the item's. */
+/** A purchase line as read, with its equipment's item (#529): the category and name are the item's. */
+type LineWithItem = Omit<ReportPurchaseLine, 'asset'> & { asset: { id: string; recovery_period: number | null; retired_on: string | null; liquidation_amt: number | null; status: string; item: { manufacturer_model: string; category: string } | null } | null };
+
 type AssetWithItem = Omit<ReportAsset, 'manufacturer_model' | 'description' | 'category'> & { item: { manufacturer_model: string; description: string | null; category: string } | null };
 
 export interface TaxReportData {
@@ -30,12 +33,12 @@ export async function getTaxReportData(organizationId: string): Promise<TaxRepor
   await getCurrentUser();
   const supabase = getSupabase();
   const [lines, gigRows, categories, scheduleC, equipmentCategories, assets, invoices] = await Promise.all([
-    fetchAllPages<ReportPurchaseLine>((from, to) => supabase.from('purchases')
-      .select('id, purchase_date, vendor, description, category, quantity, item_cost, line_cost, tax_treatment, asset_id, parent_id, parent:parent_id(purchase_date, vendor), asset:asset_id(id, manufacturer_model, category, recovery_period, retired_on, liquidation_amt, status)')
+    fetchAllPages<LineWithItem>((from, to) => supabase.from('purchases')
+      .select('id, purchase_date, vendor, description, category, quantity, item_cost, line_cost, tax_treatment, asset_id, parent_id, parent:parent_id(purchase_date, vendor), asset:asset_id(id, recovery_period, retired_on, liquidation_amt, status, item:equipment_items(manufacturer_model, category))')
       .eq('organization_id', organizationId)
       .neq('row_type', 'header')
       .order('id')
-      .range(from, to)),
+      .range(from, to)).then((rows) => rows.map(withAssetItem) as unknown as ReportPurchaseLine[]),
     fetchAllPages<ReportGigRow>((from, to) => supabase.from('gig_financials')
       .select('id, gig_id, direction, stage, amount_settled, paid_at, tax_date, date, description, category, mileage, purchase_id, staff_assignment_id, external_entity_name, reference_number, counterparty:organizations!counterparty_id(name), gig:gigs(title, start)')
       .eq('organization_id', organizationId)

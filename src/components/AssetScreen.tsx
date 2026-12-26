@@ -381,8 +381,10 @@ export default function AssetScreen({
     const itemChanged = !!newItemId && !!originalItemId && newItemId !== originalItemId;
     if (itemChanged) {
       await moveEquipmentToItem(assetId as string, newItemId);
-      for (const f of ['equipment_item_id', 'category', 'manufacturer_model', 'type', 'insurance_class']) delete normalizedData[f];
+      delete normalizedData.equipment_item_id;
     }
+    // Name, category, type and insurance class are the item's (#529): the form shows them but a save never writes them.
+    for (const f of ['category', 'manufacturer_model', 'type', 'insurance_class', 'item_notes']) delete normalizedData[f];
     const changed = changeDetection.hasChanges
       ? createSubmissionPayload(normalizedData, changeDetection.originalData)
       : normalizedData;

@@ -1,5 +1,5 @@
--- #529: a unit made under an existing item takes the item's category, name, type and insurance class
--- (not the purchase line's text), and carries no notes of its own. A new item is still made from the
+-- #529: a unit made under an existing item is that item (the purchase line's text makes no item), and carries
+-- no text of its own. A new item is still made from the
 -- fields sent. Checks read as: rls_test.expect(label, <rows seen or affected, -1 = rejected>, expected).
 
 CREATE FUNCTION rls_test.as_user(p_user text) RETURNS void LANGUAGE sql AS
@@ -25,13 +25,13 @@ SELECT public.add_purchase_line_units(
   (SELECT id FROM purchases WHERE description = 'purchase line text' AND row_type = 'line'),
   ARRAY[jsonb_build_object('organization_id', rls_test.u('org_a'), 'equipment_item_id', '00000000-0000-0000-0000-0000000010e1', 'quantity', 4)]);
 
-SELECT rls_test.expect('A unit under an existing item takes the item''s category, name, type and insurance class',
-  (SELECT count(*)::int FROM rls_test.units_of('purchase line text')
-    WHERE category = 'Cables' AND manufacturer_model = 'XLR cable 25 ft' AND type = 'Cable' AND insurance_class = 'Class B'), 1);
-SELECT rls_test.expect('...not the purchase line''s text',
-  (SELECT count(*)::int FROM rls_test.units_of('purchase line text') WHERE category = 'Misc' OR manufacturer_model = 'purchase line text'), 0);
-SELECT rls_test.expect('...and carries no notes of its own',
-  (SELECT count(*)::int FROM rls_test.units_of('purchase line text') WHERE description IS NOT NULL), 0);
+SELECT rls_test.expect('A unit under an existing item points at it, and the item keeps its own fields',
+  (SELECT count(*)::int FROM rls_test.units_of('purchase line text') u JOIN equipment_items i ON i.id = u.equipment_item_id
+    WHERE i.category = 'Cables' AND i.manufacturer_model = 'XLR cable 25 ft' AND i.type = 'Cable' AND i.insurance_class = 'Class B'
+      AND i.description = 'Item notes'), 1);
+SELECT rls_test.expect('...and the purchase line''s text makes no item',
+  (SELECT count(*)::int FROM equipment_items WHERE organization_id = rls_test.u('org_a')
+    AND (category = 'Misc' OR manufacturer_model = 'purchase line text')), 0);
 SELECT rls_test.expect('...on that item',
   (SELECT count(*)::int FROM rls_test.units_of('purchase line text') WHERE equipment_item_id = '00000000-0000-0000-0000-0000000010e1'), 1);
 

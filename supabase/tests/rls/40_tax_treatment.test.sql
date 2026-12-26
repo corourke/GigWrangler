@@ -15,9 +15,9 @@ INSERT INTO rls_test.ids VALUES
   ('ib25', '00000000-0000-0000-0000-00000000d008'),
   ('r26',  '00000000-0000-0000-0000-00000000d009');
 
-INSERT INTO assets (id, organization_id, acquisition_date, category, manufacturer_model, created_by, updated_by) VALUES
-  (rls_test.u('asset_a'),  rls_test.u('org_a'), '2025-03-01', 'Audio', 'Mixer',   rls_test.u('a_admin'), rls_test.u('a_admin')),
-  (rls_test.u('asset_a2'), rls_test.u('org_a'), '2026-03-01', 'Audio', 'Speaker', rls_test.u('a_admin'), rls_test.u('a_admin'));
+INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, created_by, updated_by) VALUES
+  (rls_test.u('asset_a'),  rls_test.u('org_a'), '2025-03-01', public.equipment_item_for(rls_test.u('org_a'), 'Mixer', 'Audio'), rls_test.u('a_admin'), rls_test.u('a_admin')),
+  (rls_test.u('asset_a2'), rls_test.u('org_a'), '2026-03-01', public.equipment_item_for(rls_test.u('org_a'), 'Speaker', 'Audio'), rls_test.u('a_admin'), rls_test.u('a_admin'));
 
 -- Rows written the way today's app writes them: no tax_treatment given.
 INSERT INTO purchases (id, organization_id, parent_id, row_type, purchase_date, vendor, total_inv_amount, quantity, item_cost, line_cost, asset_id, description) VALUES

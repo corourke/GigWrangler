@@ -138,7 +138,7 @@ describe('purchase.service', () => {
     const calls = respond({ data: [{ id: 'u1' }], error: null });
     expect(await getLineUnits('line-1')).toEqual([{ id: 'u1' }]);
     expect(tables).toEqual(['assets']);
-    expect(calls).toEqual([['select', '*'], ['eq', 'purchase_line_id', 'line-1'], ['order', 'created_at', { ascending: true }]]);
+    expect(calls).toEqual([['select', '*, item:equipment_items(category, manufacturer_model, type, description, insurance_class)'], ['eq', 'purchase_line_id', 'line-1'], ['order', 'created_at', { ascending: true }]]);
     respond({ data: null, error: null });
     expect(await getLineUnits('line-1')).toEqual([]);
     await expectErrors(() => getLineUnits('line-1'), 'fetch purchase line equipment');

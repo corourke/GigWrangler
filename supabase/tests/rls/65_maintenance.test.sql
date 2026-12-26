@@ -67,9 +67,9 @@ INSERT INTO rls_test.ids VALUES
 INSERT INTO equipment_items (id, organization_id, category, manufacturer_model, created_by, updated_by)
 VALUES (rls_test.u('item_c'), rls_test.u('org_a'), 'Audio', 'XLR Cable, 25 ft', rls_test.u('a_admin'), rls_test.u('a_admin'));
 
-INSERT INTO assets (id, organization_id, equipment_item_id, acquisition_date, category, manufacturer_model, quantity, tag_number,
+INSERT INTO assets (id, organization_id, equipment_item_id, acquisition_date, quantity, tag_number,
                     item_cost, replacement_value, status, created_by, updated_by)
-SELECT rls_test.u(name), rls_test.u(org), CASE WHEN model LIKE 'XLR%' THEN rls_test.u('item_c') END, DATE '2026-01-15', 'Audio', model, qty, tag,
+SELECT rls_test.u(name), rls_test.u(org), public.equipment_item_for(rls_test.u(org), model, 'Audio'), DATE '2026-01-15', qty, tag,
        cost, cost + 5, st, rls_test.u('a_admin'), rls_test.u('a_admin')
 FROM (VALUES ('unit_m', 'org_a', 'QSC K12.2', 1, 'DSL-0104', 900, 'Active'),
              ('unit_i', 'org_a', 'QSC K12.2', 1, 'DSL-0105', 900, 'Inactive'),
@@ -348,7 +348,7 @@ SELECT rls_test.expect('…nor flag pending directly',
 SELECT rls_test.expect('…nor set the bypass setting and then write',
   rls_test.run('a_admin', format('SELECT set_config(''gigwrangler.asset_status_writer'', ''on'', true); UPDATE assets SET status = ''Maintenance'' WHERE id = %s', rls_test.id('unit_i'))), -1);
 SELECT rls_test.expect('An Admin can still edit other fields of a record in Maintenance',
-  rls_test.run('a_admin', format('UPDATE assets SET description = ''new driver'' WHERE id = %s', rls_test.id('unit_g'))), 1);
+  rls_test.run('a_admin', format('UPDATE assets SET replacement_value = 99 WHERE id = %s', rls_test.id('unit_g'))), 1);
 SELECT rls_test.expect('…and change Active to Inactive directly',
   rls_test.run('a_admin', format('UPDATE assets SET status = ''Inactive'' WHERE id = %s', rls_test.id('lot_m'))), 1);
 SELECT rls_test.expect('Status must be a known one',
@@ -356,15 +356,15 @@ SELECT rls_test.expect('Status must be a known one',
 
 -- Inserts: Add Item, purchases, CSV import.
 SELECT rls_test.expect('Add Item can insert Active',
-  rls_test.run('a_admin', format('INSERT INTO assets (organization_id, acquisition_date, category, manufacturer_model, status, created_by, updated_by) VALUES (%s, ''2026-01-01'', ''Audio'', ''New'', ''Active'', %s, %s)', rls_test.id('org_a'), rls_test.id('a_admin'), rls_test.id('a_admin'))), 1);
+  rls_test.run('a_admin', format('INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, status, created_by, updated_by) VALUES (%s, ''2026-01-01'', %L, ''Active'', %s, %s)', rls_test.id('org_a'), public.equipment_item_for(rls_test.u('org_a'), 'New', 'Audio'), rls_test.id('a_admin'), rls_test.id('a_admin'))), 1);
 SELECT rls_test.expect('…Inactive',
-  rls_test.run('a_admin', format('INSERT INTO assets (organization_id, acquisition_date, category, manufacturer_model, status, created_by, updated_by) VALUES (%s, ''2026-01-01'', ''Audio'', ''New'', ''Inactive'', %s, %s)', rls_test.id('org_a'), rls_test.id('a_admin'), rls_test.id('a_admin'))), 1);
+  rls_test.run('a_admin', format('INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, status, created_by, updated_by) VALUES (%s, ''2026-01-01'', %L, ''Inactive'', %s, %s)', rls_test.id('org_a'), public.equipment_item_for(rls_test.u('org_a'), 'New', 'Audio'), rls_test.id('a_admin'), rls_test.id('a_admin'))), 1);
 SELECT rls_test.expect('…and Maintenance with no details (as imports may)',
-  rls_test.run('a_admin', format('INSERT INTO assets (organization_id, acquisition_date, category, manufacturer_model, status, created_by, updated_by) VALUES (%s, ''2026-01-01'', ''Audio'', ''New'', ''Maintenance'', %s, %s)', rls_test.id('org_a'), rls_test.id('a_admin'), rls_test.id('a_admin'))), 1);
+  rls_test.run('a_admin', format('INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, status, created_by, updated_by) VALUES (%s, ''2026-01-01'', %L, ''Maintenance'', %s, %s)', rls_test.id('org_a'), public.equipment_item_for(rls_test.u('org_a'), 'New', 'Audio'), rls_test.id('a_admin'), rls_test.id('a_admin'))), 1);
 SELECT rls_test.expect('…but not Missing',
-  rls_test.run('a_admin', format('INSERT INTO assets (organization_id, acquisition_date, category, manufacturer_model, status, created_by, updated_by) VALUES (%s, ''2026-01-01'', ''Audio'', ''New'', ''Missing'', %s, %s)', rls_test.id('org_a'), rls_test.id('a_admin'), rls_test.id('a_admin'))), -1);
+  rls_test.run('a_admin', format('INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, status, created_by, updated_by) VALUES (%s, ''2026-01-01'', %L, ''Missing'', %s, %s)', rls_test.id('org_a'), public.equipment_item_for(rls_test.u('org_a'), 'New', 'Audio'), rls_test.id('a_admin'), rls_test.id('a_admin'))), -1);
 SELECT rls_test.expect('…nor maintenance details',
-  rls_test.run('a_admin', format('INSERT INTO assets (organization_id, acquisition_date, category, manufacturer_model, status, maintenance_notes, created_by, updated_by) VALUES (%s, ''2026-01-01'', ''Audio'', ''New'', ''Maintenance'', ''x'', %s, %s)', rls_test.id('org_a'), rls_test.id('a_admin'), rls_test.id('a_admin'))), -1);
+  rls_test.run('a_admin', format('INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, status, maintenance_notes, created_by, updated_by) VALUES (%s, ''2026-01-01'', %L, ''Maintenance'', ''x'', %s, %s)', rls_test.id('org_a'), public.equipment_item_for(rls_test.u('org_a'), 'New', 'Audio'), rls_test.id('a_admin'), rls_test.id('a_admin'))), -1);
 SELECT rls_test.expect('A purchase (create_purchase_transaction_v2) still inserts equipment in Maintenance',
   rls_test.run('a_manager', format('SELECT public.create_purchase_transaction_v2(%L::jsonb, %L::jsonb[], %L::jsonb[])',
     jsonb_build_object('organization_id', rls_test.u('org_a'), 'purchase_date', '2026-06-01', 'vendor', 'V'),
@@ -496,8 +496,8 @@ INSERT INTO gigs (id, title, status, start, "end", timezone, created_by, updated
 VALUES (rls_test.u('gig3'), 'Third gig', (enum_range(NULL::gig_status))[1], now(), now() + interval '4 hours', 'UTC',
         rls_test.u('a_admin'), rls_test.u('a_admin'), rls_test.u('org_a'));
 INSERT INTO gig_participants (gig_id, organization_id, role) VALUES (rls_test.u('gig3'), rls_test.u('org_a'), 'Production');
-INSERT INTO assets (id, organization_id, acquisition_date, category, manufacturer_model, quantity, tag_number, item_cost, status, created_by, updated_by)
-SELECT rls_test.u(n), rls_test.u('org_a'), DATE '2026-01-15', 'Audio', 'QSC K12.2', 1, t, 900, 'Active', rls_test.u('a_admin'), rls_test.u('a_admin')
+INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, quantity, tag_number, item_cost, status, created_by, updated_by)
+SELECT rls_test.u(n), rls_test.u('org_a'), DATE '2026-01-15', public.equipment_item_for(rls_test.u('org_a'), 'QSC K12.2', 'Audio'), 1, t, 900, 'Active', rls_test.u('a_admin'), rls_test.u('a_admin')
 FROM (VALUES ('unit_s', 'DSL-0111'), ('unit_t', 'DSL-0112'), ('unit_u', 'DSL-0113')) v(n, t);
 INSERT INTO inventory_tracking (organization_id, gig_id, kit_id, asset_id, status, quantity, location, scanned_at) VALUES
   -- A: unit_s left open at the shared gig, then out and back at gig3: it's home.
@@ -542,8 +542,8 @@ SELECT rls_test.expect('assets_clear_flag_out_of_service sets search_path',
 INSERT INTO rls_test.ids VALUES
   ('lot_q', '00000000-0000-0000-0000-00000000d015'),
   ('lot_v', '00000000-0000-0000-0000-00000000d016');
-INSERT INTO assets (id, organization_id, acquisition_date, category, manufacturer_model, quantity, item_cost, status, created_by, updated_by)
-SELECT rls_test.u(n), rls_test.u('org_a'), DATE '2026-01-15', 'Audio', 'Mic Stand', 10, 20, 'Active', rls_test.u('a_admin'), rls_test.u('a_admin')
+INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, quantity, item_cost, status, created_by, updated_by)
+SELECT rls_test.u(n), rls_test.u('org_a'), DATE '2026-01-15', public.equipment_item_for(rls_test.u('org_a'), 'Mic Stand', 'Audio'), 10, 20, 'Active', rls_test.u('a_admin'), rls_test.u('a_admin')
 FROM (VALUES ('lot_q'), ('lot_v')) v(n);
 INSERT INTO inventory_tracking (organization_id, gig_id, kit_id, asset_id, status, quantity, scanned_at) VALUES
   (rls_test.u('org_a'), rls_test.u('gig'),  rls_test.u('kit_a'), rls_test.u('lot_q'), 'On Site', 6, now() - interval '1 hour'),

@@ -28,12 +28,13 @@ WITH params AS (
              AND NOT EXISTS (SELECT 1 FROM expense_categories own WHERE own.organization_id = o.organization_id)))
 ), equipment AS (
   SELECT l.organization_id, l.invoice_id, l.line_id, l.line_date, l.vendor, l.tax_treatment,
-         a.id AS asset_id, a.manufacturer_model, a.category AS asset_category, a.recovery_period,
+         a.id AS asset_id, i.manufacturer_model, i.category AS asset_category, a.recovery_period,
          c.id AS category_id, c.default_recovery_period
     FROM lines l
     JOIN assets a ON a.purchase_line_id = l.line_id OR a.id = l.asset_id
+    JOIN equipment_items i ON i.id = a.equipment_item_id
     LEFT JOIN equipment_categories c
-      ON c.organization_id = a.organization_id AND c.active AND lower(btrim(c.name)) = lower(btrim(a.category))
+      ON c.organization_id = a.organization_id AND c.active AND lower(btrim(c.name)) = lower(btrim(i.category))
 )
 SELECT 'line category' AS finding, l.organization_id, l.invoice_id, l.line_id, NULL::uuid AS asset_id,
        l.line_date, l.vendor, l.description, l.category AS current_category, NULL::smallint AS recovery_period,

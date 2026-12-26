@@ -9,10 +9,10 @@ INSERT INTO rls_test.ids VALUES
 
 CREATE FUNCTION rls_test.add_asset(p_org text, p_model text, p_cat text, p_qty int DEFAULT 1, p_serial text DEFAULT NULL)
 RETURNS uuid LANGUAGE sql AS $$
-  INSERT INTO assets (organization_id, acquisition_date, category, manufacturer_model, quantity, serial_number, type,
-                      description, insurance_class, created_by, updated_by)
-  VALUES (rls_test.u(p_org), '2026-01-01', p_cat, p_model, p_qty, p_serial, 'Cable', 'notes ' || p_model, 'Class A',
-          rls_test.u('a_admin'), rls_test.u('a_admin'))
+  INSERT INTO assets (organization_id, acquisition_date, equipment_item_id, quantity, serial_number, created_by, updated_by)
+  VALUES (rls_test.u(p_org), '2026-01-01',
+          public.equipment_item_for(rls_test.u(p_org), p_model, p_cat, 'Cable', 'notes ' || p_model, 'Class A', rls_test.u('a_admin')),
+          p_qty, p_serial, rls_test.u('a_admin'), rls_test.u('a_admin'))
   RETURNING id $$;
 CREATE FUNCTION rls_test.item_of(p_asset uuid) RETURNS uuid LANGUAGE sql AS
   $$ SELECT equipment_item_id FROM assets WHERE id = p_asset $$;
@@ -95,10 +95,9 @@ SELECT rls_test.expect('A Manager moves the lot to the other item',
   rls_test.move('a_manager', (SELECT lot_x FROM t), rls_test.item_of((SELECT lot_y FROM t))), 1);
 SELECT rls_test.expect('the lot is on the other item',
   (SELECT count(*)::int FROM t WHERE rls_test.item_of(lot_x) = rls_test.item_of(lot_y)), 1);
-SELECT rls_test.expect('it takes that item''s name and category',
+SELECT rls_test.expect('it is now that item (name and category are the item''s)',
   (SELECT count(*)::int FROM assets a JOIN equipment_items i ON i.id = a.equipment_item_id, t
-    WHERE a.id = t.lot_x AND a.manufacturer_model = i.manufacturer_model AND a.category = i.category
-      AND a.manufacturer_model = 'Cable A long'), 1);
+    WHERE a.id = t.lot_x AND i.manufacturer_model = 'Cable A long'), 1);
 SELECT rls_test.expect('and no new item was made for it',
   (SELECT count(*)::int FROM equipment_items WHERE organization_id = rls_test.u('org_a') AND manufacturer_model LIKE 'Cable A%'), 3);
 SELECT rls_test.expect('it keeps its purchase line, cost, date, quantity and tax treatment',
@@ -117,7 +116,7 @@ SELECT rls_test.expect('the unit is on the item, with its serial number',
 SELECT rls_test.expect('A move that was already made can be made back',
   rls_test.move('a_manager', (SELECT lot_x FROM t), (SELECT i.id FROM equipment_items i WHERE i.organization_id = rls_test.u('org_a') AND i.manufacturer_model = 'Cable A')), 1);
 SELECT rls_test.expect('the lot is on the first item again',
-  (SELECT count(*)::int FROM assets a, t WHERE a.id = t.lot_x AND a.manufacturer_model = 'Cable A'), 1);
+  (SELECT count(*)::int FROM assets a JOIN equipment_items i ON i.id = a.equipment_item_id, t WHERE a.id = t.lot_x AND i.manufacturer_model = 'Cable A'), 1);
 SELECT rls_test.expect('Unknown ids are refused',
   rls_test.move('a_manager', gen_random_uuid(), rls_test.item_of((SELECT lot_y FROM t))), -1);
 SELECT rls_test.expect('An item that does not exist is refused',
@@ -133,7 +132,7 @@ SELECT rls_test.expect('Depreciated equipment in a filed year can''t move to a d
   rls_test.move('a_manager', (SELECT lot_z FROM t), rls_test.item_of((SELECT lot_x FROM t))), -1);
 SELECT rls_test.expect('...and the message names the filed year', rls_test.refused_with('filed'), 1);
 SELECT rls_test.expect('it stayed where it was',
-  (SELECT count(*)::int FROM assets a, t WHERE a.id = t.lot_z AND a.category = 'Audio'), 1);
+  (SELECT count(*)::int FROM assets a JOIN equipment_items i ON i.id = a.equipment_item_id, t WHERE a.id = t.lot_z AND i.category = 'Audio'), 1);
 INSERT INTO equipment_items (organization_id, category, manufacturer_model)
   VALUES (rls_test.u('org_a'), 'Audio', 'Snake 2');
 SELECT rls_test.expect('It can move to another item of the same category',

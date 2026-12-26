@@ -19,11 +19,12 @@ WITH params AS (
      AND (p.org_id IS NULL OR l.organization_id = p.org_id)
      AND EXTRACT(YEAR FROM COALESCE(l.purchase_date, h.purchase_date)) IN (2024, 2025, 2026)
 ), records AS (
-  SELECT l.*, a.id AS asset_id, a.manufacturer_model, a.category, a.recovery_period, a.status,
+  SELECT l.*, a.id AS asset_id, i.manufacturer_model, i.category, a.recovery_period, a.status,
          COALESCE(a.quantity, 1) AS pieces,
          sum(COALESCE(a.quantity, 1)) OVER (PARTITION BY l.line_id ORDER BY a.id) AS pieces_after
     FROM lines l
     LEFT JOIN assets a ON a.purchase_line_id = l.line_id OR a.id = l.line_asset_id
+    LEFT JOIN equipment_items i ON i.id = a.equipment_item_id
 ), shares AS (
   SELECT r.*, EXTRACT(YEAR FROM r.line_date)::int AS tax_year,
          CASE WHEN r.asset_id IS NULL THEN r.line_cost

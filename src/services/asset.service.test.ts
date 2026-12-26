@@ -17,7 +17,7 @@ vi.mock('./activityLog.service', () => ({
 }));
 
 import { logActivity } from './activityLog.service';
-import { duplicateAsset, getAssetDepreciatedDate, createAssets } from './asset.service';
+import { duplicateAsset, getAssetDepreciatedDate, createAssets, logAssetSaved } from './asset.service';
 
 function makeChain(result: { data: any; error: any }) {
   const chain: any = {};
@@ -269,7 +269,7 @@ describe('asset.service', () => {
 
   describe('createAsset', () => {
     it('should insert a new asset and log activity', async () => {
-      const assetData = { manufacturer_model: 'Model A', organization_id: 'org-1' };
+      const assetData = { equipment_item_id: 'item-1', organization_id: 'org-1' };
       const mockResult = { id: 'a1', ...assetData };
       const chain = makeChain({ data: mockResult, error: null });
       mockSupabase.from.mockImplementation((table: string) => {
@@ -285,17 +285,14 @@ describe('asset.service', () => {
       expect(logActivity).toHaveBeenCalledWith(expect.objectContaining({
         event_type: 'asset.created',
         entity_id: 'a1',
-        context: expect.objectContaining({
-          asset_model: 'Model A'
-        })
       }));
     });
   });
 
   describe('updateAsset', () => {
     it('should update an existing asset and log field changes', async () => {
-      const updates = { manufacturer_model: 'Model B' };
-      const preAsset = { id: 'a1', manufacturer_model: 'Model A', organization_id: 'org-1', organization: { name: 'Acme' } };
+      const updates = { description: 'Left spool' };
+      const preAsset = { id: 'a1', description: 'Right spool', organization_id: 'org-1', organization: { name: 'Acme' } };
       const mockResult = { id: 'a1', ...updates };
       
       mockSupabase.from.mockImplementation((table: string) => {
@@ -317,7 +314,7 @@ describe('asset.service', () => {
         event_type: 'asset.updated',
         context: expect.objectContaining({
           field_changes: [
-            { field: 'manufacturer_model', from: 'Model A', to: 'Model B' }
+            { field: 'description', from: 'Right spool', to: 'Left spool' }
           ]
         })
       }));
@@ -539,6 +536,76 @@ describe('asset.service', () => {
     it('saves nothing for no units', async () => {
       expect(await createAssets([])).toEqual([]);
       expect(mockSupabase.from).not.toHaveBeenCalled();
+    });
+  });
+
+  // #529 (stage C1): a unit or lot has no name or category of its own, so the activity log takes them from its item.
+  describe('activity log names the item (#529)', () => {
+    const items = [
+      { id: 'item-1', manufacturer_model: 'QSC K12.2', category: 'Audio' },
+      { id: 'item-2', manufacturer_model: 'Speaker Stand', category: 'Staging' },
+    ];
+    const withItems = (assets: (table: string) => any) => {
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'organizations') return makeChain({ data: { name: 'Acme' }, error: null });
+        if (table === 'equipment_items') return makeChain({ data: items, error: null });
+        return assets(table);
+      });
+      (requireAuth as any).mockResolvedValue({ supabase: mockSupabase, user: { id: 'user-1' } });
+    };
+
+    it('createAsset logs the item\'s name and category', async () => {
+      const row = { id: 'a1', organization_id: 'org-1', equipment_item_id: 'item-1', quantity: 1 };
+      withItems(() => makeChain({ data: row, error: null }));
+      await createAsset({ organization_id: 'org-1', equipment_item_id: 'item-1' } as any);
+      expect(logActivity).toHaveBeenCalledWith(expect.objectContaining({
+        event_type: 'asset.created', entity_id: 'a1',
+        context: expect.objectContaining({ asset_model: 'QSC K12.2', category: 'Audio' }),
+      }));
+    });
+
+    it('createAssets logs each record with its own item\'s name and category', async () => {
+      const rows = [
+        { id: 'a1', organization_id: 'org-1', equipment_item_id: 'item-1' },
+        { id: 'a2', organization_id: 'org-1', equipment_item_id: 'item-2' },
+      ];
+      withItems(() => makeChain({ data: rows, error: null }));
+      await createAssets([{ organization_id: 'org-1', equipment_item_id: 'item-1' }, { organization_id: 'org-1', equipment_item_id: 'item-2' }] as any);
+      expect(logActivity).toHaveBeenCalledWith(expect.objectContaining({ entity_id: 'a1', context: expect.objectContaining({ asset_model: 'QSC K12.2', category: 'Audio' }) }));
+      expect(logActivity).toHaveBeenCalledWith(expect.objectContaining({ entity_id: 'a2', context: expect.objectContaining({ asset_model: 'Speaker Stand', category: 'Staging' }) }));
+    });
+
+    it('updateAsset logs the item\'s name and category with the changed notes', async () => {
+      const pre = { id: 'a1', organization_id: 'org-1', equipment_item_id: 'item-1', description: 'old', organization: { name: 'Acme' },
+        item: { manufacturer_model: 'QSC K12.2', category: 'Audio', type: null, description: null, insurance_class: null } };
+      withItems((table) => {
+        const chain = makeChain({ data: pre, error: null });
+        chain.update = vi.fn().mockReturnValue(makeChain({ data: { id: 'a1', description: 'new' }, error: null }));
+        return table === 'assets' ? chain : makeChain({ data: {}, error: null });
+      });
+      await updateAsset('a1', { description: 'new' });
+      expect(logActivity).toHaveBeenCalledWith(expect.objectContaining({
+        event_type: 'asset.updated',
+        context: expect.objectContaining({ asset_model: 'QSC K12.2', category: 'Audio', field_changes: [{ field: 'description', from: 'old', to: 'new' }] }),
+      }));
+    });
+
+    it('logAssetSaved (a purchase save) logs the item\'s name and category', async () => {
+      withItems(() => makeChain({ data: {}, error: null }));
+      await logAssetSaved(
+        { id: 'a1', organization_id: 'org-1', equipment_item_id: 'item-1', description: 'a' },
+        { id: 'a1', organization_id: 'org-1', equipment_item_id: 'item-1', description: 'b' },
+      );
+      expect(logActivity).toHaveBeenCalledWith(expect.objectContaining({
+        event_type: 'asset.updated',
+        context: expect.objectContaining({ asset_model: 'QSC K12.2', category: 'Audio' }),
+      }));
+    });
+
+    it('a record with no item still logs, with blanks', async () => {
+      withItems(() => makeChain({ data: { id: 'a3', organization_id: 'org-1', equipment_item_id: null }, error: null }));
+      await createAsset({ organization_id: 'org-1' } as any);
+      expect(logActivity).toHaveBeenCalledWith(expect.objectContaining({ entity_id: 'a3', context: expect.objectContaining({ asset_model: '', category: '' }) }));
     });
   });
 });

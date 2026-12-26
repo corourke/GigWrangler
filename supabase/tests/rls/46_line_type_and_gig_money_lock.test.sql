@@ -63,7 +63,7 @@ SELECT public.create_purchase_transaction_v2(
 SELECT rls_test.expect('The purchase RPC writes every line as row_type line',
   (SELECT count(*)::int FROM purchases WHERE description IN ('tracked amp', 'plain tape') AND row_type = 'line'), 2);
 SELECT rls_test.expect('A line with a unit gets its equipment record',
-  (SELECT count(*)::int FROM purchases p JOIN assets a ON a.id = p.asset_id WHERE p.description = 'tracked amp' AND a.manufacturer_model = 'Amp'), 1);
+  (SELECT count(*)::int FROM purchases p JOIN assets a ON a.id = p.asset_id JOIN equipment_items i ON i.id = a.equipment_item_id WHERE p.description = 'tracked amp' AND i.manufacturer_model = 'Amp'), 1);
 SELECT rls_test.expect('A line without units gets none',
   (SELECT count(*)::int FROM purchases WHERE description = 'plain tape' AND asset_id IS NULL), 1);
 

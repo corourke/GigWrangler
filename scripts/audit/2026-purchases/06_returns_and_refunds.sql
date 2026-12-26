@@ -11,7 +11,8 @@
 WITH params AS (
   SELECT NULL::uuid AS org_id, DATE '2026-01-01' AS y_start, DATE '2027-01-01' AS y_end
 ), equipment AS (
-  SELECT a.* FROM assets a CROSS JOIN params p
+  SELECT a.*, i.manufacturer_model, i.category FROM assets a
+    JOIN equipment_items i ON i.id = a.equipment_item_id CROSS JOIN params p
    WHERE p.org_id IS NULL OR a.organization_id = p.org_id
 ), lines AS (
   SELECT l.organization_id, l.parent_id AS invoice_id, l.id AS line_id, l.tax_treatment, l.description,

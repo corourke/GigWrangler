@@ -16,6 +16,7 @@
  */
 import { toCsv } from './csv';
 import type { Tables } from './supabase/database.types';
+import type { DbAsset } from './supabase/types';
 import { calculateMileageAmount } from './financials.utils';
 import { getDiscrepancy } from '../components/financials/purchases/reconciliation';
 import {
@@ -186,7 +187,7 @@ export function scheduleCCsv(r: ScheduleCSummary, line13?: Line13): string {
 // ---- Needs attention ---------------------------------------------------------------
 
 /** Equipment, as loaded by services/taxReport.service: columns of `assets` (B20). */
-export type ReportAsset = Pick<Tables<'assets'>,
+export type ReportAsset = Pick<DbAsset,
   'id' | 'manufacturer_model' | 'description' | 'category' | 'acquisition_date' | 'item_cost' | 'status'
   | 'retired_on' | 'recovery_period' | 'purchase_line_id'>
   /** written_off_from: the lot a written-off piece was split off (#185), set only by write_off_pieces. */

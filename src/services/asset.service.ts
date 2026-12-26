@@ -7,11 +7,38 @@ import { ITEM_EMBED, withItemFields } from '../utils/equipmentItems';
 import { getEntityActivity } from './activityLog.service';
 import { writeActivity, actorNameOf } from './writeActivity';
 
+// A record's own fields. Name, category, type and insurance class are its item's (#529), logged with the item.
 const ASSET_TRACKED_FIELDS = [
-  'manufacturer_model', 'serial_number', 'category', 'type',
+  'serial_number',
   'description', 'vendor', 'item_price', 'item_cost', 'replacement_value',
   'acquisition_date', 'retired_on', 'tag_number',
 ] as const;
+
+/**
+ * A unit or lot has no category, name, type or insurance class of its own (#529): they are its item's, and the
+ * table has no such columns, so a write that names one is refused. Whatever a caller hands in (a form's whole
+ * state, a spread record, a read-back with the item embedded) is cleaned here, so none can reach the table.
+ */
+const NOT_RECORD_COLUMNS = ['category', 'manufacturer_model', 'type', 'insurance_class', 'item_notes', 'item'] as const;
+function recordColumnsOnly<T extends Record<string, any>>(row: T): T {
+  const out: Record<string, any> = { ...row };
+  for (const k of NOT_RECORD_COLUMNS) delete out[k];
+  return out as T;
+}
+
+/** What the activity log names a record by: its item's name and category (the record has neither of its own, #529). */
+async function itemLabels(supabase: any, itemIds: (string | null | undefined)[]): Promise<Map<string, { model: string; category: string }>> {
+  const ids = [...new Set(itemIds.filter((id): id is string => !!id))];
+  const out = new Map<string, { model: string; category: string }>();
+  if (ids.length === 0) return out;
+  try {
+    const { data } = await (supabase.from('equipment_items') as any).select('id, manufacturer_model, category').in('id', ids);
+    for (const i of (data ?? []) as { id: string; manufacturer_model: string | null; category: string | null }[]) {
+      out.set(i.id, { model: i.manufacturer_model ?? '', category: i.category ?? '' });
+    }
+  } catch (e) { console.error('Could not read the item for the activity log:', e); }
+  return out;
+}
 
 /**
  * Fetch assets for an organization
@@ -198,7 +225,7 @@ export async function createAssets(rows: Partial<DbAsset>[]): Promise<DbAsset[]>
     const user = await getCurrentUser();
     const supabase = getSupabase();
     const { data, error } = await (supabase.from('assets') as any)
-      .insert(rows.map((r) => ({ ...r, created_by: user.id, updated_by: user.id })))
+      .insert(rows.map((r) => ({ ...recordColumnsOnly(r), created_by: user.id, updated_by: user.id })))
       .select();
     if (error) throw error;
     const saved = (data ?? []) as DbAsset[];
@@ -206,7 +233,9 @@ export async function createAssets(rows: Partial<DbAsset>[]): Promise<DbAsset[]>
     try {
       const actorDisplayName = actorNameOf(user);
       const { data: orgRow } = await (supabase.from('organizations') as any).select('name').eq('id', saved[0]?.organization_id).single();
+      const labels = await itemLabels(supabase, saved.map((a) => a.equipment_item_id));
       for (const a of saved) {
+        const label = labels.get(a.equipment_item_id ?? '');
         await writeActivity({
           organization_id: a.organization_id,
           event_type: 'asset.created',
@@ -215,7 +244,7 @@ export async function createAssets(rows: Partial<DbAsset>[]): Promise<DbAsset[]>
           gig_id: null,
           actor_display_name: actorDisplayName,
           actor_org_name: (orgRow as any)?.name ?? '',
-          context: { asset_model: a.manufacturer_model ?? '', category: a.category ?? '' },
+          context: { asset_model: label?.model ?? '', category: label?.category ?? '' },
         });
       }
     } catch (e) {
@@ -233,7 +262,7 @@ export async function createAsset(assetData: Partial<DbAsset> & { cost?: number 
     const supabase = getSupabase();
 
     // Handle legacy 'cost' field mapping
-    const finalData = { ...assetData };
+    const finalData = recordColumnsOnly({ ...assetData });
     if (finalData.cost !== undefined && finalData.item_cost === undefined) {
       finalData.item_cost = finalData.cost;
       delete finalData.cost;
@@ -254,6 +283,7 @@ export async function createAsset(assetData: Partial<DbAsset> & { cost?: number 
       const actorDisplayName = actorNameOf(user);
       const { data: orgRow } = await (supabase.from('organizations') as any).select('name').eq('id', data.organization_id).single();
       const actorOrgName = (orgRow as any)?.name ?? '';
+      const label = (await itemLabels(supabase, [data.equipment_item_id])).get(data.equipment_item_id ?? '');
 
       await writeActivity({
         organization_id: data.organization_id,
@@ -263,7 +293,7 @@ export async function createAsset(assetData: Partial<DbAsset> & { cost?: number 
         gig_id: null,
         actor_display_name: actorDisplayName,
         actor_org_name: actorOrgName,
-        context: { asset_model: data.manufacturer_model ?? '', category: data.category ?? '' },
+        context: { asset_model: label?.model ?? '', category: label?.category ?? '' },
       });
     } catch (e) {
       console.error('Activity log failed:', e);
@@ -284,12 +314,14 @@ export async function updateAsset(assetId: string, assetData: Partial<DbAsset> &
     const supabase = getSupabase();
 
     // 1. Pre-fetch for diffing and actor info
-    const { data: assetRow } = await (supabase.from('assets') as any)
-      .select('*, organization:organizations(name)')
+    const { data: fetchedRow } = await (supabase.from('assets') as any)
+      .select(`*, organization:organizations(name), ${ITEM_EMBED}`)
       .eq('id', assetId)
       .single();
     
-    if (!assetRow) throw new Error('Asset not found');
+    if (!fetchedRow) throw new Error('Asset not found');
+    // Name and category are the item's; withItemFields reads them back as the record used to carry them.
+    const assetRow = withItemFields(fetchedRow);
 
     const actorDisplayName = actorNameOf(user);
     const actorOrgName = (assetRow as any).organization?.name ?? '';
@@ -319,7 +351,7 @@ export async function updateAsset(assetId: string, assetData: Partial<DbAsset> &
     }
 
     // Handle legacy 'cost' field mapping
-    const finalData = { ...assetData };
+    const finalData = recordColumnsOnly({ ...assetData });
     if (finalData.cost !== undefined && finalData.item_cost === undefined) {
       finalData.item_cost = finalData.cost;
       delete finalData.cost;
@@ -470,6 +502,7 @@ export async function logAssetSaved(before: Record<string, any>, after: Record<s
   try {
     const user = await getCurrentUser();
     const { data: org } = await (getSupabase().from('organizations') as any).select('name').eq('id', after.organization_id).maybeSingle();
+    const label = (await itemLabels(getSupabase(), [before.equipment_item_id ?? after.equipment_item_id])).get(before.equipment_item_id ?? after.equipment_item_id ?? '');
     await writeActivity({
       organization_id: after.organization_id,
       event_type: 'asset.updated',
@@ -478,7 +511,7 @@ export async function logAssetSaved(before: Record<string, any>, after: Record<s
       gig_id: null,
       actor_display_name: actorNameOf(user),
       actor_org_name: (org as any)?.name ?? '',
-      context: { asset_model: before.manufacturer_model ?? '', category: before.category ?? '', field_changes },
+      context: { asset_model: label?.model ?? '', category: label?.category ?? '', field_changes },
     });
   } catch (e) { console.error('Activity log failed:', e); }
 }
