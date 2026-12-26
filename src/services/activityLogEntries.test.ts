@@ -86,7 +86,14 @@ beforeEach(() => {
   vi.mocked(logActivity).mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  routes = { 'organizations.select': orgRoute };
+  routes = {
+    'organizations.select': orgRoute,
+    // A record has no name or category of its own (#529): the log reads them from its item.
+    'equipment_items.select': ok([
+      { id: 'item-1', manufacturer_model: 'Shure SM58', category: 'Audio' },
+      { id: 'item-2', manufacturer_model: 'Shure SM57', category: '' },
+    ]),
+  };
   rpcs = {};
   const supabase = makeClient();
   vi.mocked(createClient).mockReturnValue(supabase as any);
@@ -106,10 +113,9 @@ const GIG_CTX = { organization_id: 'o1', actor_display_name: 'Sam Ruiz', actor_o
 const assetRow = (over: Record<string, any> = {}) => ({
   id: 'a1',
   organization_id: 'o1',
-  manufacturer_model: 'Shure SM58',
+  equipment_item_id: 'item-1',
+  item: { manufacturer_model: 'Shure SM58', category: 'Audio', type: 'Microphone', description: null, insurance_class: null },
   serial_number: 'SN-1',
-  category: 'Audio',
-  type: 'Microphone',
   description: null,
   vendor: 'Sweetwater',
   item_price: 99,
@@ -139,8 +145,8 @@ describe('asset activity entries', () => {
   it('createAssets logs asset.created per saved unit', async () => {
     routes['assets.insert'] = q => ok(q.payload.map((r: any, i: number) => ({ id: `a${i + 1}`, ...r })));
     await createAssets([
-      { organization_id: 'o1', manufacturer_model: 'Shure SM58', category: 'Audio' },
-      { organization_id: 'o1', manufacturer_model: 'Shure SM57' },
+      { organization_id: 'o1', equipment_item_id: 'item-1' },
+      { organization_id: 'o1', equipment_item_id: 'item-2' },
     ] as any);
     expect(logged()).toMatchInlineSnapshot(`
       [
@@ -152,7 +158,7 @@ describe('asset activity entries', () => {
 
   it('createAsset logs asset.created', async () => {
     routes['assets.insert'] = q => ok({ id: 'a1', ...q.payload });
-    await createAsset({ organization_id: 'o1', manufacturer_model: 'Shure SM58', category: 'Audio' } as any);
+    await createAsset({ organization_id: 'o1', equipment_item_id: 'item-1' } as any);
     expect(logged()).toMatchInlineSnapshot(`
       [
         "{"organization_id":"o1","event_type":"asset.created","entity_type":"asset","entity_id":"a1","gig_id":null,"context":{"context_version":1,"actor_display_name":"Sam Ruiz","actor_org_name":"Acme Audio","asset_model":"Shure SM58","category":"Audio"}}",
@@ -170,13 +176,13 @@ describe('asset activity entries', () => {
     `);
   });
 
-  it('updateAsset genuine field change (manufacturer_model A -> B) logs asset.updated', async () => {
-    routes['assets.select'] = ok(assetRow({ manufacturer_model: 'A' }));
-    routes['assets.update'] = q => ok(savedRow(assetRow({ manufacturer_model: 'A' }), q.payload));
-    await updateAsset('a1', { manufacturer_model: 'B' } as any);
+  it('updateAsset genuine field change (vendor A -> B) logs asset.updated', async () => {
+    routes['assets.select'] = ok(assetRow({ vendor: 'A' }));
+    routes['assets.update'] = q => ok(savedRow(assetRow({ vendor: 'A' }), q.payload));
+    await updateAsset('a1', { vendor: 'B' } as any);
     expect(logged()).toMatchInlineSnapshot(`
       [
-        "{"organization_id":"o1","event_type":"asset.updated","entity_type":"asset","entity_id":"a1","gig_id":null,"context":{"context_version":1,"actor_display_name":"Sam Ruiz","actor_org_name":"Acme Audio","asset_model":"A","category":"Audio","field_changes":[{"field":"manufacturer_model","from":"A","to":"B"}]}}",
+        "{"organization_id":"o1","event_type":"asset.updated","entity_type":"asset","entity_id":"a1","gig_id":null,"context":{"context_version":1,"actor_display_name":"Sam Ruiz","actor_org_name":"Acme Audio","asset_model":"Shure SM58","category":"Audio","field_changes":[{"field":"vendor","from":"A","to":"B"}]}}",
       ]
     `);
   });
