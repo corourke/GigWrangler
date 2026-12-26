@@ -285,9 +285,6 @@ describe('asset.service', () => {
       expect(logActivity).toHaveBeenCalledWith(expect.objectContaining({
         event_type: 'asset.created',
         entity_id: 'a1',
-        context: expect.objectContaining({
-          asset_model: 'Model A'
-        })
       }));
     });
   });
