@@ -11,21 +11,19 @@ type SyncHandler = (payload: any) => Promise<void>;
 
 const syncHandlers: Record<string, SyncHandler> = {};
 
+// Something added at pack-out on its own has no kit (kit_id null), and a unit or lot may have no item: those
+// are asked as IS NULL. `kit_id=eq.null` is refused by the database (not a uuid), so the change never synced.
 const getLatestTrackingQuery = (payload: any) => {
   let query = supabase
     .from('inventory_tracking')
     .select('id, scanned_at, created_at, status, scanned_by, notes')
     .eq('gig_id', payload.gig_id)
-    .eq('kit_id', payload.kit_id)
     .order('scanned_at', { ascending: false })
     .order('created_at', { ascending: false })
     .limit(1);
 
-  if (payload.asset_id) {
-    query = query.eq('asset_id', payload.asset_id);
-  } else {
-    query = query.is('asset_id', null);
-  }
+  query = payload.kit_id ? query.eq('kit_id', payload.kit_id) : query.is('kit_id', null);
+  query = payload.asset_id ? query.eq('asset_id', payload.asset_id) : query.is('asset_id', null);
 
   return query;
 };
@@ -198,6 +196,8 @@ registerSyncHandler('KIT_ASSIGNMENT_ADD', async (payload: any) => {
 // the gig (rows queued before this sync first, so they go too). A removal that's refused, or
 // deletes nothing, keeps the rows: the next fetch shows the kit again.
 registerSyncHandler('KIT_ASSIGNMENT_REMOVE', async (payload: any) => {
+  // No kit named: nothing to remove (and `kit_id=eq.null` would only be refused).
+  if (!payload.kit_id) return;
   const { data: removed, error } = await (supabase.from('gig_kit_assignments') as any)
     .delete()
     .eq('organization_id', payload.organization_id)
