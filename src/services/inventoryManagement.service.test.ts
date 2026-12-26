@@ -957,7 +957,7 @@ describe('inventoryManagement.service', () => {
     };
     const scan = (asset_id: string, item: string, over: Record<string, unknown> = {}) => ({
       id: `t-${asset_id}`, gig_id: 'gig-1', kit_id: 'kit-1', asset_id, status: 'Checked Out', quantity: 1, scanned_at: '2026-10-09T10:00:00Z',
-      created_at: '2026-10-09T10:00:00Z', asset: { equipment_item_id: item, tag_number: null, serial_number: null, manufacturer_model: 'x' }, ...over,
+      created_at: '2026-10-09T10:00:00Z', asset: { equipment_item_id: item, tag_number: null, serial_number: null, item: { manufacturer_model: 'x' } }, ...over,
     });
 
     it('an "any" line of a tagged item lists the units packed for it (#185)', async () => {
@@ -971,8 +971,8 @@ describe('inventoryManagement.service', () => {
           { equipment_item_id: 'item-xlr', tag_number: 'OLD-1', status: 'Disposed', retired_on: '2025-01-01' },
         ], error: null },
         inventory_tracking: { data: [
-          scan('k1', 'item-k12', { location: 'Staging Area', asset: { equipment_item_id: 'item-k12', tag_number: 'DSL-0101', serial_number: 'S1', manufacturer_model: 'QSC K12.2' } }),
-          scan('k3', 'item-k12', { status: 'In Warehouse', asset: { equipment_item_id: 'item-k12', tag_number: 'DSL-0103', serial_number: null, manufacturer_model: 'QSC K12.2' } }),
+          scan('k1', 'item-k12', { location: 'Staging Area', asset: { equipment_item_id: 'item-k12', tag_number: 'DSL-0101', serial_number: 'S1', item: { manufacturer_model: 'QSC K12.2' } } }),
+          scan('k3', 'item-k12', { status: 'In Warehouse', asset: { equipment_item_id: 'item-k12', tag_number: 'DSL-0103', serial_number: null, item: { manufacturer_model: 'QSC K12.2' } } }),
           scan('cables', 'item-xlr', { quantity: 7 }),
           scan('stands', 'item-stand', { quantity: 2 }),
         ], error: null },
@@ -1006,12 +1006,32 @@ describe('inventoryManagement.service', () => {
       expect(rows.find((r) => r.item_id === 'item-k12')?.in_maintenance ?? 0).toBe(0);
     });
 
+    // The tracking rows embed their record, and a record has no name of its own: the name comes through its item.
+    // (The database refused the old select once the column was dropped, and the gig showed no kits.)
+    it('reads each tracked record\'s name through its item, never as a column of the record', async () => {
+      const { getPackingListReport } = await import('./inventoryManagement.service');
+      anyKit({ ...base, inventory_tracking: { data: [scan('cables', 'item-xlr', { quantity: 7 })], error: null } });
+      await getPackingListReport('org-1', 'gig-1');
+      const selects: string[] = [];
+      mockSupabase.from.mock.calls.forEach((call: any[], i: number) => {
+        if (call[0] !== 'inventory_tracking') return;
+        for (const c of mockSupabase.from.mock.results[i].value.select.mock.calls) selects.push(String(c[0]));
+      });
+      const withRecord = selects.filter((q) => /asset:asset_id\(/.test(q));
+      expect(withRecord.length).toBeGreaterThan(0);
+      for (const q of withRecord) {
+        expect(q).toContain('item:equipment_items(manufacturer_model)');
+        // What is left outside the item's own embed names none of the dropped columns.
+        expect(q.replace(/item:equipment_items\([^)]*\)/g, '')).not.toMatch(/\b(manufacturer_model|category|insurance_class|type)\b/);
+      }
+    });
+
     // #185 PR 2: what was added at pack-out. A kit added there is flagged; units and lots added
     // on their own (no-kit rows) are one group, "Added at pack-out", after the kits.
     it('lists what was added at pack-out', async () => {
       const { getPackingListReport } = await import('./inventoryManagement.service');
-      const pd20 = { equipment_item_id: 'item-pd20', tag_number: 'DSL-0211', serial_number: null, manufacturer_model: 'PD-20', quantity: 1, status: 'Active', retired_on: null };
-      const trio = { equipment_item_id: 'item-trio', tag_number: null, serial_number: null, manufacturer_model: 'Intimidator Trio', quantity: 8, status: 'Active', retired_on: null };
+      const pd20 = { equipment_item_id: 'item-pd20', tag_number: 'DSL-0211', serial_number: null, item: { manufacturer_model: 'PD-20' }, quantity: 1, status: 'Active', retired_on: null };
+      const trio = { equipment_item_id: 'item-trio', tag_number: null, serial_number: null, item: { manufacturer_model: 'Intimidator Trio' }, quantity: 8, status: 'Active', retired_on: null };
       anyKit({
         ...base,
         gig_kit_assignments: { data: [{ kit_id: 'kit-1', added_at_pack_out: true, kit: { id: 'kit-1', name: 'Main PA', is_container: false, tag_number: null, organization_id: 'org-1' } }], error: null },
