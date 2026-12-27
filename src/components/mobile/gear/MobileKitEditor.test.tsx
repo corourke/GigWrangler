@@ -25,7 +25,7 @@ const kitRow = {
   id: 'k1', organization_id: 'org-1', name: 'FOH Rack', category: 'Audio', is_container: false, tag_number: null, description: '', tags: [], rental_value: null,
   kit_components: [
     { id: 'c1', quantity: 2, asset_id: null, equipment_item_id: 'i1', child_kit_id: null, item: { id: 'i1', manufacturer_model: 'XLR Cable', category: 'Audio' } },
-    { id: 'c2', quantity: 3, asset_id: 'a5', equipment_item_id: null, child_kit_id: null, asset: { id: 'a5', manufacturer_model: 'Gaffer tape', quantity: 5, quick_added: true, status: 'Active' } },
+    { id: 'c2', quantity: 3, asset_id: 'a5', equipment_item_id: null, child_kit_id: null, asset: { id: 'a5', manufacturer_model: 'Gaffer tape', quantity: 5, status: 'Active' } },
   ],
 };
 let saveKit: any; let reload: any;
@@ -132,13 +132,6 @@ describe('MobileKitEditor', () => {
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('nope'));
       expect(onOpenKit).not.toHaveBeenCalled();
     });
-  });
-
-  it('marks a quick-added line "Needs details" with where to add the cost', async () => {
-    setup();
-    await screen.findByDisplayValue('FOH Rack');
-    expect(screen.getAllByText('Needs details')).toHaveLength(1);
-    expect(screen.getByText('Add the cost on a computer')).toBeInTheDocument();
   });
 
   it('removes a line, and saves only what changed with the lines it loaded', async () => {

@@ -32,8 +32,6 @@ const lineName = (row: KitComponentRow) =>
 
 const lineLabel = (row: KitComponentRow) => `${row.quantity} × ${lineName(row)}`;
 
-const needsDetails = (row: KitComponentRow) => !!(row.asset as { quick_added?: boolean } | undefined)?.quick_added;
-
 /** A phone-sized kit editor: the same kit services and save as the desktop editor, with the live-kit banner and Move to kit. */
 export default function MobileKitEditor({ organization, kitId, onBack, onOpenKit }: Props) {
   const [name, setName] = useState('');
@@ -264,9 +262,6 @@ export default function MobileKitEditor({ organization, kitId, onBack, onOpenKit
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{n}</p>
                     {avail && <p className="truncate text-xs text-muted-foreground">{avail.text}</p>}
-                    {needsDetails(r) && (
-                      <p className="text-xs text-amber-700"><span className="font-medium">Needs details</span><br />Add the cost on a computer</p>
-                    )}
                   </div>
                   {!r.child_kit_id && (
                     <Input

@@ -14,7 +14,6 @@ import { cn } from './ui/utils';
 import { EditSaveStatus } from './gig/edit/GigEditParts';
 import { KindPill, StatusBadge } from './equipment/ItemsTable';
 import { TrackingStatusBadge } from './inventory/TrackingStatusBadge';
-import NeedsDetailsBadge from './equipment/NeedsDetailsBadge';
 import { deleteEquipmentItem, type ItemFields } from '../services/equipmentItem.service';
 import { invalidateAfterItemChange, queryKeys } from '../lib/queryKeys';
 import { useItemDetailData } from './equipment/useItemDetailData';
@@ -348,12 +347,7 @@ export default function ItemDetailScreen({
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap font-mono text-[13px] text-gray-700">{r.serial_number || <span className="text-muted-foreground">—</span>}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{r.quantity ?? 1}</td>
-                        <td className="px-3 py-2">
-                          <span className="inline-flex flex-wrap items-center gap-2">
-                            <StatusBadge status={r.status} />
-                            {r.quick_added && <NeedsDetailsBadge />}
-                          </span>
-                        </td>
+                        <td className="px-3 py-2"><StatusBadge status={r.status} /></td>
                         <td className="px-3 py-2">
                           {t ? (
                             <span className="inline-flex items-center gap-2 whitespace-nowrap">
