@@ -145,3 +145,28 @@ VALUES (rls_test.u('inv_q'), rls_test.u('org_a'), NULL, 'header', '2026-01-15', 
 SELECT rls_test.as_user('a_manager');
 SELECT rls_test.expect('Linking it to a purchase clears it too', rls_test.run('a_manager', format('UPDATE assets SET purchase_id = %L WHERE id = %L', rls_test.u('inv_q'), rls_test.u('lot_q'))), 1);
 SELECT rls_test.expect('...cleared', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_q') AND NOT quick_added), 1);
+
+-- 10. Quick Add: one regular item and one lot of the quantity, flagged, in one step ------------------------------------
+CREATE FUNCTION rls_test.quick(p_user text, p_name text, p_category text, p_qty int) RETURNS int LANGUAGE sql AS $$
+  SELECT rls_test.run(p_user, format('SELECT public.quick_add_equipment(%L, %L, %L, %s)', rls_test.u('org_a'), p_name, p_category, p_qty)) $$;
+SELECT rls_test.expect('Staff can''t Quick Add', rls_test.quick('a_staff', 'Gaffer tape', 'Staging', 2), -1);
+SELECT rls_test.expect('A Viewer can''t', rls_test.quick('a_viewer', 'Gaffer tape', 'Staging', 2), -1);
+SELECT rls_test.expect('Another organization''s Admin can''t', rls_test.quick('b_admin', 'Gaffer tape', 'Staging', 2), -1);
+SELECT rls_test.expect('A blank name is refused', rls_test.quick('a_admin', '   ', 'Staging', 2), -1);
+SELECT rls_test.expect('A blank category is refused (there is no default)', rls_test.quick('a_admin', 'Gaffer tape', ' ', 2), -1);
+SELECT rls_test.expect('Zero is refused', rls_test.quick('a_admin', 'Gaffer tape', 'Staging', 0), -1);
+SELECT rls_test.expect('Nothing was made by the refused calls', (SELECT count(*)::int FROM assets WHERE quick_added AND id <> rls_test.u('lot_q')), 0);
+SELECT rls_test.expect('An Admin can', rls_test.quick('a_admin', ' Gaffer  tape ', 'Staging', 3), 1);
+SELECT rls_test.expect('One lot of 3, no serial or tag, flagged, today, in service, with no money',
+  (SELECT count(*)::int FROM assets a JOIN equipment_items i ON i.id = a.equipment_item_id
+    WHERE a.quick_added AND a.quantity = 3 AND a.serial_number IS NULL AND a.tag_number IS NULL AND a.status = 'Active'
+      AND a.acquisition_date = current_date AND a.item_cost IS NULL AND a.replacement_value IS NULL AND NOT a.insurance_policy_added
+      AND a.purchase_id IS NULL AND a.purchase_line_id IS NULL AND i.manufacturer_model = 'Gaffer tape' AND i.category = 'Staging'), 1);
+SELECT rls_test.expect('The same name and category again reuses the item and adds another lot',
+  (SELECT count(*)::int FROM (SELECT public.quick_add_equipment(rls_test.u('org_a'), 'GAFFER TAPE', 'staging', 2) r) s WHERE (r->>'reused')::boolean), 1);
+SELECT rls_test.expect('...one item, two lots', (SELECT count(*)::int FROM assets a JOIN equipment_items i ON i.id = a.equipment_item_id WHERE i.manufacturer_model = 'Gaffer tape' AND a.quick_added), 2);
+SELECT rls_test.expect('...and the first time it was not reused',
+  (SELECT count(*)::int FROM (SELECT public.quick_add_equipment(rls_test.u('org_a'), 'Cable ramp', 'Staging', 1) r) s WHERE NOT (r->>'reused')::boolean), 1);
+SELECT rls_test.expect('Only signed-in users can call quick_add_equipment',
+  (SELECT count(*)::int FROM information_schema.routine_privileges
+    WHERE routine_name = 'quick_add_equipment' AND grantee IN ('PUBLIC', 'anon') AND privilege_type = 'EXECUTE'), 0);
