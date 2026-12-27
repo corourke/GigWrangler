@@ -583,6 +583,7 @@ export const inventoryTrackingService = {
   async matchTag(tagNumber: string, organizationId: string) {
     const trimmed = tagNumber.trim();
 
+    // includes gig-loose kits: they carry no tag, so a scanned tag never finds one
     const { data: kits } = await supabase
       .from('kits')
       .select('id, name, tag_number, is_container')

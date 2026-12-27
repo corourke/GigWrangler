@@ -1,5 +1,5 @@
 import { handleApiError } from '../utils/api-error-utils';
-import { getCurrentUser, getSupabase, getRecord, deleteOne, listRecords } from './base/dataAccess';
+import { getCurrentUser, getSupabase, deleteOne, listRecords } from './base/dataAccess';
 import { computeFieldChanges } from '../utils/fieldChanges';
 import { sanitizeLikeInput } from '../utils/validation-utils';
 import { writeActivity, actorNameOf } from './writeActivity';
@@ -28,6 +28,7 @@ export async function getKits(organizationId: string, filters?: {
         )
       `)
       .eq('organization_id', organizationId)
+      .is('loose_for_gig_id', null)
       .order('name');
 
     if (filters?.category) {
@@ -54,6 +55,7 @@ export async function getKitOptions(organizationId: string): Promise<{ id: strin
     const { data, error } = await (supabase.from('kits') as any)
       .select('id, name')
       .eq('organization_id', organizationId)
+      .is('loose_for_gig_id', null)
       .order('name');
     if (error) throw error;
     return (data ?? []) as { id: string; name: string }[];
@@ -92,8 +94,11 @@ export async function addKitAssetLines(lines: { kit_id: string; asset_id: string
  * level — not the recursive flattened view, see getKitFlattenedContents).
  */
 export async function getKit(kitId: string) {
-  const kit = await getRecord<any>('kits', kitId, {
-    select: `
+  // The hidden per-gig kit is not opened here: it has no kit page.
+  let kit: any;
+  try {
+    const { data, error } = await (getSupabase().from('kits') as any)
+      .select(`
         *,
         kit_components!kit_assets_kit_id_fkey(
           id,
@@ -106,10 +111,15 @@ export async function getKit(kitId: string) {
           item:equipment_items(id, manufacturer_model, category, type),
           child_kit:kits!kit_components_child_kit_id_fkey(id, name, is_container, category, rental_value)
         )
-      `,
-    mode: 'single',
-    context: 'fetch kit',
-  });
+      `)
+      .eq('id', kitId)
+      .is('loose_for_gig_id', null)
+      .single();
+    if (error) throw error;
+    kit = data ?? null;
+  } catch (err) {
+    return handleApiError(err, 'fetch kit');
+  }
   return kit?.kit_components ? { ...kit, kit_components: kit.kit_components.map(withAssetItem) } : kit;
 }
 
@@ -126,6 +136,7 @@ export async function getDistinctKitValues(
       .from('kits')
       .select(field)
       .eq('organization_id', organizationId)
+      .is('loose_for_gig_id', null)
       .not(field, 'is', null);
 
     if (error) throw error;
@@ -265,6 +276,7 @@ export async function updateKit(kitId: string, kitData: {
     const { data: kitRow } = await (supabase.from('kits') as any)
       .select('*, organization:organizations(name)')
       .eq('id', kitId)
+      .is('loose_for_gig_id', null)
       .single();
 
     if (!kitRow) throw new Error('Kit not found');
@@ -349,6 +361,7 @@ export async function updateKit(kitId: string, kitData: {
                 context: { kit_name: kitName, asset_model: `any ${await itemModel(supabase, c.equipment_item_id)}` },
               });
             } else if (c.child_kit_id) {
+              // includes gig-loose kits: looked up by id, a kit this one already holds
               const { data: subKitRow } = await (supabase.from('kits') as any).select('name').eq('id', c.child_kit_id).single();
               await writeActivity({
                 organization_id: organizationId,
@@ -405,6 +418,7 @@ export async function updateKit(kitId: string, kitData: {
                 context: { kit_name: kitName, asset_model: `any ${await itemModel(supabase, component.equipment_item_id)}`, quantity: component.quantity },
               });
             } else if (component.child_kit_id) {
+              // includes gig-loose kits: looked up by id, a kit this one already holds
               const { data: subKitRow } = await (supabase.from('kits') as any).select('name').eq('id', component.child_kit_id).single();
               await writeActivity({
                 organization_id: organizationId,
@@ -647,6 +661,7 @@ export async function getKitHierarchyTree(kitId: string): Promise<{
     if (edges.length === 0) return [];
 
     const childKitIds = Array.from(new Set(edges.map((e: any) => e.child_kit_id)));
+    // includes gig-loose kits: names of kits found by id in a hierarchy
     const { data: childKits, error: kitsError } = await supabase
       .from('kits')
       .select('id, name')
@@ -722,6 +737,7 @@ export async function getKitComponentTree(kitId: string): Promise<KitComponentTr
     const allKitIds = Array.from(new Set([kitId, ...edges.map((e) => e.child_kit_id)]));
 
     const [{ data: kitsData, error: kitsError }, { data: componentRows, error: componentsError }] = await Promise.all([
+      // includes gig-loose kits: looked up by id, a kit this one already holds
       supabase.from('kits').select('id, name, category, is_container, tag_number').in('id', allKitIds),
       supabase.from('kit_components').select(`kit_id, asset_id, child_kit_id, equipment_item_id, quantity, asset:assets(*, ${ITEM_EMBED}), item:equipment_items(id, manufacturer_model, category, type)`).in('kit_id', allKitIds),
     ]);

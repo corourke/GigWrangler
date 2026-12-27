@@ -82,7 +82,7 @@ export function registerGigs(app: App) {
       : { totalAssetValue: 0, totalInsuredValue: 0 };
     const { ownedItems, ownedPieces } = equipment;
 
-    const { data: kits, error: kitsError } = await supabaseAdmin.from('kits').select('rental_value').eq('organization_id', orgId);
+    const { data: kits, error: kitsError } = await supabaseAdmin.from('kits').select('rental_value').eq('organization_id', orgId).is('loose_for_gig_id', null);
     if (kitsError) {
       log('error', 'dashboard.kits_fetch_failed', { err: kitsError });
       return c.json({ error: kitsError.message }, 500);

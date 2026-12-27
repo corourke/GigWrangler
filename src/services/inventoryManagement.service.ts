@@ -201,6 +201,7 @@ export async function getActiveGigsWithTracking(organizationId: string): Promise
 
     const activeGigIds = gigs.map((g: any) => g.id);
 
+    // includes gig-loose kits: what is packed and tracked for the gig
     const { data: assignments, error: assignError } = await supabase
       .from('gig_kit_assignments')
       .select(`
@@ -636,6 +637,7 @@ export async function getManifestReport(
 export async function getPackingListReport(organizationId: string, gigId: string): Promise<PackingListRow[]> {
   const supabase = getSupabase();
   try {
+    // includes gig-loose kits: what is packed and tracked for the gig
     const { data: assignments, error: assignError } = await supabase
       .from('gig_kit_assignments')
       .select(`
@@ -1028,6 +1030,7 @@ export async function getKitTrackingSummary(
 ): Promise<Map<string, KitTrackingSummary>> {
   const supabase = getSupabase();
   try {
+    // includes gig-loose kits: what is packed and tracked for the gig
     const { data: kits, error: kitsError } = await supabase
       .from('kits')
       .select('id, is_container')
@@ -1117,6 +1120,7 @@ export async function getInventoryConflictFlags(organizationId: string): Promise
 
     if (gigsError) throw gigsError;
 
+    // includes gig-loose kits: what is packed and tracked for the gig
     const { data: kitAssignments, error: kitError } = await supabase
       .from('gig_kit_assignments')
       .select('gig_id, kit_id')

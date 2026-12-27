@@ -191,7 +191,7 @@ export type ReportAsset = Pick<DbAsset,
   'id' | 'manufacturer_model' | 'description' | 'category' | 'acquisition_date' | 'item_cost' | 'status'
   | 'retired_on' | 'recovery_period' | 'purchase_line_id'>
   /** written_off_from: the lot a written-off piece was split off (#185), set only by write_off_pieces. */
-  & Partial<Pick<Tables<'assets'>, 'quantity' | 'liquidation_amt' | 'serial_number' | 'tag_number' | 'equipment_item_id' | 'written_off_from'>>;
+  & Partial<Pick<Tables<'assets'>, 'quantity' | 'liquidation_amt' | 'serial_number' | 'tag_number' | 'equipment_item_id' | 'written_off_from' | 'quick_added'>>;
 
 /**
  * Pieces split off a lot when written off or disposed of (#185): the record says which lot (written_off_from),
@@ -289,8 +289,9 @@ export function buildNeedsAttentionReport(
 
   // 3. Equipment bought in the year whose cost is blank. A cost entered as $0 is confirmed: a free
   // item (Cameron, 11-03). Every path that makes equipment leaves an unknown cost blank, never $0.
+  // Equipment added from the phone (quick_added) is left out until its cost is entered, which clears the flag.
   const noCost: AttentionRow[] = assets
-    .filter(a => inYear(dayOf(a.acquisition_date), year) && a.item_cost == null && !isSplitOffPiece(a, assets))
+    .filter(a => inYear(dayOf(a.acquisition_date), year) && a.item_cost == null && !a.quick_added && !isSplitOffPiece(a, assets))
     .map(a => ({
       id: a.id, item: assetName(a), date: dayOf(a.acquisition_date)!,
       amount: null, problem: 'No cost', assetId: a.id,

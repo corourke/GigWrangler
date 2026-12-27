@@ -2,6 +2,7 @@ import { handleApiError } from '../utils/api-error-utils';
 import { ITEM_EMBED, withAssetItem } from '../utils/equipmentItems';
 import { UUID_REGEX } from '../utils/validation-utils';
 import { getCurrentUser, getSupabase, deleteOne, updateRecord, listRecords } from './base/dataAccess';
+import { withoutGigLooseAssignments } from '../utils/gigLooseKits';
 import type { DbGigKitAssignment } from '../utils/supabase/types';
 
 /**
@@ -75,6 +76,7 @@ export async function updateGigKitAssignments(gigId: string, organizationId: str
     const user = await getCurrentUser();
     const supabase = getSupabase();
 
+    // includes gig-loose kits: only ids the editor loaded (getGigKits leaves the hidden kit out) are ever deleted
     const { data: existingAssignments, error: fetchError } = await supabase
       .from('gig_kit_assignments')
       .select('id, kit_id')
@@ -131,6 +133,7 @@ export async function getGigKits(gigId: string, organizationId?: string) {
           tag_number,
           rental_value,
           organization_id,
+          loose_for_gig_id,
           kit_components!kit_assets_kit_id_fkey(
             quantity,
             notes,
@@ -145,7 +148,8 @@ export async function getGigKits(gigId: string, organizationId?: string) {
     order: { column: 'assigned_at', ascending: false },
     context: 'fetch gig kits',
   });
-  return assignments.map((a: any) => (a.kit?.kit_components
+  // The hidden per-gig kit has its own place in the app (the Gear tab); it is not one of the gig's kits.
+  return withoutGigLooseAssignments(assignments).map((a: any) => (a.kit?.kit_components
     ? { ...a, kit: { ...a.kit, kit_components: a.kit.kit_components.map(withAssetItem) } }
     : a));
 }

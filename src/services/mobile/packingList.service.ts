@@ -68,6 +68,7 @@ export const packingListService = {
   },
 
   async fetchGigPackingList(gigId: string) {
+    // includes gig-loose kits: the packing list shows what the gig really needs
     const { data: rawAssignments, error: kitError } = await supabase
       .from('gig_kit_assignments')
       .select('kit_id, notes, added_at_pack_out, assigned_by, kit:kits(id, name, tag_number, is_container)')
@@ -108,6 +109,7 @@ export const packingListService = {
 
     let descendantKits: any[] = [];
     if (newDescendantIds.length > 0) {
+      // includes gig-loose kits: kits found by id
       const { data, error } = await supabase
         .from('kits')
         .select('id, name, tag_number, is_container')

@@ -17,7 +17,7 @@ const NONE: KitNesting = { links: new Map(), names: new Map() };
 export async function getKitNesting(organizationId: string): Promise<KitNesting> {
   try {
     const supabase = getSupabase();
-    const kits = await (supabase.from('kits') as any).select('id, name').eq('organization_id', organizationId);
+    const kits = await (supabase.from('kits') as any).select('id, name').eq('organization_id', organizationId).is('loose_for_gig_id', null);
     if (kits.error) throw kits.error;
     const ids: string[] = (kits.data ?? []).map((k: { id: string }) => k.id);
     if (ids.length === 0) return NONE;

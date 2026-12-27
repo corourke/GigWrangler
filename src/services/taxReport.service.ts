@@ -63,7 +63,7 @@ export async function getTaxReportData(organizationId: string): Promise<TaxRepor
       return ((data ?? []) as { name: string }[]).map(r => r.name);
     })(),
     fetchAllPages<AssetWithItem>((from, to) => supabase.from('assets')
-      .select('id, item:equipment_items(manufacturer_model, description, category), acquisition_date, item_cost, status, retired_on, recovery_period, purchase_line_id, quantity, liquidation_amt, serial_number, tag_number, equipment_item_id, written_off_from')
+      .select('id, item:equipment_items(manufacturer_model, description, category), acquisition_date, item_cost, status, retired_on, recovery_period, purchase_line_id, quantity, liquidation_amt, serial_number, tag_number, equipment_item_id, written_off_from, quick_added')
       .eq('organization_id', organizationId)
       .order('id')
       .range(from, to)).then((rows) => rows.map(withItemFields) as unknown as ReportAsset[]),

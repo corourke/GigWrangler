@@ -42,6 +42,7 @@ export async function loadEquipmentNeeds(kitIds: readonly string[], organization
   let frontier = Array.from(new Set(kitIds)).filter((id) => !lines.has(id));
   for (let depth = 0; frontier.length && depth < MAX_DEPTH; depth++) {
     const [meta, rows] = await Promise.all([
+      // includes gig-loose kits: the gig's own loose items count toward what it needs
       (supabase.from('kits') as any).select('id, name, is_container, organization_id').in('id', frontier),
       (supabase.from('kit_components') as any).select('kit_id, asset_id, equipment_item_id, child_kit_id, quantity').in('kit_id', frontier),
     ]);
@@ -100,6 +101,7 @@ export async function loadEquipmentNeeds(kitIds: readonly string[], organization
 
 /** Pieces per item inside the organization's container kits, once for each record-to-item map. */
 async function containerPieces(supabase: any, organizationId: string, assetItems: readonly ReadonlyMap<string, string>[]) {
+  // includes gig-loose kits: they are never containers
   const { data: containers, error } = await supabase.from('kits').select('id').eq('organization_id', organizationId).eq('is_container', true);
   if (error) throw error;
   const ids: string[] = (containers ?? []).map((k: { id: string }) => k.id);

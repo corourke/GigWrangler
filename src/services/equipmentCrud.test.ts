@@ -83,6 +83,7 @@ const GIG_KITS_SELECT = [
   '          tag_number,',
   '          rental_value,',
   '          organization_id,',
+  '          loose_for_gig_id,',
   '          kit_components!kit_assets_kit_id_fkey(',
   '            quantity,',
   '            notes,',
@@ -141,7 +142,7 @@ describe('equipmentItem.getItem', () => {
 });
 
 describe('equipmentItem.getItemKitLines', () => {
-  const select = 'id, quantity, asset_id, equipment_item_id, kit:kits!kit_assets_kit_id_fkey(id, name, tag_number, is_container)';
+  const select = 'id, quantity, asset_id, equipment_item_id, kit:kits!kit_assets_kit_id_fkey(id, name, tag_number, is_container, loose_for_gig_id, gig:gigs!kits_loose_for_gig_id_fkey(title))';
   it('asks for "any" lines of the item or lines of its records', async () => {
     const calls = recordingClient({ data: [{ id: 'kc-1' }], error: null });
     await expect(getItemKitLines('i-1', ['a-1', 'a-2'])).resolves.toEqual([{ id: 'kc-1' }]);
@@ -207,7 +208,7 @@ describe('kit.getKit', () => {
   it('reads one kit with its direct components, as a single row', async () => {
     const calls = recordingClient({ data: { id: 'k-1' }, error: null });
     await expect(getKit('k-1')).resolves.toEqual({ id: 'k-1' });
-    expect(calls).toEqual([['from', 'kits'], ['select', KIT_SELECT], ['eq', 'id', 'k-1'], ['single']]);
+    expect(calls).toEqual([['from', 'kits'], ['select', KIT_SELECT], ['eq', 'id', 'k-1'], ['is', 'loose_for_gig_id', null], ['single']]);
   });
   pinsErrors(() => getKit('k-1'), 'fetch kit');
 });

@@ -18,6 +18,7 @@ import { writeActivity, actorNameOf } from './writeActivity';
 import { toDateInTimeZone } from '../utils/dateUtils';
 import { summarizeMoney, moneyInBadge, type MoneyRow } from '../utils/moneyFlow';
 import { projectedStaffCost } from '../utils/rateEstimate';
+import { withoutGigLooseAssignments } from '../utils/gigLooseKits';
 
 // Kit-assignment operations live in gigKit.service.ts (Step 4 split); re-export
 // them here so existing `services/gig.service` imports keep working.
@@ -294,7 +295,7 @@ export async function getGig(gigId: string) {
             user:user_id(id, email, first_name, last_name, phone)
           )
         ),
-        kit_assignments:gig_kit_assignments(*),
+        kit_assignments:gig_kit_assignments(*, kit:kits(loose_for_gig_id)),
         financials:gig_financials(*)
       `,
   });
@@ -315,8 +316,12 @@ export async function getGig(gigId: string) {
     (a: any, b: any) => a.sort_order - b.sort_order || new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
   );
 
+  // The hidden per-gig kit is not one of the gig's kits (and a copy of the gig starts without it).
+  const kitAssignments = withoutGigLooseAssignments((gig.kit_assignments || []) as any[]).map(({ kit: _kit, ...a }: any) => a);
+
   return {
     ...gig,
+    kit_assignments: kitAssignments,
     tags: gig.tags ?? [],
     staff_slots: processedSlots,
     schedule_entries: sortedScheduleEntries,

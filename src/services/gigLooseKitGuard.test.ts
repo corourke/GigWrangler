@@ -49,7 +49,8 @@ export function undecidedKitReads(text: string): string[] {
       const written = /\.(insert|update|delete|upsert)\(/.exec(statement);
       if (written && !/\.select\(/.test(statement.slice(0, written.index))) continue;
       const above = lines.slice(Math.max(0, line - 3), line + 1).join('\n');
-      if (above.includes(MARKER)) continue;
+      // A marker above the statement covers the embeds inside it too.
+      if (above.includes(MARKER) || text.slice(text.lastIndexOf(';', m.index) + 1, m.index).includes(MARKER)) continue;
       out.push(`line ${line + 1}: ${lines[line].trim().slice(0, 110)}`);
     }
   }

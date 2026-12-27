@@ -16,7 +16,7 @@ vi.mock('../../utils/supabase/client', () => ({
     from: (table: string) => {
       const rows = () => tables.data[table] ?? []
       const chain: any = {
-        select: () => chain, eq: () => chain, order: () => chain,
+        select: () => chain, eq: () => chain, is: () => chain, order: () => chain,
         range: (from: number, to: number) => Promise.resolve({ data: rows().slice(from, to + 1), error: null }),
         then: (resolve: any, reject: any) => Promise.resolve({ data: rows(), error: null }).then(resolve, reject),
       }
