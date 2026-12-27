@@ -165,24 +165,24 @@ export const packingListService = {
     // including everything nested inside, container boundaries included.
     const { data: directRows, error: directError } = allKitIds.length > 0
       ? await supabase.from('kit_components')
-        .select(`kit_id, asset_id, equipment_item_id, quantity, asset:assets(*, ${ITEM_EMBED}), item:equipment_items(id, manufacturer_model)`)
+        .select(`id, kit_id, asset_id, equipment_item_id, quantity, asset:assets(*, ${ITEM_EMBED}), item:equipment_items(id, manufacturer_model)`)
         .in('kit_id', allKitIds)
       : { data: [], error: null };
     if (directError) throw directError;
 
     const directAssetsByKit = new Map<string, any[]>();
     // "Any" lines (#185): N of an item, packed from its units and lots.
-    const anyLinesByKit = new Map<string, { item_id: string; item_name: string; quantity: number }[]>();
+    const anyLinesByKit = new Map<string, { item_id: string; item_name: string; quantity: number; line_id?: string }[]>();
     for (const row of (directRows || []) as any[]) {
       if (!row.asset_id && row.equipment_item_id) {
         const lines = anyLinesByKit.get(row.kit_id) ?? [];
-        lines.push({ item_id: row.equipment_item_id, item_name: row.item?.manufacturer_model ?? 'Unknown item', quantity: Number(row.quantity ?? 1) || 1 });
+        lines.push({ item_id: row.equipment_item_id, item_name: row.item?.manufacturer_model ?? 'Unknown item', quantity: Number(row.quantity ?? 1) || 1, line_id: row.id });
         anyLinesByKit.set(row.kit_id, lines);
         continue;
       }
       if (!row.asset_id) continue; // a sub-kit component, not an asset — it gets its own row via hierarchy_edges instead
       const list = directAssetsByKit.get(row.kit_id) ?? [];
-      list.push({ asset_id: row.asset_id, quantity: row.quantity, asset: row.asset ? withItemFields(row.asset) : null });
+      list.push({ asset_id: row.asset_id, quantity: row.quantity, line_id: row.id, asset: row.asset ? withItemFields(row.asset) : null });
       directAssetsByKit.set(row.kit_id, list);
     }
 

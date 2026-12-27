@@ -51,6 +51,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
+import { duplicatedGigMessage } from '../utils/duplicateGigMessage';
 import { toast } from 'sonner';
 import { Organization, User, UserRole, GigStatus, Gig } from '../utils/supabase/types';
 import { isGigPast } from '../utils/gigTimeframe';
@@ -233,8 +234,8 @@ export default function GigListScreen({
 
   const handleGigDuplicate = useCallback(async (gigId: string) => {
     try {
-      await duplicateGig(gigId);
-      toast.success('Gig duplicated successfully');
+      const copy = await duplicateGig(gigId);
+      toast.success(duplicatedGigMessage('Gig duplicated successfully', copy));
       void afterListChange();
     } catch (err: any) {
       console.error('Error duplicating gig:', err);

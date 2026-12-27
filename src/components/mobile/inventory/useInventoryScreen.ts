@@ -9,7 +9,7 @@ import { NOT_RETURNED_STATUS, RETURNED_STATUS, SCANNING_MODES, ScanningMode } fr
 import { writeOffPieces } from '../../../services/writeOff.service';
 import { orgIndexService, type IndexKit, type IndexRecord } from '../../../services/mobile/orgIndex.service';
 import { additionWarnings, type Addition } from '../../../services/conflictDetection.service';
-import { isStaffOrAbove } from '../../../utils/permissions';
+import { canManage, isStaffOrAbove } from '../../../utils/permissions';
 import { inventoryTrackingService } from '../../../services/mobile/inventoryTracking.service';
 import { recordKind } from '../../../utils/equipmentItems';
 import { toast } from 'sonner';
@@ -38,6 +38,9 @@ export function useInventoryScreen(gigId: string | null) {
     .some((p: any) => p.organization_id === selectedOrganization?.id && p.inactive);
   const canRemoveAdded = !!selectedMode.allowsAdHoc && isStaffOrAbove(userRole);
   const canAddHere = canRemoveAdded && !orgInactive;
+  // Edit List (Stage 3): the gig's planned kits and loose items. Admins and Managers, on a gig the organization is active on.
+  const [editListOpen, setEditListOpen] = useState(false);
+  const canEditList = canManage(userRole) && !orgInactive;
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedKits, setExpandedKits] = useState<Set<string>>(new Set());
@@ -857,6 +860,9 @@ export function useInventoryScreen(gigId: string | null) {
     orgInactive,
     canRemoveAdded,
     canAddHere,
+    editListOpen,
+    setEditListOpen,
+    canEditList,
     loadPackingList,
     toggleKit,
     maintenanceFieldsFor,

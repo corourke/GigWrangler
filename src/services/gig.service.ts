@@ -772,7 +772,17 @@ export async function duplicateGig(gigId: string, newTitle?: string) {
     if (notCopied.length > 0) {
       throw new Error(`The gig was copied, but these parts couldn't be: ${notCopied.join('; ')}. Add them on the copy.`);
     }
-    return duplicatedGig;
+    // A copy starts without the original's loose items; the caller says so when the original had some. A failed read says nothing.
+    let looseItemsNotCopied = false;
+    try {
+      // includes gig-loose kits: the original's own hidden kit
+      const { data: hidden } = await supabase.from('kits').select('id, lines:kit_components(id)')
+        .eq('organization_id', primaryOrgId).eq('loose_for_gig_id', gigId).maybeSingle();
+      looseItemsNotCopied = ((hidden as any)?.lines?.length ?? 0) > 0;
+    } catch (e) {
+      console.error('Loose items check failed:', e);
+    }
+    return looseItemsNotCopied ? { ...duplicatedGig, looseItemsNotCopied: true } : duplicatedGig;
   } catch (err) {
     return handleApiError(err, 'duplicate gig');
   }
