@@ -203,6 +203,7 @@ export type Database = {
           organization_id: string
           purchase_id: string | null
           purchase_line_id: string | null
+          quick_added: boolean
           quantity: number | null
           recovery_period: number | null
           replacement_value: number | null
@@ -240,6 +241,7 @@ export type Database = {
           organization_id: string
           purchase_id?: string | null
           purchase_line_id?: string | null
+          quick_added?: boolean
           quantity?: number | null
           recovery_period?: number | null
           replacement_value?: number | null
@@ -277,6 +279,7 @@ export type Database = {
           organization_id?: string
           purchase_id?: string | null
           purchase_line_id?: string | null
+          quick_added?: boolean
           quantity?: number | null
           recovery_period?: number | null
           replacement_value?: number | null
@@ -1491,6 +1494,7 @@ export type Database = {
           description: string | null
           id: string
           is_container: boolean
+          loose_for_gig_id: string | null
           name: string
           organization_id: string
           rental_value: number | null
@@ -1506,6 +1510,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_container?: boolean
+          loose_for_gig_id?: string | null
           name: string
           organization_id: string
           rental_value?: number | null
@@ -1521,6 +1526,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_container?: boolean
+          loose_for_gig_id?: string | null
           name?: string
           organization_id?: string
           rental_value?: number | null
@@ -1530,6 +1536,13 @@ export type Database = {
           updated_by?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "kits_loose_for_gig_id_fkey"
+            columns: ["loose_for_gig_id"]
+            isOneToOne: false
+            referencedRelation: "gigs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "kits_organization_id_fkey"
             columns: ["organization_id"]
@@ -2829,6 +2842,11 @@ export type Database = {
         Returns: boolean
       }
       undo_write_off: { Args: { p_asset_id: string }; Returns: string }
+      ensure_gig_loose_kit: { Args: { p_gig: string; p_org: string }; Returns: string }
+      quick_add_equipment: {
+        Args: { p_org: string; p_name: string; p_category: string; p_quantity: number }
+        Returns: Json
+      }
       dispose_pieces: {
         Args: { p_asset_id: string; p_quantity: number; p_on?: string; p_amount?: number | null; p_note?: string | null }
         Returns: string
