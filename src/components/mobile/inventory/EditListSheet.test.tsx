@@ -43,6 +43,8 @@ const index = {
   records: [
     { id: 'lot-1', tag_number: null, serial_number: null, quantity: 10, status: 'Active', equipment_item_id: 'xlr', item_name: 'XLR Cable' },
     { id: 'stand-1', tag_number: 'ST-1', serial_number: null, quantity: 1, status: 'Active', equipment_item_id: 'stand', item_name: 'Speaker Stand' },
+    { id: 'di-1', tag_number: null, serial_number: null, quantity: 1, status: 'Active', equipment_item_id: 'di', item_name: 'DI Box' },
+    { id: 'di-2', tag_number: null, serial_number: null, quantity: 1, status: 'Maintenance', equipment_item_id: 'di', item_name: 'DI Box' },
   ],
 };
 
@@ -190,6 +192,59 @@ describe('EditListSheet: loose items', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove XLR Cable from loose items' }));
     await waitFor(() => expect(gigPlanService.removeLooseLine).toHaveBeenCalledWith({ gigId: 'gig-1', organizationId: 'org-1', lineId: 'line-1' }));
   });
+  describe('"N of any" lines', () => {
+    const openAnyMode = async () => {
+      fireEvent.click(screen.getByRole('button', { name: '+ Add item' }));
+      fireEvent.click(await screen.findByRole('radio', { name: 'Any of an item' }));
+    };
+    it('the picker has two modes, units and lots (to start) and any of an item', async () => {
+      setup();
+      fireEvent.click(screen.getByRole('button', { name: '+ Add item' }));
+      expect(await screen.findByRole('radio', { name: 'Units and lots' })).toBeChecked();
+      expect(screen.getByRole('radio', { name: 'Any of an item' })).not.toBeChecked();
+      expect(screen.getByRole('option', { name: /Speaker Stand/ })).toBeInTheDocument();
+    });
+    it('"Any of an item" lists each item once, with how many of it are available', async () => {
+      setup();
+      await openAnyMode();
+      expect(await screen.findByRole('option', { name: /XLR Cable/ })).toHaveTextContent('10 available');
+      expect(screen.getByRole('option', { name: /DI Box/ })).toHaveTextContent('1 available');
+      expect(screen.getAllByRole('option').filter((o) => /DI Box/.test(o.textContent ?? ''))).toHaveLength(1);
+    });
+    it('an item that is already an "any" line can\'t be picked again', async () => {
+      setup();
+      await openAnyMode();
+      const row = await screen.findByRole('option', { name: /DI Box/ });
+      expect(row).toHaveAttribute('aria-disabled', 'true');
+      expect(within(row).getByText('Already in loose items')).toBeInTheDocument();
+    });
+    it('adds the item as an "any" line of 1 (the quantity is set in the list), with no overlap check', async () => {
+      setup();
+      await openAnyMode();
+      fireEvent.click(await screen.findByRole('option', { name: /Speaker Stand/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add 1' }));
+      await waitFor(() => expect(gigPlanService.setLooseLine).toHaveBeenCalledWith(expect.objectContaining({
+        gigId: 'gig-1', organizationId: 'org-1', quantity: 1, item: { id: 'stand', manufacturer_model: 'Speaker Stand' } })));
+      expect(gigPlanService.setLooseLine.mock.calls[0][0]).not.toHaveProperty('record');
+      expect(check).not.toHaveBeenCalled();
+      expect(guard).toHaveBeenCalledWith([], expect.any(Function));
+    });
+    it('searches the items as you type', async () => {
+      setup();
+      await openAnyMode();
+      fireEvent.change(await screen.findByLabelText('Search equipment and kits'), { target: { value: 'stand' } });
+      expect(screen.queryByRole('option', { name: /XLR Cable/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('option', { name: /Speaker Stand/ })).toBeInTheDocument();
+    });
+    it('reopening the picker starts in units and lots again', async () => {
+      setup();
+      await openAnyMode();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: '+ Add item' }));
+      expect(await screen.findByRole('radio', { name: 'Units and lots' })).toBeChecked();
+    });
+  });
+
   it('Quick Add inside the picker: the new lot is added as a loose line', async () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Can\'t find it? Quick Add' }));

@@ -56,6 +56,18 @@ describe('KitLinePickerSheet (100+ items)', () => {
     expect(screen.getByRole('option', { name: /Rack/ })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('Would create a circular reference — this kit is already nested inside Rack')).toBeInTheDocument();
   });
+  it('with modes, shows them as a choice and reports a change', () => {
+    const onModeChange = vi.fn();
+    render(<KitLinePickerSheet open candidates={many(2)} search="" onSearchChange={vi.fn()} isLoading={false} onAdd={vi.fn()} onClose={vi.fn()}
+      modes={[{ value: 'units', label: 'Units and lots' }, { value: 'any', label: 'Any of an item' }]} mode="units" onModeChange={onModeChange} />);
+    expect(screen.getByRole('radio', { name: 'Units and lots' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Any of an item' }));
+    expect(onModeChange).toHaveBeenCalledWith('any');
+  });
+  it('without modes there is no choice shown', () => {
+    setup(many(1));
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
   it('says so when nothing matches, and while loading', () => {
     const { rerender } = render(<KitLinePickerSheet open candidates={[]} search="zzz" onSearchChange={vi.fn()} isLoading={false} onAdd={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText('Nothing matches “zzz”.')).toBeInTheDocument();
