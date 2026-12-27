@@ -1026,6 +1026,20 @@ describe('inventoryManagement.service', () => {
       }
     });
 
+    // Stage 3: a gig's loose items are a card of that name in the report, never the kit's stored name.
+    it('names the gig\'s loose-items kit "Loose Items"', async () => {
+      const { getPackingListReport } = await import('./inventoryManagement.service');
+      anyKit({
+        ...base,
+        gig_kit_assignments: { data: [{ kit_id: 'kit-1', kit: { id: 'kit-1', name: 'Loose items', is_container: false, tag_number: null, organization_id: 'org-1', loose_for_gig_id: 'gig-1' } }], error: null },
+        assets: { data: [], error: null },
+        inventory_tracking: { data: [], error: null },
+      });
+      const rows = await getPackingListReport('org-1', 'gig-1');
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((r) => r.group_kit_name === 'Loose Items' && r.kit_name === 'Loose Items')).toBe(true);
+    });
+
     // #185 PR 2: what was added at pack-out. A kit added there is flagged; units and lots added
     // on their own (no-kit rows) are one group, "Added at pack-out", after the kits.
     it('lists what was added at pack-out', async () => {

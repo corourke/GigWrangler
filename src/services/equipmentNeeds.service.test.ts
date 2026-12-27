@@ -129,3 +129,38 @@ describe('loadEquipmentNeeds: lot sizes (#242)', () => {
     expect(data.lotHas).toEqual(new Map([['xlr-lot', 4], ['dmx-lot', 0]]));
   });
 });
+
+// Stage 3: whatever prints where a shortage comes from names a gig's loose items by the gig.
+describe('loadEquipmentNeeds: a gig\'s loose-items kit (Stage 3)', () => {
+  it('is named "Loose items (<gig title>)" wherever a shortage names its kits', async () => {
+    const db: Record<string, any[]> = {
+      kits: [
+        { id: 'pa', name: 'Main PA', is_container: false, organization_id: 'org', loose_for_gig_id: null, gig: null },
+        { id: 'hidden', name: 'Loose items', is_container: false, organization_id: 'org', loose_for_gig_id: 'g1', gig: { title: 'Spring Gala' } },
+      ],
+      kit_components: [
+        { kit_id: 'pa', asset_id: 'xlr-lot', quantity: 4 },
+        { kit_id: 'hidden', asset_id: 'xlr-lot', quantity: 4 },
+      ],
+      assets: [{ id: 'xlr-lot', equipment_item_id: 'xlr' }],
+      equipment_items: [{ id: 'xlr', manufacturer_model: 'XLR 50 ft', records: [{ id: 'xlr-lot', status: 'Active', quantity: 6 }] }],
+      kit_flattened_cache: [], kit_flattened_item_cache: [],
+    };
+    vi.mocked(createClient).mockReturnValue({ from: (t: string) => table(db[t] ?? []) } as any);
+    const data = await loadEquipmentNeeds(['pa', 'hidden']);
+    expect(data.ctx.kits.get('hidden')?.name).toBe('Loose items (Spring Gala)');
+    expect(data.ctx.kits.get('pa')?.name).toBe('Main PA');
+    const need = needsOf(['pa', 'hidden'], data).get('xlr')!;
+    expect(need.kits.map((k) => k.kit_name)).toEqual(['Main PA', 'Loose items (Spring Gala)']);
+  });
+  it('asks for the gig\'s title along with the kit', async () => {
+    const selects: string[] = [];
+    vi.mocked(createClient).mockReturnValue({
+      from: (t: string) => { const q: any = table([]); const sel = q.select; q.select = (s: string) => { if (t === 'kits') selects.push(s); return sel(); }; return q; },
+    } as any);
+    await loadEquipmentNeeds(['hidden']);
+    expect(selects[0]).toContain('loose_for_gig_id');
+    expect(selects[0]).toContain('title');
+  });
+});
+

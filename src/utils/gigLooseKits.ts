@@ -6,6 +6,9 @@
 /** What the hidden kit is called in the database. */
 export const LOOSE_KIT_NAME = 'Loose items';
 
+/** What a gig's packing list calls it (a card, not a kit). */
+export const LOOSE_ITEMS_CARD = 'Loose Items';
+
 /** How messages name it: "Loose items (<gig title>)". */
 export function looseKitLabel(gigTitle?: string | null): string {
   const title = (gigTitle ?? '').trim();
