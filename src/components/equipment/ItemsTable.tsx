@@ -8,6 +8,8 @@ import { recordKind, summarizeItem, type ContainerPieces, type ItemSummary } fro
 import type { EquipmentItemWithRecords } from '../../services/equipmentItem.service';
 import type { DbAsset } from '../../utils/supabase/types';
 import { plural } from '../../utils/plural';
+import NeedsDetailsBadge from './NeedsDetailsBadge';
+import { hasQuickAdded } from '../../utils/quickAdded';
 
 export type TrackingSummary = Map<string, { status: string; location?: string | null; gigTitle?: string | null }>;
 
@@ -143,6 +145,7 @@ export default function ItemsTable({ items, containerPieces, tracking, onViewIte
                       {item.manufacturer_model}
                     </button>
                     {item.type && <div className="text-xs text-muted-foreground">{item.type}</div>}
+                    {hasQuickAdded(item.records) && <div className="mt-1"><NeedsDetailsBadge /></div>}
                   </td>
                   <td className={TD}>{item.category}</td>
                   <td className={cn(TD, 'text-right')}>
@@ -173,6 +176,7 @@ export default function ItemsTable({ items, containerPieces, tracking, onViewIte
                       <td className={TD}>
                         <div className="flex flex-wrap items-center gap-2">
                           <StatusBadge status={r.status} />
+                          {r.quick_added && <NeedsDetailsBadge />}
                           {t ? <TrackingStatusBadge status={t.status} /> : null}
                           {t?.location && <span className="text-xs text-gray-700">{t.location}</span>}
                         </div>
