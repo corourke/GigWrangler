@@ -51,7 +51,7 @@ export const orgIndexService = {
   /** Read the org's kits and equipment and cache them. Retired records are left out. */
   async refresh(orgId: string): Promise<OrgIndex> {
     const kits = await allRows<any>((from, to) => (supabase.from('kits') as any)
-      .select('id, name, tag_number, is_container').eq('organization_id', orgId).order('id').range(from, to));
+      .select('id, name, tag_number, is_container').eq('organization_id', orgId).is('loose_for_gig_id', null).order('id').range(from, to));
     const assets = await allRows<any>((from, to) => (supabase.from('assets') as any)
       .select('id, tag_number, serial_number, quantity, status, retired_on, equipment_item_id, item:equipment_items(manufacturer_model)')
       .eq('organization_id', orgId).order('id').range(from, to));

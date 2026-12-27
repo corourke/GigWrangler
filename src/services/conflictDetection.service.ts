@@ -6,6 +6,7 @@ import type { PrepEntry } from '../utils/prepCalendarItems';
 import type { OrganizationRole } from '../utils/supabase/types';
 import { assetLabel } from './kit.service';
 import { recordKind, withItemFields } from '../utils/equipmentItems';
+import { looseKitLabel } from '../utils/gigLooseKits';
 import { loadEquipmentNeeds, needsOf, type ExtraNeeds } from './equipmentNeeds.service';
 import { containersIn, itemNeedRows, lotShortfalls, type GigNeeds, type ItemNeed, type ItemNeedRow, type KitLine, type NeedsContext, type ShortMoment } from '../utils/equipmentNeeds';
 
@@ -383,6 +384,7 @@ export interface Addition {
 export async function checkEquipmentConflicts(gigId: string, startTime: string, endTime: string, timezone: string | undefined, organizationId: string, adding?: Addition, allDay?: boolean): Promise<ConflictResult> {
   const supabase = getSupabase();
   try {
+    // includes gig-loose kits: loose items on a gig are in use like any kit's
     const { data: assigned, error: currentError } = await supabase
       .from('gig_kit_assignments')
       .select('kit_id, organization_id')
@@ -401,9 +403,10 @@ export async function checkEquipmentConflicts(gigId: string, startTime: string, 
     const prepCtx = await loadPrepContext(supabase, { id: gigId, start: startTime, end: endTime, timezone, allDay });
     const { queryStart, queryEnd } = prepCtx;
     // Not an inner join: a gig with only what was added at pack-out counts too.
+    // includes gig-loose kits
     const EQUIPMENT_SELECT = `
         id, title, start, end, all_day, timezone,
-        kit_assignments:gig_kit_assignments(kit_id, organization_id, kit:kits!inner(id, name))
+        kit_assignments:gig_kit_assignments(kit_id, organization_id, kit:kits!inner(id, name, loose_for_gig_id))
       `;
     const notThisOrCancelled = (q: any) => q.neq('id', gigId).neq('status', 'Cancelled');
     const { data: baseGigs, error: candidateError } = await notThisOrCancelled(supabase.from('gigs').select(EQUIPMENT_SELECT))
@@ -486,7 +489,7 @@ export async function checkEquipmentConflicts(gigId: string, startTime: string, 
       const matching = (gig.kit_assignments || [])
         .map((a: any) => ({
           kit_id: a.kit?.id,
-          kit_name: a.kit?.name,
+          kit_name: a.kit?.loose_for_gig_id ? looseKitLabel(gig.title) : a.kit?.name,
           // what this kit shares with the current gig's kits, by name
           shared_assets: [...(assetsByKit.get(a.kit_id) ?? [])]
             .filter((assetId) => currentAssetIds.has(assetId))
@@ -556,6 +559,7 @@ const STATUS_ORDER = { short: 0, 'none-spare': 1, enough: 2 } as const;
 export async function getEquipmentNeeded(gigId: string, startTime: string, endTime: string, timezone: string | undefined, organizationId: string, allDay?: boolean): Promise<{ overlapping: number; rows: ItemNeedRow[] }> {
   const supabase = getSupabase();
   try {
+    // includes gig-loose kits: loose items on a gig count toward what it needs
     const { data: currentGigKits, error: currentError } = await supabase.from('gig_kit_assignments').select('kit_id, organization_id').eq('gig_id', gigId);
     if (currentError) throw currentError;
     const ownKitIds = ofOrg((currentGigKits ?? []) as any[], organizationId).map((a: any) => a.kit_id as string);
@@ -564,6 +568,7 @@ export async function getEquipmentNeeded(gigId: string, startTime: string, endTi
     const prepCtx = await loadPrepContext(supabase, { id: gigId, start: startTime, end: endTime, timezone, allDay });
     const { queryStart, queryEnd } = prepCtx;
     // Not an inner join: a gig with only what was added at pack-out counts too.
+    // includes gig-loose kits
     const NEEDED_SELECT = 'id, title, start, end, all_day, timezone, kit_assignments:gig_kit_assignments(kit_id, organization_id)';
     const notThisOrCancelled = (q: any) => q.neq('id', gigId).neq('status', 'Cancelled');
     const { data: baseGigs, error: candidateError } = await notThisOrCancelled(supabase.from('gigs').select(NEEDED_SELECT))
@@ -710,9 +715,10 @@ export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], orga
         .select('gig_id, role, inactive, organization:organization_id(id, name)')
         .in('gig_id', gigIds)
         .in('role', PARTICIPANT_CONFLICT_ROLES),
+      // includes gig-loose kits
       supabase
         .from('gig_kit_assignments')
-        .select('gig_id, kit_id, organization_id, kit:kits(id, name)')
+        .select('gig_id, kit_id, organization_id, kit:kits(id, name, loose_for_gig_id)')
         .in('gig_id', gigIds),
       loadLooseSafely(supabase, gigIds, organizationId),
     ]);
@@ -784,7 +790,7 @@ export async function checkAllConflictsForGigs(gigs: GigForConflictCheck[], orga
       for (const assetId of assetsByKit.get(k.kit_id) ?? []) gigAssets.add(assetId);
       assetsByGig.set(k.gig_id, gigAssets);
       const gigKits = kitsByGig.get(k.gig_id) ?? [];
-      gigKits.push({ kit_id: k.kit_id, kit_name: k.kit?.name });
+      gigKits.push({ kit_id: k.kit_id, kit_name: k.kit?.loose_for_gig_id ? looseKitLabel(activeGigs.find((g) => g.id === k.gig_id)?.title) : k.kit?.name });
       kitsByGig.set(k.gig_id, gigKits);
     }
 

@@ -290,3 +290,19 @@ describe('Needs attention: written-off pieces (#185)', () => {
   });
 });
 
+
+// Stage 3: equipment added in a hurry (quick_added) has no cost yet; it isn't a mistake to be flagged until it is costed.
+describe('Needs attention: equipment added in a hurry (Stage 3)', () => {
+  const rec = (o: Partial<ReportAsset>): ReportAsset => ({
+    id: 'r', manufacturer_model: 'Gaffer tape', description: null, category: 'Staging', acquisition_date: '2026-03-01',
+    item_cost: null, status: 'Active', retired_on: null, recovery_period: null, purchase_line_id: null,
+    quantity: 2, serial_number: null, tag_number: null, equipment_item_id: 'item-tape', ...o,
+  });
+  const run = (assets: ReportAsset[]) => buildNeedsAttentionReport({ lines: [], assets, invoices: [], expenses: { rows: [] } as any }, 2026);
+  const ids = (r: ReturnType<typeof run>) => r.groups.find(g => g.key === 'no-cost')?.rows.map(x => x.id) ?? [];
+
+  it('stays out of "Equipment with no cost" while flagged, and comes back once it is not', () => {
+    expect(ids(run([rec({ id: 'plain' }), rec({ id: 'quick', quick_added: true })]))).toEqual(['plain']);
+    expect(ids(run([rec({ id: 'was-quick', quick_added: false })]))).toEqual(['was-quick']);
+  });
+});

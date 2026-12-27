@@ -11,6 +11,7 @@ function table(rows: any[]) {
     select: () => q,
     in: (col: string, vals: any[]) => { out = out.filter((r) => vals.includes(r[col])); return q; },
     eq: (col: string, val: any) => { out = out.filter((r) => r[col] === val); return q; },
+    is: (col: string, val: any) => { out = out.filter((r) => (r[col] ?? null) === val); return q; },
     not: (col: string, _op: string, val: any) => { out = out.filter((r) => r[col] !== val); return q; },
     then: (res: any, rej: any) => Promise.resolve({ data: out, error: null }).then(res, rej),
   };

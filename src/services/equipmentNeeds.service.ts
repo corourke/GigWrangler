@@ -1,6 +1,7 @@
 import { getSupabase } from './base/dataAccess';
 import { containerPiecesByItem, isRetired, recordItemMaps, recordKind, summarizeItem } from '../utils/equipmentItems';
 import { gigNeeds, type ItemCounts, type ItemNeed, type KitLine, type KitMeta, type NeedsContext } from '../utils/equipmentNeeds';
+import { looseKitLabel } from '../utils/gigLooseKits';
 
 /** Nested kits are followed this many levels deep at most (the editor warns past 6). */
 const MAX_DEPTH = 12;
@@ -42,12 +43,14 @@ export async function loadEquipmentNeeds(kitIds: readonly string[], organization
   let frontier = Array.from(new Set(kitIds)).filter((id) => !lines.has(id));
   for (let depth = 0; frontier.length && depth < MAX_DEPTH; depth++) {
     const [meta, rows] = await Promise.all([
-      (supabase.from('kits') as any).select('id, name, is_container, organization_id').in('id', frontier),
+      // includes gig-loose kits: the gig's own loose items count toward what it needs
+      (supabase.from('kits') as any).select('id, name, is_container, organization_id, loose_for_gig_id, gig:gigs!kits_loose_for_gig_id_fkey(title)').in('id', frontier),
       (supabase.from('kit_components') as any).select('kit_id, asset_id, equipment_item_id, child_kit_id, quantity').in('kit_id', frontier),
     ]);
     if (meta.error) throw meta.error;
     if (rows.error) throw rows.error;
-    for (const k of meta.data ?? []) kits.set(k.id, { id: k.id, name: k.name, is_container: !!k.is_container, organization_id: k.organization_id });
+    // A gig's loose items are named by the gig wherever a shortage says where its equipment is asked for.
+    for (const k of meta.data ?? []) kits.set(k.id, { id: k.id, name: k.loose_for_gig_id ? looseKitLabel(k.gig?.title) : k.name, is_container: !!k.is_container, organization_id: k.organization_id });
     for (const id of frontier) lines.set(id, []);
     for (const r of rows.data ?? []) lines.get(r.kit_id)?.push(r);
     frontier = Array.from(new Set((rows.data ?? []).map((r: KitLine) => r.child_kit_id).filter((id: string | null | undefined): id is string => !!id && !lines.has(id))));
@@ -100,6 +103,7 @@ export async function loadEquipmentNeeds(kitIds: readonly string[], organization
 
 /** Pieces per item inside the organization's container kits, once for each record-to-item map. */
 async function containerPieces(supabase: any, organizationId: string, assetItems: readonly ReadonlyMap<string, string>[]) {
+  // includes gig-loose kits: they are never containers
   const { data: containers, error } = await supabase.from('kits').select('id').eq('organization_id', organizationId).eq('is_container', true);
   if (error) throw error;
   const ids: string[] = (containers ?? []).map((k: { id: string }) => k.id);

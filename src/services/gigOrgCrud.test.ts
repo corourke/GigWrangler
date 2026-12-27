@@ -69,7 +69,7 @@ function pinsErrors(context: string, run: () => Promise<unknown>, errorResult: (
   });
 }
 
-const GIG_SELECT = "\n        *,\n        participants:gig_participants(\n          *,\n          organization:organization_id(*)\n        ),\n        schedule_entries:gig_schedule_entries(\n          *,\n          act_participant:act_participant_id(\n            id,\n            role,\n            organization:organization_id(id, name)\n          )\n        ),\n        staff_slots:gig_staff_slots(\n          *,\n          role_info:staff_roles(name),\n          assignments:gig_staff_assignments(\n            *,\n            user:user_id(id, email, first_name, last_name, phone)\n          )\n        ),\n        kit_assignments:gig_kit_assignments(*),\n        financials:gig_financials(*)\n      ";
+const GIG_SELECT = "\n        *,\n        participants:gig_participants(\n          *,\n          organization:organization_id(*)\n        ),\n        schedule_entries:gig_schedule_entries(\n          *,\n          act_participant:act_participant_id(\n            id,\n            role,\n            organization:organization_id(id, name)\n          )\n        ),\n        staff_slots:gig_staff_slots(\n          *,\n          role_info:staff_roles(name),\n          assignments:gig_staff_assignments(\n            *,\n            user:user_id(id, email, first_name, last_name, phone)\n          )\n        ),\n        kit_assignments:gig_kit_assignments(*, kit:kits(loose_for_gig_id)),\n        financials:gig_financials(*)\n      ";
 const GPC_SELECT = "\n        id,\n        gig_id,\n        organization_id,\n        user_id,\n        is_primary_contact,\n        title,\n        created_at,\n        user:users(id, first_name, last_name, email, phone)\n      ";
 const SCHEDULE_SELECT = "\n        *,\n        act_participant:act_participant_id(\n          id,\n          role,\n          organization:organization_id(id, name)\n        )\n      ";
 const MEMBERS_SELECT = "\n        *,\n        user:users(\n          id,\n          first_name,\n          last_name,\n          email,\n          phone,\n          avatar_url,\n          address_line1,\n          address_line2,\n          city,\n          state,\n          postal_code,\n          country,\n          user_status\n        )\n      ";
@@ -98,7 +98,7 @@ describe('getGig', () => {
     ]);
     expect(gig).toEqual({
       id: 'g1',
-      tags: [],
+      tags: [], kit_assignments: [],
       staff_slots: [{
         id: 's1', role_info: { name: 'Audio' }, required_count: 2,
         assignments: [{ id: 'a1', user: { id: 'u1' } }],

@@ -157,7 +157,7 @@ describe('equipmentItem.service', () => {
       const chain = makeChain({ data: lines, error: null });
       supabase.from.mockReturnValue(chain);
 
-      await expect(getItemKitLines('k12', ['k12-5', 'k12-6'])).resolves.toEqual(lines);
+      await expect(getItemKitLines('k12', ['k12-5', 'k12-6'])).resolves.toEqual(lines.map((l) => ({ ...l, kit: { ...l.kit, loose: false } })));
       expect(supabase.from).toHaveBeenCalledWith('kit_components');
       expect(chain.or).toHaveBeenCalledWith('equipment_item_id.eq.k12,asset_id.in.(k12-5,k12-6)');
       // kit_components' FK to its kit kept its old name (kit_assets_kit_id_fkey); two FKs point at kits.

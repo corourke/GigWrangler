@@ -88,9 +88,12 @@ export default function ItemDetailScreen({
   const queryClient = useQueryClient();
 
   // An item with nothing left in it can be deleted (#516). The database checks again and says why not.
+  // A gig's loose items are not a saved kit: listed, but not counted among the kits.
+  const realKitCount = new Set(kitLines.filter((l) => !l.kit?.loose).map((l) => l.kit?.id)).size;
   const deleteBlocked = !item ? null
     : item.records.length > 0 ? `Move or delete its ${item.records.length} units or lots first.`
-    : kitLines.some((l) => l.equipment_item_id === itemId) ? 'A kit uses this item ("any" lines). Remove those lines first.'
+    : kitLines.some((l) => l.equipment_item_id === itemId && !l.kit?.loose) ? 'A kit uses this item ("any" lines). Remove those lines first.'
+    : kitLines.find((l) => l.equipment_item_id === itemId) ? `${kitLines.find((l) => l.equipment_item_id === itemId)!.kit?.name ?? 'A gig\'s loose items'} uses this item. Remove it there first.`
     : null;
   const handleDelete = async () => {
     if (!item || !window.confirm(`Delete the item "${item.manufacturer_model}"? It has no units or lots left.`)) return;
@@ -365,7 +368,7 @@ export default function ItemDetailScreen({
             </div>
           </Section>
 
-          <Section title="Used in kits" summary={kitLines.length ? plural(new Set(kitLines.map((l) => l.kit?.id)).size, 'kit') : undefined} className="lg:col-span-3">
+          <Section title="Used in kits" summary={realKitCount ? plural(realKitCount, 'kit') : undefined} className="lg:col-span-3">
             {kitLines.length === 0 ? (
               <p className="text-sm italic text-muted-foreground">Not in any kit</p>
             ) : (
@@ -376,7 +379,7 @@ export default function ItemDetailScreen({
                     return (
                       <tr key={line.id} className="border-b border-border/40 last:border-0">
                         <td className="py-1.5 pr-3 font-semibold">
-                          {line.kit && onViewKit ? (
+                          {line.kit && onViewKit && !line.kit.loose ? (
                             <button type="button" className="hover:text-sky-700 hover:underline" onClick={() => onViewKit(line.kit!.id)}>{line.kit.name}</button>
                           ) : line.kit?.name}
                         </td>

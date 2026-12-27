@@ -1,6 +1,7 @@
 import { getSupabase, getCurrentUser, getRecord, listRecords, fetchAllPages, inChunks } from './base/dataAccess';
 import { handleApiError } from '../utils/api-error-utils';
 import type { DbAsset, DbEquipmentItem } from '../utils/supabase/types';
+import { looseKitLabel } from '../utils/gigLooseKits';
 import { ITEM_NOT_FOUND_MESSAGE, containerPiecesByItem, recordItemMaps, type ContainerPieces, type ItemRecord } from '../utils/equipmentItems';
 
 // Equipment items (#162, #182): what a piece of equipment is. Its units and
@@ -136,6 +137,7 @@ export async function getContainerPieces(
 ): Promise<ContainerPieces> {
   const supabase = getSupabase();
   try {
+    // includes gig-loose kits: they are never containers
     const kits = await fetchAllPages<{ id: string }>((from, to) => (supabase.from('kits') as any)
       .select('id')
       .eq('organization_id', organizationId)
@@ -179,7 +181,10 @@ export interface ItemKitLine {
   quantity: number;
   asset_id: string | null;
   equipment_item_id: string | null;
-  kit: { id: string; name: string; tag_number: string | null; is_container: boolean } | null;
+  kit: { id: string; name: string; tag_number: string | null; is_container: boolean;
+    /** The hidden per-gig kit: shown as "Loose items (<gig title>)", and not counted as a kit. */
+    loose?: boolean;
+  } | null;
 }
 
 /**
@@ -190,9 +195,18 @@ export async function getItemKitLines(itemId: string, recordIds: readonly string
   const filter = recordIds.length
     ? `equipment_item_id.eq.${itemId},asset_id.in.(${recordIds.join(',')})`
     : `equipment_item_id.eq.${itemId}`;
-  return listRecords<ItemKitLine>('kit_components', {
-    select: 'id, quantity, asset_id, equipment_item_id, kit:kits!kit_assets_kit_id_fkey(id, name, tag_number, is_container)',
+  // includes gig-loose kits: the item page names them "Loose items (<gig title>)"
+  const rows = await listRecords<any>('kit_components', {
+    select: 'id, quantity, asset_id, equipment_item_id, kit:kits!kit_assets_kit_id_fkey(id, name, tag_number, is_container, loose_for_gig_id, gig:gigs!kits_loose_for_gig_id_fkey(title))',
     or: filter,
     context: 'fetch the kits that use this item',
+  });
+  return rows.map((r) => {
+    const { kit } = r;
+    if (!kit) return r;
+    const { loose_for_gig_id, gig, ...rest } = kit;
+    return { ...r, kit: loose_for_gig_id
+      ? { ...rest, name: looseKitLabel(gig?.title), loose: true }
+      : { ...rest, loose: false } };
   });
 }
