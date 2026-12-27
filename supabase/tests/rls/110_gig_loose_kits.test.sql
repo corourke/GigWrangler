@@ -111,9 +111,9 @@ SELECT rls_test.expect('A normal kit has no label', (SELECT count(*)::int FROM (
 SELECT rls_test.as_user('a_manager');
 SELECT rls_test.expect('The disposal preview names the hidden kit by its gig',
   (SELECT count(*)::int FROM public.preview_dispose_kit_changes(rls_test.u('lot_h'), 8) WHERE kit_name = 'Loose items (Shared gig)' AND old_quantity = 6 AND new_quantity = 2), 1);
+SELECT public.dispose_pieces(rls_test.u('lot_h'), 8, current_date, NULL, NULL) IS NOT NULL AS disposed;
 SELECT rls_test.expect('Disposing lowers the hidden kit''s line, like any kit''s',
-  (SELECT count(*)::int FROM (SELECT public.dispose_pieces(rls_test.u('lot_h'), 8, current_date, NULL, NULL)) s
-     WHERE (SELECT quantity FROM kit_components WHERE kit_id = rls_test.hidden('org_a') AND asset_id = rls_test.u('lot_h')) = 2), 1);
+  (SELECT count(*)::int FROM kit_components WHERE kit_id = rls_test.hidden('org_a') AND asset_id = rls_test.u('lot_h') AND quantity = 2), 1);
 SELECT set_config('request.jwt.claim.sub', '', true);
 INSERT INTO kit_components (kit_id, equipment_item_id, quantity)
 VALUES (rls_test.hidden('org_a'), public.equipment_item_for(rls_test.u('org_a'), 'Spare mic', 'Audio'), 1);
