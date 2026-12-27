@@ -155,6 +155,44 @@ describe('MobileKitEditor', () => {
     expect(await screen.findByText('Spare mic')).toBeInTheDocument();
   });
 
+  // "N of any" lines: an item (not one of its units or lots) with a quantity, saved as an equipment_item_id line.
+  describe('"N of any" lines', () => {
+    it('an item picked from the picker is an "any" line, with its quantity changed, saved by its item', async () => {
+      setup(null, { kit: null });
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Mic Case' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add items' }));
+      fireEvent.click(await screen.findByText('pick'));
+      const qty = await screen.findByLabelText('Quantity of Spare mic');
+      expect(qty).toHaveValue(1);
+      fireEvent.change(qty, { target: { value: '3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(saveKit).toHaveBeenCalled());
+      expect(saveKit.mock.calls[0][0].kitData.components).toEqual([expect.objectContaining({ equipment_item_id: 'i9', asset_id: undefined, child_kit_id: undefined, quantity: 3 })]);
+    });
+
+    it('an existing "any" line\'s quantity can be changed, and is saved with its id and item', async () => {
+      setup()
+      await screen.findByDisplayValue('FOH Rack');
+      fireEvent.change(screen.getByLabelText('Quantity of XLR Cable'), { target: { value: '5' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(saveKit).toHaveBeenCalled());
+      expect(saveKit.mock.calls[0][0].kitData.components).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: 'c1', equipment_item_id: 'i1', quantity: 5 }),
+      ]));
+    });
+
+    it('a picked "any" line can be removed again before saving', async () => {
+      setup(null, { kit: null });
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Mic Case' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add items' }));
+      fireEvent.click(await screen.findByText('pick'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove Spare mic' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Add at least one item or kit')).toBeInTheDocument();
+      expect(saveKit).not.toHaveBeenCalled();
+    });
+  });
+
   it('opens the Move to kit sheet for a line', async () => {
     setup();
     await screen.findByDisplayValue('FOH Rack');
