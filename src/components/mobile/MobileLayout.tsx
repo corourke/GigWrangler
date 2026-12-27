@@ -1,7 +1,7 @@
 import React from 'react';
 import { useVisualViewport, scrollFieldIntoView } from '../../hooks/useVisualViewport';
 import { safeHref } from '../../utils/safeHref';
-import {Barcode, Settings, Building2, List, Home, CalendarClock } from 'lucide-react';
+import {Barcode, Settings, Building2, List, Home, CalendarClock, Boxes } from 'lucide-react';
 import type { UserRole } from '../../utils/supabase/types';
 import { useAuth } from '../../contexts/AuthContext';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
@@ -56,6 +56,8 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, currentRoute, onN
     : [
         ...(userRole === 'Admin' || userRole === 'Manager' ? [today] : []),
         { id: 'mobile-gig-list', label: 'Gigs', icon: List },
+        // Gear (saved kits, Quick Add) is for the people who manage equipment.
+        ...(userRole === 'Admin' || userRole === 'Manager' ? [{ id: 'mobile-gear', label: 'Gear', icon: Boxes }] : []),
         { id: 'mobile-inventory', label: 'Scanning', icon: Barcode },
         { id: 'mobile-settings', label: 'Settings', icon: Settings },
       ];

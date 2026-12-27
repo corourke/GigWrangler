@@ -27,7 +27,7 @@ describe('MobileGearHome (the Gear tab)', () => {
   it('lists the organization\'s kits and opens one', () => {
     const { onOpenKit } = setup();
     expect(screen.getByText('FOH Rack')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Monitor Case/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Monitor Case' }));
     expect(onOpenKit).toHaveBeenCalledWith('k2');
   });
   it('+ New Kit starts a kit', () => {

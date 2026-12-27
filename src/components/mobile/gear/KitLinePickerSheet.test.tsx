@@ -56,6 +56,14 @@ describe('KitLinePickerSheet (100+ items)', () => {
     expect(screen.getByRole('option', { name: /Rack/ })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('Would create a circular reference — this kit is already nested inside Rack')).toBeInTheDocument();
   });
+  it('marks quick-added equipment "Needs details" (a lot, or an item with such a lot)', () => {
+    setup([
+      { type: 'asset', id: 'a1', name: 'Gaffer tape', subtitle: 'Staging', asset: { id: 'a1', quick_added: true } as any, quantityAvailable: 3, excludedReason: null },
+      item(2, { item: { id: 'i2', manufacturer_model: 'XLR', category: 'Audio', records: [{ quick_added: true }] } }),
+      item(3),
+    ]);
+    expect(screen.getAllByText('Needs details')).toHaveLength(2);
+  });
   it('says so when nothing matches, and while loading', () => {
     const { rerender } = render(<KitLinePickerSheet open candidates={[]} search="zzz" onSearchChange={vi.fn()} isLoading={false} onAdd={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText('Nothing matches “zzz”.')).toBeInTheDocument();

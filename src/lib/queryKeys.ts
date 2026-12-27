@@ -180,6 +180,8 @@ export const queryKeys = {
   // Kit views, all under kit(kitId) so a kit change reaches them.
   kitDetail: (kitId: string) => ['kit', kitId, 'detail'] as const,
   kitForm: (kitId: string) => ['kit', kitId, 'form'] as const,
+  /** The organization's upcoming gigs that use a kit (the live-kit banner). */
+  kitUpcomingGigs: (kitId: string, organizationId: string) => ['kit', kitId, 'upcoming-gigs', organizationId] as const,
   kitActivity: (kitId: string) => ['kit', kitId, 'activity'] as const,
   kitFlattenedSummary: (kitId: string) => ['kit', kitId, 'flattenedSummary'] as const,
   /** The kit editor's items, with container pieces counted without the kit being edited. */
