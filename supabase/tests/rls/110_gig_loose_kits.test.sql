@@ -66,7 +66,7 @@ SELECT rls_test.expect('...and tagged', rls_test.run('a_admin', format('UPDATE k
 -- 3. Lines in it: lots, units and "N of any" work as in any kit; it can't nest -------------------------------------
 INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, quantity, serial_number, tag_number, item_cost, status, created_by, updated_by)
 SELECT rls_test.u(name), rls_test.u(org), DATE '2026-01-15', public.equipment_item_for(rls_test.u(org), model, 'Audio'), qty, NULL, tag, 20, 'Active',
-       rls_test.u(org || '_admin'), rls_test.u(org || '_admin')
+       rls_test.u(substr(org, 5) || '_admin'), rls_test.u(substr(org, 5) || '_admin')
 FROM (VALUES ('lot_h', 'org_a', 'XLR Cable, 25 ft', 10, NULL), ('unit_h', 'org_a', 'DI Box', 1, 'DI-1'), ('lot_x', 'org_b', 'Speaker Stand', 4, NULL)) v(name, org, model, qty, tag);
 SELECT rls_test.expect('A lot goes in', rls_test.run('a_admin', format('INSERT INTO kit_components (kit_id, asset_id, quantity) VALUES (%L, %L, 6)', rls_test.hidden('org_a'), rls_test.u('lot_h'))), 1);
 SELECT rls_test.expect('A unit goes in', rls_test.run('a_admin', format('INSERT INTO kit_components (kit_id, asset_id, quantity) VALUES (%L, %L, 1)', rls_test.hidden('org_a'), rls_test.u('unit_h'))), 1);
