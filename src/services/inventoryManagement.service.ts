@@ -5,6 +5,7 @@ import { getKitComponentTree, flattenToScanUnits, type KitComponentTreeNode } fr
 import type { DbInventoryTracking } from '../utils/supabase/types';
 import { isRetired, recordKind, withItemFields, withAssetItem, type ItemRecord } from '../utils/equipmentItems';
 import { bucketsAt, currentRows, lotNow, lotPieces, whereabouts, type TrackingRow } from '../utils/locations';
+import { LOOSE_ITEMS_CARD, looseKitLabel } from '../utils/gigLooseKits';
 
 export interface GigWithTracking {
   id: string;
@@ -211,7 +212,8 @@ export async function getActiveGigsWithTracking(organizationId: string): Promise
           id,
           name,
           is_container,
-          tag_number
+          tag_number,
+          loose_for_gig_id
         )
       `)
       .in('gig_id', activeGigIds);
@@ -286,7 +288,7 @@ export async function getActiveGigsWithTracking(organizationId: string): Promise
           kit_id: a.kit_id,
           kit: {
             id: a.kit.id,
-            name: a.kit.name,
+            name: a.kit.loose_for_gig_id ? looseKitLabel(gig.title) : a.kit.name,
             is_container: a.kit.is_container,
             tag_number: a.kit.tag_number ?? null,
             assets: assetsByKit.get(a.kit_id) ?? [],
@@ -648,13 +650,16 @@ export async function getPackingListReport(organizationId: string, gigId: string
           name,
           is_container,
           tag_number,
-          organization_id
+          organization_id,
+          loose_for_gig_id
         )
       `)
       .eq('gig_id', gigId)
       .eq('kit.organization_id', organizationId);
 
     if (assignError) throw assignError;
+    // The gig's own loose items are the "Loose Items" card in this report, not the kit's stored name.
+    for (const a of (assignments ?? []) as any[]) if (a.kit?.loose_for_gig_id) a.kit = { ...a.kit, name: LOOSE_ITEMS_CARD };
 
     // Every non-container kit's scannable units, respecting container
     // boundaries at every level, not just the top one — kit_flattened_cache

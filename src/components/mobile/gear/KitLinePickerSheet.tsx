@@ -8,11 +8,6 @@ import type { PickerCandidate } from '../../kit/kitTypes';
 
 const PAGE = 50;
 const keyOf = (c: PickerCandidate) => `${c.type}:${c.id}`;
-/** Equipment added from the phone and not yet given its cost. */
-const needsDetails = (c: PickerCandidate) =>
-  c.type === 'asset' ? !!(c.asset as { quick_added?: boolean }).quick_added
-    : c.type === 'item' ? c.item.records.some((r) => (r as { quick_added?: boolean }).quick_added)
-    : false;
 
 interface Props {
   open: boolean;
@@ -84,7 +79,6 @@ export default function KitLinePickerSheet({ open, candidates, search, onSearchC
                   <span className="block truncate text-sm font-medium">{c.name}</span>
                   {c.subtitle && <span className="block truncate text-xs text-muted-foreground">{c.subtitle}</span>}
                   {c.type === 'item' && <span className="block text-xs text-muted-foreground">{c.available} available</span>}
-                  {needsDetails(c) && <span className="block text-xs text-amber-700">Needs details</span>}
                   {reason && <span className="block text-xs text-amber-700">{reason}</span>}
                 </span>
                 {selected && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}

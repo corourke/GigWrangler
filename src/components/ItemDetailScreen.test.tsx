@@ -254,6 +254,33 @@ describe('ItemDetailScreen: delete an empty item (#516)', () => {
     expect(button).toHaveAttribute('title', expect.stringMatching(/kit/i))
   })
 
+  // Stage 3: a gig's loose items are not a saved kit. Named by the gig, they count apart from the kits, and have no kit page.
+  describe('a line in a gig\'s loose items', () => {
+    const looseLine = { id: 'l9', quantity: 1, asset_id: null, equipment_item_id: 'item-k12', kit: { id: 'hidden', name: 'Loose items (Spring Gala)', tag_number: null, is_container: false, loose: true } }
+
+    it('is named by its gig, is not a link, and is left out of the count of kits', async () => {
+      vi.mocked(getItemKitLines).mockResolvedValue([
+        { id: 'l1', quantity: 2, asset_id: null, equipment_item_id: 'item-k12', kit: { id: 'pa', name: 'Main PA', tag_number: null, is_container: false, loose: false } },
+        looseLine,
+      ] as never)
+      render(<ItemDetailScreen {...props} onViewKit={vi.fn()} />)
+      const kits = (await screen.findByRole('heading', { name: 'Used in kits' })).closest('section')!
+      expect(await within(kits).findByText('Loose items (Spring Gala)')).toBeInTheDocument()
+      expect(within(kits).queryByRole('button', { name: 'Loose items (Spring Gala)' })).not.toBeInTheDocument()
+      expect(within(kits).getByRole('button', { name: 'Main PA' })).toBeInTheDocument()
+      expect(within(kits).getByText('1 kit')).toBeInTheDocument()
+    })
+
+    it('blocks deleting the item, and the Delete button says which gig', async () => {
+      vi.mocked(getItem).mockResolvedValue({ ...item, records: [] } as never)
+      vi.mocked(getItemKitLines).mockResolvedValue([looseLine] as never)
+      render(<ItemDetailScreen {...props} />)
+      const button = await screen.findByRole('button', { name: 'Delete item' })
+      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('title', expect.stringContaining('Loose items (Spring Gala)'))
+    })
+  })
+
   it('a kit line for one specific unit does not count (the unit is a record)', async () => {
     vi.mocked(getItemKitLines).mockResolvedValue([{ ...anyLine, equipment_item_id: null, asset_id: 'gone' }] as never)
     render(<ItemDetailScreen {...props} />)
