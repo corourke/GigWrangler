@@ -370,3 +370,41 @@ describe('packingListService.fetchGigPackingList', () => {
     expect(result.participants).toEqual([{ organization_id: 'org-1', inactive: true }]);
   });
 });
+
+describe('packingListService.fetchGigPackingList: the gig\'s loose-items kit (Stage 3)', () => {
+  beforeEach(() => { vi.clearAllMocks(); vi.resetModules(); });
+  const assignments = (loose: boolean) => ({
+    data: [
+      { kit_id: 'hidden', notes: null, added_at_pack_out: false, assigned_by: 'u', kit: { id: 'hidden', name: 'Loose items', tag_number: null, is_container: false, loose_for_gig_id: loose ? 'gig-1' : null } },
+      { kit_id: 'rack', notes: null, added_at_pack_out: false, assigned_by: 'u', kit: { id: 'rack', name: 'Rack', tag_number: 'R1', is_container: false, loose_for_gig_id: null } },
+    ],
+    error: null,
+  });
+  const load = async (loose: boolean) => {
+    const { createClient } = await import('../../utils/supabase/client');
+    vi.mocked(createClient).mockReturnValue(createSupabaseMock({ gig_kit_assignments: assignments(loose), kits: { data: [], error: null }, gigs: { data: { title: 'G' }, error: null } }, { data: [], error: null }) as any);
+    const { packingListService } = await import('./packingList.service');
+    return packingListService.fetchGigPackingList('gig-1');
+  };
+
+  it('is the "Loose Items" card, after the kits, and says it is the gig\'s loose items', async () => {
+    const result = await load(true);
+    expect(result.kits.map((k: any) => k.kit.name)).toEqual(['Rack', 'Loose Items']);
+    expect(result.top_level_kit_ids).toEqual(['rack', 'hidden']);
+    expect(result.kits[1].kit.loose_for_gig_id).toBe('gig-1');
+  });
+  it('asks for which kit is the hidden one', async () => {
+    const { createClient } = await import('../../utils/supabase/client');
+    const client = createSupabaseMock({ gig_kit_assignments: assignments(true) }, { data: [], error: null });
+    vi.mocked(createClient).mockReturnValue(client as any);
+    const { packingListService } = await import('./packingList.service');
+    await packingListService.fetchGigPackingList('gig-1');
+    const select = (client.from.mock.results[0].value.select as any).mock.calls[0][0] as string;
+    expect(select).toContain('loose_for_gig_id');
+  });
+  it('a kit that merely has that name is left as it was, in its place (no change for gigs without a hidden kit)', async () => {
+    const result = await load(false);
+    expect(result.kits.map((k: any) => k.kit.name)).toEqual(['Loose items', 'Rack']);
+    expect(result.top_level_kit_ids).toEqual(['hidden', 'rack']);
+  });
+});
