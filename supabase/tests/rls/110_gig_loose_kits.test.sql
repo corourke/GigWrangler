@@ -37,6 +37,7 @@ SELECT rls_test.expect('It is named and carries no tag or value',
   (SELECT count(*)::int FROM kits WHERE id = rls_test.hidden('org_a') AND name = 'Loose items' AND tag_number IS NULL AND rental_value IS NULL AND NOT is_container), 1);
 SELECT rls_test.expect('It is assigned to the gig for org A, once, and not as added at pack-out',
   (SELECT count(*)::int FROM gig_kit_assignments WHERE kit_id = rls_test.hidden('org_a') AND gig_id = rls_test.u('gig') AND organization_id = rls_test.u('org_a') AND NOT added_at_pack_out), 1);
+SELECT rls_test.as_user('a_admin');
 SELECT rls_test.expect('Both calls return the same kit',
   (SELECT count(DISTINCT x)::int FROM (SELECT public.ensure_gig_loose_kit(rls_test.u('gig'), rls_test.u('org_a')) x UNION ALL SELECT public.ensure_gig_loose_kit(rls_test.u('gig'), rls_test.u('org_a'))) s), 1);
 SELECT rls_test.expect('Org B gets its own, for the same gig', rls_test.ensure('b_admin', 'org_b'), 1);
@@ -102,9 +103,12 @@ SELECT rls_test.expect('The disposal preview names the hidden kit by its gig',
 SELECT rls_test.expect('Disposing lowers the hidden kit''s line, like any kit''s',
   (SELECT count(*)::int FROM (SELECT public.dispose_pieces(rls_test.u('lot_h'), 8, current_date, NULL, NULL)) s
      WHERE (SELECT quantity FROM kit_components WHERE kit_id = rls_test.hidden('org_a') AND asset_id = rls_test.u('lot_h')) = 2), 1);
-SELECT rls_test.expect('Deleting the item is refused while the hidden kit asks for it, and the message names the gig',
-  (SELECT count(*)::int FROM (SELECT rls_test.err(format('SELECT public.delete_equipment_item(%L)',
-     (SELECT equipment_item_id FROM assets WHERE id = rls_test.u('lot_h')))) e) s WHERE e LIKE '%Shared gig%'), 1);
+SELECT set_config('request.jwt.claim.sub', '', true);
+INSERT INTO kit_components (kit_id, equipment_item_id, quantity)
+VALUES (rls_test.hidden('org_a'), public.equipment_item_for(rls_test.u('org_a'), 'Spare mic', 'Audio'), 1);
+SELECT rls_test.as_user('a_manager');
+SELECT rls_test.expect('Deleting an item is refused while the hidden kit asks for it, and the message names the gig',
+  (SELECT count(*)::int FROM (SELECT rls_test.err(format('SELECT public.delete_equipment_item(%L)', public.equipment_item_for(rls_test.u('org_a'), 'Spare mic', 'Audio'))) e) s WHERE e LIKE '%Shared gig%'), 1);
 
 -- 7. An organization leaving the gig ------------------------------------------------------------------------------
 SELECT rls_test.expect('Org B''s empty hidden kit does not block marking it Inactive', rls_test.run('b_admin',
@@ -112,11 +116,16 @@ SELECT rls_test.expect('Org B''s empty hidden kit does not block marking it Inac
 SELECT rls_test.expect('An Inactive organization can''t make one', rls_test.ensure('b_admin', 'org_b'), -1);
 SELECT rls_test.expect('Reactivating works', rls_test.run('b_admin',
   format('UPDATE gig_participants SET inactive = false WHERE gig_id = %L AND organization_id = %L', rls_test.u('gig'), rls_test.u('org_b'))), 1);
-SELECT rls_test.expect('Org B''s empty hidden kit does not block removing it from the gig', rls_test.run('a_admin',
+SELECT rls_test.expect('Once it holds a line, org B''s hidden kit counts as equipment on the gig', rls_test.run('b_admin', format(
+  'INSERT INTO kit_components (kit_id, asset_id, quantity) VALUES (%L, %L, 2)', rls_test.hidden('org_b'), rls_test.u('lot_x'))), 1);
+SELECT rls_test.expect('...so it can''t be marked Inactive', rls_test.run('b_admin',
+  format('UPDATE gig_participants SET inactive = true WHERE gig_id = %L AND organization_id = %L', rls_test.u('gig'), rls_test.u('org_b'))), -1);
+SELECT rls_test.expect('...or removed', rls_test.run('a_admin',
+  format('DELETE FROM gig_participants WHERE gig_id = %L AND organization_id = %L', rls_test.u('gig'), rls_test.u('org_b'))), -1);
+SELECT rls_test.expect('Taking the line out makes it empty again', rls_test.run('b_admin', format('DELETE FROM kit_components WHERE kit_id = %L', rls_test.hidden('org_b'))), 1);
+SELECT rls_test.expect('...and the organization can be removed from the gig', rls_test.run('a_admin',
   format('DELETE FROM gig_participants WHERE gig_id = %L AND organization_id = %L', rls_test.u('gig'), rls_test.u('org_b'))), 1);
-SELECT rls_test.expect('...and the empty hidden kit went with it', (SELECT count(*)::int FROM kits WHERE loose_for_gig_id = rls_test.u('gig') AND organization_id = rls_test.u('org_b')), 0);
-SELECT rls_test.expect('Org A''s hidden kit has lines, so org A can''t be released or removed like an org with equipment', rls_test.run('a_admin',
-  format('UPDATE gig_participants SET inactive = true WHERE gig_id = %L AND organization_id = %L', rls_test.u('gig'), rls_test.u('org_a'))), -1);
+SELECT rls_test.expect('...and its empty hidden kit went with it', (SELECT count(*)::int FROM kits WHERE loose_for_gig_id = rls_test.u('gig') AND organization_id = rls_test.u('org_b')), 0);
 
 -- 8. A gig's copy skips it (service), and deleting the gig removes it --------------------------------------------------
 SELECT set_config('request.jwt.claim.sub', '', true);
