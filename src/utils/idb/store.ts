@@ -4,7 +4,8 @@ export interface OutboxItem {
   id?: number;
   type: 'INVENTORY_SCAN' | 'INVENTORY_CLEAR' | 'INVENTORY_NOTE_UPDATE' | 'ASSET_STATUS_UPDATE'
     | 'MAINTENANCE_SEND' | 'MAINTENANCE_RETURN' | 'MAINTENANCE_UPDATE' | 'BIO_ENROLL' | 'STAFF_ASSIGNMENT_UPDATE'
-    | 'KIT_ASSIGNMENT_ADD' | 'KIT_ASSIGNMENT_REMOVE' | 'RECEIPT_UPLOAD' | 'CREW_ARRIVAL';
+    | 'KIT_ASSIGNMENT_ADD' | 'KIT_ASSIGNMENT_REMOVE' | 'RECEIPT_UPLOAD' | 'CREW_ARRIVAL'
+    | 'GIG_KIT_PLAN_ADD' | 'GIG_KIT_PLAN_REMOVE' | 'GIG_LOOSE_LINE_SET' | 'GIG_LOOSE_LINE_REMOVE';
   payload: any;
   timestamp: number;
   attempts: number;
@@ -12,6 +13,11 @@ export interface OutboxItem {
   actor_id?: string;
   /** Gave up after the last retry; kept so the count of changes that couldn't sync stays right. */
   failed?: boolean;
+  /**
+   * Changes that must go in order (a gig's plan: `gig:<id>`). When one fails, the later ones of its group wait for the
+   * next pass. A change with no group is sent on its own, as before.
+   */
+  group?: string;
 }
 
 interface GigWranglerDB extends DBSchema {

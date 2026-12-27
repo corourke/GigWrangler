@@ -2,6 +2,7 @@ import { getSupabase } from '../base/dataAccess';
 import { idbStore } from '../../utils/idb/store';
 import { ITEM_EMBED, isRetired, recordKind, withItemFields } from '../../utils/equipmentItems';
 import { compareNewestFirst, piecesHome, placementOf, type TrackingRow } from '../../utils/locations';
+import { LOOSE_ITEMS_CARD } from '../../utils/gigLooseKits';
 
 /** Tracking rows per request: PostgREST's default most. */
 const PLACEMENT_PAGE = 1000;
@@ -71,12 +72,17 @@ export const packingListService = {
     // includes gig-loose kits: the packing list shows what the gig really needs
     const { data: rawAssignments, error: kitError } = await supabase
       .from('gig_kit_assignments')
-      .select('kit_id, notes, added_at_pack_out, assigned_by, kit:kits(id, name, tag_number, is_container)')
+      .select('kit_id, notes, added_at_pack_out, assigned_by, kit:kits(id, name, tag_number, is_container, loose_for_gig_id)')
       .eq('gig_id', gigId);
 
     if (kitError) throw kitError;
 
-    const topLevel = (rawAssignments || []).filter((a: any) => a.kit);
+    // The gig's own loose items are a card of that name, after the kits (a stable sort: the rest keep their order).
+    const isLoose = (a: any) => !!a.kit.loose_for_gig_id;
+    const topLevel = (rawAssignments || [])
+      .filter((a: any) => a.kit)
+      .map((a: any) => (isLoose(a) ? { ...a, kit: { ...a.kit, name: LOOSE_ITEMS_CARD } } : a))
+      .sort((a: any, b: any) => Number(isLoose(a)) - Number(isLoose(b)));
 
     // Walk each top-level kit's nested structure so every sub-kit — at any
     // depth — becomes its own scannable entry below, not just the kits
