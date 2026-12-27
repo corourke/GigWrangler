@@ -69,6 +69,8 @@ vi.mock('../../services/mobile/inventoryTracking.service', async (importOriginal
   }
 })
 
+vi.mock('./inventory/EditListSheet', () => ({ default: ({ open }: any) => (open ? <div>EditList stub</div> : null) }))
+
 let scannerProps: any = null
 vi.mock('./MobileBarcodeScanner', () => ({
   MobileBarcodeScanner: (props: any) => { scannerProps = props; return null },
@@ -1469,5 +1471,36 @@ describe('MobileInventoryMode while the gig loads (round B)', () => {
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
     render(<MobileInventoryMode gigId="gig-9" onSelectGig={vi.fn()} />)
     expect(await screen.findByText('Offline')).toBeInTheDocument()
+  })
+})
+
+// Stage 3 part 3b: Edit List is for Admins and Managers, on a gig their organization is active on.
+describe('MobileInventoryMode: Edit List', () => {
+  const withPlan = (participants: any[] = []) => vi.mocked(idbStore.getPackingList).mockImplementation(async () => ({
+    gig_id: 'gig-1', gig_title: 'Warehouse Check-In', participants, kits: [], tracking: [],
+  }))
+  beforeEach(() => { vi.clearAllMocks(); Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }) })
+  afterEach(() => { auth.role = 'Admin' })
+
+  it.each(['Admin', 'Manager'])('%s sees Edit List, which opens the list editor', async (role) => {
+    auth.role = role
+    withPlan()
+    const user = userEvent.setup()
+    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: 'Edit List' }))
+    expect(await screen.findByText('EditList stub')).toBeInTheDocument()
+  })
+  it.each(['Staff', 'Viewer'])('%s does not see Edit List', async (role) => {
+    auth.role = role
+    withPlan()
+    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+    await screen.findByText('Inventory Mode')
+    expect(screen.queryByRole('button', { name: 'Edit List' })).not.toBeInTheDocument()
+  })
+  it('an organization that is Inactive on the gig has no Edit List, and is told why', async () => {
+    withPlan([{ organization_id: 'org-1', inactive: true }])
+    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+    expect(await screen.findByText('Your organization is inactive on this gig.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit List' })).not.toBeInTheDocument()
   })
 })

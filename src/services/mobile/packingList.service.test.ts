@@ -408,3 +408,26 @@ describe('packingListService.fetchGigPackingList: the gig\'s loose-items kit (St
     expect(result.top_level_kit_ids).toEqual(['hidden', 'rack']);
   });
 });
+
+describe('packingListService.fetchGigPackingList: each kit line carries its id (Stage 3, so a line can be changed or removed)', () => {
+  beforeEach(() => { vi.clearAllMocks(); vi.resetModules(); });
+  it('puts the line\'s id on direct assets and "any" lines', async () => {
+    const { createClient } = await import('../../utils/supabase/client');
+    vi.mocked(createClient).mockReturnValue(createSupabaseMock({
+      gig_kit_assignments: { data: [{ kit_id: 'hidden', notes: null, kit: { id: 'hidden', name: 'Loose items', tag_number: null, is_container: false, loose_for_gig_id: 'gig-1' } }], error: null },
+      kit_flattened_cache: { data: [{ kit_id: 'hidden', asset_id: 'lot-1', total_quantity: 4 }], error: null },
+      kit_components: { data: [
+        { id: 'line-1', kit_id: 'hidden', asset_id: 'lot-1', equipment_item_id: null, quantity: 4, asset: { id: 'lot-1', manufacturer_model: 'XLR' }, item: null },
+        { id: 'line-2', kit_id: 'hidden', asset_id: null, equipment_item_id: 'di', quantity: 2, asset: null, item: { id: 'di', manufacturer_model: 'DI Box' } },
+      ], error: null },
+      assets: { data: [{ id: 'lot-1', manufacturer_model: 'XLR' }], error: null },
+      equipment_items: { data: [], error: null },
+      gigs: { data: { title: 'G' }, error: null },
+    }, { data: [], error: null }) as any);
+    const { packingListService } = await import('./packingList.service');
+    const result = await packingListService.fetchGigPackingList('gig-1');
+    const kit = result.kits[0].kit;
+    expect(kit.direct_assets.map((l: any) => [l.asset_id, l.line_id])).toEqual([['lot-1', 'line-1']]);
+    expect(kit.any_lines.map((l: any) => [l.item_id, l.line_id])).toEqual([['di', 'line-2']]);
+  });
+});

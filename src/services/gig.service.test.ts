@@ -1126,6 +1126,20 @@ describe('gig.service', () => {
       expect(rpcArgs.p_gig_data.all_day).toBe(allDay);
     });
 
+    // Stage 3: a copy starts with no loose items; the caller can say so when the original had some.
+    it.each([[true, [{ id: 'l1' }]], [false, []]])('says the loose items were not copied only when the original had some (%s)', async (expected, lines) => {
+      const originalGig = {
+        id: 'g', title: 'Original', start: '2026-03-15T20:00:00.000Z', end: '2026-03-16T01:00:00.000Z', timezone: 'UTC',
+        owner_organization_id: 'org-a', primary_organization_id: 'org-a', participants: [{ organization_id: 'org-a', role: 'Production' }],
+      };
+      (requireAuth as any).mockResolvedValue({ supabase: mockSupabase, user: { id: 'user-1', user_metadata: {} } });
+      mockSupabase.from.mockImplementation((table: string) =>
+        makeChain({ data: table === 'gigs' ? originalGig : table === 'kits' ? { id: 'hidden', lines } : [], error: null }));
+      mockSupabase.rpc = dupRpc('new');
+      const copy: any = await duplicateGig('g');
+      expect(!!copy.looseItemsNotCopied).toBe(expected);
+    });
+
     it('logs gig.created for duplicated gig', async () => {
       const gigId = 'original-gig-id';
       const originalGig = { 
