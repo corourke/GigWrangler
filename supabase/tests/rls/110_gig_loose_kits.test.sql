@@ -20,6 +20,8 @@ INSERT INTO rls_test.ids VALUES
   ('lot_h',  '00000000-0000-0000-0000-00000000e010'),
   ('unit_h', '00000000-0000-0000-0000-00000000e001'),
   ('lot_x',  '00000000-0000-0000-0000-00000000e020'),
+  ('lot_q',  '00000000-0000-0000-0000-00000000e030'),
+  ('inv_q',  '00000000-0000-0000-0000-00000000e040'),
   ('gig2',   '00000000-0000-0000-0000-0000000000f2');
 
 -- 1. Who can make it ----------------------------------------------------------------------------------------
@@ -126,23 +128,20 @@ SELECT rls_test.expect('...it is gone, with its lines', (SELECT count(*)::int FR
 SELECT rls_test.expect('...and the lot it held is untouched', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_h')), 1);
 
 -- 9. Equipment added in a hurry (quick_added) ---------------------------------------------------------------------
-INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, quantity, status, created_by, updated_by, quick_added)
-VALUES (rls_test.u('unit_h') , rls_test.u('org_a'), DATE '2026-01-15', public.equipment_item_for(rls_test.u('org_a'), 'Quick thing', 'Audio'), 3, 'Active', rls_test.u('a_admin'), rls_test.u('a_admin'), true)
-ON CONFLICT (id) DO NOTHING;
-SELECT rls_test.expect('A record is not quick_added unless it says so', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_x') AND NOT quick_added), 1);
-INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, quantity, status, created_by, updated_by, quick_added)
-VALUES (rls_test.u('lot_h'), rls_test.u('org_a'), DATE '2026-01-15', public.equipment_item_for(rls_test.u('org_a'), 'Quick thing', 'Audio'), 3, 'Active', rls_test.u('a_admin'), rls_test.u('a_admin'), true)
-ON CONFLICT (id) DO UPDATE SET quick_added = true;
-SELECT rls_test.expect('Quick Add records start flagged', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_h') AND quick_added AND item_cost IS NULL), 1);
-SELECT rls_test.as_user('a_manager');
-SELECT rls_test.expect('Editing other things keeps the flag', rls_test.run('a_manager', format('UPDATE assets SET vendor = %L WHERE id = %L', 'V', rls_test.u('lot_h'))), 1);
-SELECT rls_test.expect('...still flagged', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_h') AND quick_added), 1);
-SELECT rls_test.expect('The first save that sets a cost clears it', rls_test.run('a_manager', format('UPDATE assets SET item_cost = 12 WHERE id = %L', rls_test.u('lot_h'))), 1);
-SELECT rls_test.expect('...cleared', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_h') AND NOT quick_added), 1);
 SELECT set_config('request.jwt.claim.sub', '', true);
-UPDATE assets SET quick_added = true, item_cost = NULL WHERE id = rls_test.u('lot_h');
-INSERT INTO purchases (id, organization_id, parent_id, row_type, purchase_date, vendor, total_inv_amount, quantity, item_cost, line_cost, asset_id, description, tax_treatment) VALUES
-  (rls_test.u('gig2'), rls_test.u('org_a'), NULL, 'header', '2026-01-15', 'V', 240, NULL, NULL, NULL, NULL, 'inv', NULL);
+INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, quantity, status, created_by, updated_by, quick_added)
+VALUES (rls_test.u('lot_q'), rls_test.u('org_a'), DATE '2026-01-15', public.equipment_item_for(rls_test.u('org_a'), 'Quick thing', 'Audio'), 3, 'Active', rls_test.u('a_admin'), rls_test.u('a_admin'), true);
+SELECT rls_test.expect('A record is not quick_added unless it says so', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_x') AND NOT quick_added), 1);
+SELECT rls_test.expect('Quick Add records start flagged, with no cost', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_q') AND quick_added AND item_cost IS NULL), 1);
 SELECT rls_test.as_user('a_manager');
-SELECT rls_test.expect('Linking it to a purchase clears it too', rls_test.run('a_manager', format('UPDATE assets SET purchase_id = %L WHERE id = %L', rls_test.u('gig2'), rls_test.u('lot_h'))), 1);
-SELECT rls_test.expect('...cleared', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_h') AND NOT quick_added), 1);
+SELECT rls_test.expect('Editing other things keeps the flag', rls_test.run('a_manager', format('UPDATE assets SET vendor = %L WHERE id = %L', 'V', rls_test.u('lot_q'))), 1);
+SELECT rls_test.expect('...still flagged', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_q') AND quick_added), 1);
+SELECT rls_test.expect('The first save that sets a cost clears it', rls_test.run('a_manager', format('UPDATE assets SET item_cost = 12 WHERE id = %L', rls_test.u('lot_q'))), 1);
+SELECT rls_test.expect('...cleared', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_q') AND NOT quick_added), 1);
+SELECT set_config('request.jwt.claim.sub', '', true);
+UPDATE assets SET quick_added = true, item_cost = NULL WHERE id = rls_test.u('lot_q');
+INSERT INTO purchases (id, organization_id, parent_id, row_type, purchase_date, vendor, total_inv_amount, quantity, item_cost, line_cost, asset_id, description, tax_treatment)
+VALUES (rls_test.u('inv_q'), rls_test.u('org_a'), NULL, 'header', '2026-01-15', 'V', 240, NULL, NULL, NULL, NULL, 'inv', NULL);
+SELECT rls_test.as_user('a_manager');
+SELECT rls_test.expect('Linking it to a purchase clears it too', rls_test.run('a_manager', format('UPDATE assets SET purchase_id = %L WHERE id = %L', rls_test.u('inv_q'), rls_test.u('lot_q'))), 1);
+SELECT rls_test.expect('...cleared', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_q') AND NOT quick_added), 1);
