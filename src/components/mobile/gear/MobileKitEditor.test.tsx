@@ -1,0 +1,219 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderWithQuery } from '../../../test/renderWithQuery';
+import MobileKitEditor from './MobileKitEditor';
+import { useKitScreenData, useKitPickerData } from '../../kit/useKitScreenData';
+import { getKitUpcomingGigs, duplicateKitForGig } from '../../../services/kitGigs.service';
+import { kitHasTrackingOnGig } from '../../../services/gigLooseKit.service';
+import { getKitOptions } from '../../../services/kit.service';
+import { toast } from 'sonner';
+
+vi.mock('../../kit/useKitScreenData', () => ({ useKitScreenData: vi.fn(), useKitPickerData: vi.fn() }));
+vi.mock('../../../services/kitGigs.service', () => ({ getKitUpcomingGigs: vi.fn(), duplicateKitForGig: vi.fn() }));
+vi.mock('../../../services/gigLooseKit.service', () => ({ kitHasTrackingOnGig: vi.fn() }));
+vi.mock('../../../services/kit.service', () => ({ getKitOptions: vi.fn() }));
+vi.mock('./MoveToKitSheet', () => ({ default: ({ open, lineId, lineLabel }: any) => (open ? <div>MoveSheet stub {lineId} {lineLabel}</div> : null) }));
+vi.mock('./KitLinePickerSheet', () => ({ default: ({ open, onAdd }: any) => (open ? <div>PickerSheet stub<button onClick={() => onAdd([{ type: 'item', id: 'i9', name: 'Spare mic', subtitle: '', item: { id: 'i9', manufacturer_model: 'Spare mic', category: 'Audio', records: [] }, owned: 1, available: 1, excludedReason: null }])}>pick</button></div> : null) }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const org = { id: 'org-1', name: 'Org' } as any;
+const gigs = [
+  { gigId: 'g1', assignmentId: 'a1', title: 'Spring Gala', start: '2026-12-30T18:00:00Z', end: '2026-12-30T23:00:00Z' },
+  { gigId: 'g2', assignmentId: 'a2', title: 'Fall Ball', start: '2027-01-02T18:00:00Z', end: '2027-01-02T23:00:00Z' },
+];
+const kitRow = {
+  id: 'k1', organization_id: 'org-1', name: 'FOH Rack', category: 'Audio', is_container: false, tag_number: null, description: '', tags: [], rental_value: null,
+  kit_components: [
+    { id: 'c1', quantity: 2, asset_id: null, equipment_item_id: 'i1', child_kit_id: null, item: { id: 'i1', manufacturer_model: 'XLR Cable', category: 'Audio' } },
+    { id: 'c2', quantity: 3, asset_id: 'a5', equipment_item_id: null, child_kit_id: null, asset: { id: 'a5', manufacturer_model: 'Gaffer tape', quantity: 5, quick_added: true, status: 'Active' } },
+  ],
+};
+let saveKit: any; let reload: any;
+const screenData = (over: any = {}) => ({
+  kit: kitRow, kitLoadedAt: 1, isLoading: false, error: null, reload, items: new Map(), containerPieces: { all: new Map(), active: new Map() },
+  childKitSummaries: new Map(), afterKitChange: vi.fn(), saveKit, ...over,
+});
+const setup = (kitId: string | null = 'k1', over: any = {}) => {
+  (useKitScreenData as any).mockReturnValue(screenData(over));
+  (useKitPickerData as any).mockReturnValue({ data: { assets: [], kits: [], summaries: new Map(), cyclicKitIds: new Set() }, isLoading: false });
+  const onBack = vi.fn(); const onOpenKit = vi.fn();
+  renderWithQuery(<MobileKitEditor organization={org} kitId={kitId} onBack={onBack} onOpenKit={onOpenKit} />);
+  return { onBack, onOpenKit };
+};
+
+describe('MobileKitEditor', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    saveKit = vi.fn().mockResolvedValue({ id: 'k1' });
+    reload = vi.fn();
+    (getKitUpcomingGigs as any).mockResolvedValue([]);
+    (kitHasTrackingOnGig as any).mockResolvedValue(false);
+    (getKitOptions as any).mockResolvedValue([]);
+  });
+
+  it('shows the kit\'s name, category and lines', async () => {
+    setup();
+    expect(await screen.findByDisplayValue('FOH Rack')).toBeInTheDocument();
+    expect(screen.getByText('XLR Cable')).toBeInTheDocument();
+    expect(screen.getByLabelText('Quantity of XLR Cable')).toHaveValue(2);
+  });
+
+  it('offers Items or Container with the desktop\'s captions, and saves the choice', async () => {
+    setup();
+    await screen.findByDisplayValue('FOH Rack');
+    expect(screen.getByText('Each line is confirmed when packed')).toBeInTheDocument();
+    expect(screen.getByText('Checked off as one, by its tag')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Items/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: /Container/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saveKit).toHaveBeenCalled());
+    expect(saveKit.mock.calls[0][0].kitData).toMatchObject({ is_container: true });
+  });
+
+  describe('the live-kit banner', () => {
+    it('asks about this organization\'s upcoming gigs, and says nothing when there are none', async () => {
+      setup();
+      await screen.findByDisplayValue('FOH Rack');
+      await waitFor(() => expect(getKitUpcomingGigs).toHaveBeenCalledWith('k1', 'org-1'));
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+    it('shows the count, and asks before saving a change to a kit in use', async () => {
+      (getKitUpcomingGigs as any).mockResolvedValue(gigs);
+      setup();
+      expect(await screen.findByText('Used on 2 upcoming gigs. Edits update all of them.')).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'FOH Rack v2' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Save changes? This kit is used on 2 upcoming gigs.')).toBeInTheDocument();
+      expect(saveKit).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(saveKit).toHaveBeenCalled());
+    });
+    it('Cancel in that question saves nothing', async () => {
+      (getKitUpcomingGigs as any).mockResolvedValue(gigs);
+      setup();
+      await screen.findByText(/Used on 2 upcoming gigs/);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      expect(saveKit).not.toHaveBeenCalled();
+    });
+    it('Duplicate for <gig>: copies the kit for that gig and opens the copy', async () => {
+      (getKitUpcomingGigs as any).mockResolvedValue(gigs);
+      (duplicateKitForGig as any).mockResolvedValue({ id: 'copy-1', name: 'FOH Rack (Spring Gala)' });
+      const { onOpenKit } = setup();
+      fireEvent.click(await screen.findByRole('button', { name: 'Duplicate for Spring Gala' }));
+      await waitFor(() => expect(duplicateKitForGig).toHaveBeenCalledWith({ kitId: 'k1', kitName: 'FOH Rack', gigId: 'g1', gigTitle: 'Spring Gala', organizationId: 'org-1' }));
+      await waitFor(() => expect(onOpenKit).toHaveBeenCalledWith('copy-1'));
+    });
+    it('warns, and never blocks, when the gig has packing progress for the kit', async () => {
+      (getKitUpcomingGigs as any).mockResolvedValue(gigs);
+      (kitHasTrackingOnGig as any).mockResolvedValue(true);
+      (duplicateKitForGig as any).mockResolvedValue({ id: 'copy-1', name: 'x' });
+      const { onOpenKit } = setup();
+      fireEvent.click(await screen.findByRole('button', { name: 'Duplicate for Spring Gala' }));
+      expect(await screen.findByText('This gig already has packing progress for this kit. The copy starts with none.')).toBeInTheDocument();
+      expect(kitHasTrackingOnGig).toHaveBeenCalledWith('k1', 'g1');
+      expect(duplicateKitForGig).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      await waitFor(() => expect(onOpenKit).toHaveBeenCalledWith('copy-1'));
+    });
+    it('Cancel at the packing warning leaves everything as it was', async () => {
+      (getKitUpcomingGigs as any).mockResolvedValue(gigs);
+      (kitHasTrackingOnGig as any).mockResolvedValue(true);
+      setup();
+      fireEvent.click(await screen.findByRole('button', { name: 'Duplicate for Spring Gala' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      expect(duplicateKitForGig).not.toHaveBeenCalled();
+    });
+    it('shows an error if the copy could not be made', async () => {
+      (getKitUpcomingGigs as any).mockResolvedValue(gigs);
+      (duplicateKitForGig as any).mockRejectedValue(new Error('nope'));
+      const { onOpenKit } = setup();
+      fireEvent.click(await screen.findByRole('button', { name: 'Duplicate for Spring Gala' }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('nope'));
+      expect(onOpenKit).not.toHaveBeenCalled();
+    });
+  });
+
+  it('marks a quick-added line "Needs details" with where to add the cost', async () => {
+    setup();
+    await screen.findByDisplayValue('FOH Rack');
+    expect(screen.getAllByText('Needs details')).toHaveLength(1);
+    expect(screen.getByText('Add the cost on a computer')).toBeInTheDocument();
+  });
+
+  it('removes a line, and saves only what changed with the lines it loaded', async () => {
+    setup();
+    await screen.findByDisplayValue('FOH Rack');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove XLR Cable' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saveKit).toHaveBeenCalled());
+    const [{ kitData, loadedComponentIds }] = saveKit.mock.calls[0];
+    expect(kitData.name).toBeUndefined();
+    expect(kitData.components.map((c: any) => c.asset_id ?? c.equipment_item_id)).toEqual(['a5']);
+    expect(loadedComponentIds).toEqual(['c1', 'c2']);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Kit saved'));
+  });
+
+  it('adds lines from the picker', async () => {
+    setup();
+    await screen.findByDisplayValue('FOH Rack');
+    fireEvent.click(screen.getByRole('button', { name: 'Add items' }));
+    fireEvent.click(await screen.findByText('pick'));
+    expect(await screen.findByText('Spare mic')).toBeInTheDocument();
+  });
+
+  it('opens the Move to kit sheet for a line', async () => {
+    setup();
+    await screen.findByDisplayValue('FOH Rack');
+    fireEvent.click(screen.getByRole('button', { name: 'Move XLR Cable to another kit' }));
+    expect(await screen.findByText(/MoveSheet stub c1 2 × XLR Cable/)).toBeInTheDocument();
+  });
+
+  it('a new kit asks for a name and a line, makes no gig query, and creates the kit', async () => {
+    setup(null, { kit: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Kit name is required')).toBeInTheDocument();
+    expect(saveKit).not.toHaveBeenCalled();
+    expect(getKitUpcomingGigs).not.toHaveBeenCalled();
+  });
+
+  it('a new kit with a name and a line is created for the organization', async () => {
+    const { onBack } = setup(null, { kit: null });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Mic Case' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add items' }));
+    fireEvent.click(await screen.findByText('pick'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saveKit).toHaveBeenCalled());
+    const [{ kitData, loadedComponentIds }] = saveKit.mock.calls[0];
+    expect(kitData).toMatchObject({ organization_id: 'org-1', name: 'Mic Case', is_container: false });
+    expect(kitData.components).toEqual([expect.objectContaining({ equipment_item_id: 'i9', quantity: 1 })]);
+    expect(loadedComponentIds).toEqual([]);
+    await waitFor(() => expect(onBack).toHaveBeenCalled());
+  });
+
+  it('shows the service\'s message if the save fails, and stays', async () => {
+    saveKit.mockRejectedValue(new Error('Circular reference'));
+    const { onBack } = setup();
+    await screen.findByDisplayValue('FOH Rack');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Circular reference'));
+    expect(onBack).not.toHaveBeenCalled();
+  });
+
+  it('says when the kit could not load, with Retry', async () => {
+    setup('k1', { kit: null, error: 'Failed to load kit' });
+    expect(screen.getByText("Couldn't load this kit. Try again.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it('shows loading while the kit loads', () => {
+    setup('k1', { kit: null, isLoading: true });
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+  });
+
+  it('an empty kit says what to do', async () => {
+    setup('k1', { kit: { ...kitRow, kit_components: [] } });
+    expect(await screen.findByText('This kit has nothing in it yet.')).toBeInTheDocument();
+  });
+});
