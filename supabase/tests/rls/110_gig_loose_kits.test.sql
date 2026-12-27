@@ -9,10 +9,21 @@ CREATE FUNCTION rls_test.run(p_user text, p_sql text) RETURNS int LANGUAGE sql A
   $$ SELECT rls_test.try(rls_test.u(p_user), p_sql) $$;
 CREATE FUNCTION rls_test.as_user(p_user text) RETURNS void LANGUAGE sql AS
   $$ SELECT set_config('request.jwt.claim.sub', rls_test.u(p_user)::text, true) $$;
+-- Like run(), but when the statement is allowed it is then done for real (run() rolls it back), so later checks see it.
+CREATE FUNCTION rls_test.keep(p_user text, p_sql text) RETURNS int LANGUAGE plpgsql AS $$
+DECLARE n int;
+BEGIN
+  n := rls_test.run(p_user, p_sql);
+  IF n > 0 THEN
+    PERFORM set_config('request.jwt.claim.sub', rls_test.u(p_user)::text, true);
+    EXECUTE p_sql;
+  END IF;
+  RETURN n;
+END $$;
 CREATE FUNCTION rls_test.err(p_sql text) RETURNS text LANGUAGE plpgsql AS $$
 BEGIN EXECUTE p_sql; RETURN NULL; EXCEPTION WHEN others THEN RETURN SQLERRM; END $$;
 CREATE FUNCTION rls_test.ensure(p_user text, p_org text) RETURNS int LANGUAGE sql AS $$
-  SELECT rls_test.run(p_user, format('SELECT public.ensure_gig_loose_kit(%L, %L)', rls_test.u('gig'), rls_test.u(p_org))) $$;
+  SELECT rls_test.keep(p_user, format('SELECT public.ensure_gig_loose_kit(%L, %L)', rls_test.u('gig'), rls_test.u(p_org))) $$;
 CREATE FUNCTION rls_test.hidden(p_org text) RETURNS uuid LANGUAGE sql AS $$
   SELECT id FROM kits WHERE loose_for_gig_id = rls_test.u('gig') AND organization_id = rls_test.u(p_org) $$;
 
@@ -68,9 +79,9 @@ INSERT INTO assets (id, organization_id, acquisition_date, equipment_item_id, qu
 SELECT rls_test.u(name), rls_test.u(org), DATE '2026-01-15', public.equipment_item_for(rls_test.u(org), model, 'Audio'), qty, NULL, tag, 20, 'Active',
        rls_test.u(substr(org, 5) || '_admin'), rls_test.u(substr(org, 5) || '_admin')
 FROM (VALUES ('lot_h', 'org_a', 'XLR Cable, 25 ft', 10, NULL), ('unit_h', 'org_a', 'DI Box', 1, 'DI-1'), ('lot_x', 'org_b', 'Speaker Stand', 4, NULL)) v(name, org, model, qty, tag);
-SELECT rls_test.expect('A lot goes in', rls_test.run('a_admin', format('INSERT INTO kit_components (kit_id, asset_id, quantity) VALUES (%L, %L, 6)', rls_test.hidden('org_a'), rls_test.u('lot_h'))), 1);
-SELECT rls_test.expect('A unit goes in', rls_test.run('a_admin', format('INSERT INTO kit_components (kit_id, asset_id, quantity) VALUES (%L, %L, 1)', rls_test.hidden('org_a'), rls_test.u('unit_h'))), 1);
-SELECT rls_test.expect('"N of any" goes in', rls_test.run('a_admin', format('INSERT INTO kit_components (kit_id, equipment_item_id, quantity) VALUES (%L, %L, 2)',
+SELECT rls_test.expect('A lot goes in', rls_test.keep('a_admin', format('INSERT INTO kit_components (kit_id, asset_id, quantity) VALUES (%L, %L, 6)', rls_test.hidden('org_a'), rls_test.u('lot_h'))), 1);
+SELECT rls_test.expect('A unit goes in', rls_test.keep('a_admin', format('INSERT INTO kit_components (kit_id, asset_id, quantity) VALUES (%L, %L, 1)', rls_test.hidden('org_a'), rls_test.u('unit_h'))), 1);
+SELECT rls_test.expect('"N of any" goes in', rls_test.keep('a_admin', format('INSERT INTO kit_components (kit_id, equipment_item_id, quantity) VALUES (%L, %L, 2)',
   rls_test.hidden('org_a'), (SELECT equipment_item_id FROM assets WHERE id = rls_test.u('lot_h')))), 1);
 SELECT rls_test.expect('The same lot twice is refused, as in any kit', rls_test.run('a_admin', format('INSERT INTO kit_components (kit_id, asset_id, quantity) VALUES (%L, %L, 1)', rls_test.hidden('org_a'), rls_test.u('lot_h'))), -1);
 SELECT rls_test.expect('Another organization''s equipment can''t be put in it', rls_test.run('a_admin', format('INSERT INTO kit_components (kit_id, asset_id, quantity) VALUES (%L, %L, 1)', rls_test.hidden('org_a'), rls_test.u('lot_x'))), -1);
@@ -111,19 +122,19 @@ SELECT rls_test.expect('Deleting an item is refused while the hidden kit asks fo
   (SELECT count(*)::int FROM (SELECT rls_test.err(format('SELECT public.delete_equipment_item(%L)', public.equipment_item_for(rls_test.u('org_a'), 'Spare mic', 'Audio'))) e) s WHERE e LIKE '%Shared gig%'), 1);
 
 -- 7. An organization leaving the gig ------------------------------------------------------------------------------
-SELECT rls_test.expect('Org B''s empty hidden kit does not block marking it Inactive', rls_test.run('b_admin',
+SELECT rls_test.expect('Org B''s empty hidden kit does not block marking it Inactive', rls_test.keep('b_admin',
   format('UPDATE gig_participants SET inactive = true WHERE gig_id = %L AND organization_id = %L', rls_test.u('gig'), rls_test.u('org_b'))), 1);
 SELECT rls_test.expect('An Inactive organization can''t make one', rls_test.ensure('b_admin', 'org_b'), -1);
-SELECT rls_test.expect('Reactivating works', rls_test.run('b_admin',
+SELECT rls_test.expect('Reactivating works', rls_test.keep('b_admin',
   format('UPDATE gig_participants SET inactive = false WHERE gig_id = %L AND organization_id = %L', rls_test.u('gig'), rls_test.u('org_b'))), 1);
-SELECT rls_test.expect('Once it holds a line, org B''s hidden kit counts as equipment on the gig', rls_test.run('b_admin', format(
+SELECT rls_test.expect('Once it holds a line, org B''s hidden kit counts as equipment on the gig', rls_test.keep('b_admin', format(
   'INSERT INTO kit_components (kit_id, asset_id, quantity) VALUES (%L, %L, 2)', rls_test.hidden('org_b'), rls_test.u('lot_x'))), 1);
 SELECT rls_test.expect('...so it can''t be marked Inactive', rls_test.run('b_admin',
   format('UPDATE gig_participants SET inactive = true WHERE gig_id = %L AND organization_id = %L', rls_test.u('gig'), rls_test.u('org_b'))), -1);
 SELECT rls_test.expect('...or removed', rls_test.run('a_admin',
   format('DELETE FROM gig_participants WHERE gig_id = %L AND organization_id = %L', rls_test.u('gig'), rls_test.u('org_b'))), -1);
-SELECT rls_test.expect('Taking the line out makes it empty again', rls_test.run('b_admin', format('DELETE FROM kit_components WHERE kit_id = %L', rls_test.hidden('org_b'))), 1);
-SELECT rls_test.expect('...and the organization can be removed from the gig', rls_test.run('a_admin',
+SELECT rls_test.expect('Taking the line out makes it empty again', rls_test.keep('b_admin', format('DELETE FROM kit_components WHERE kit_id = %L', rls_test.hidden('org_b'))), 1);
+SELECT rls_test.expect('...and the organization can be removed from the gig', rls_test.keep('a_admin',
   format('DELETE FROM gig_participants WHERE gig_id = %L AND organization_id = %L', rls_test.u('gig'), rls_test.u('org_b'))), 1);
 SELECT rls_test.expect('...and its empty hidden kit went with it', (SELECT count(*)::int FROM kits WHERE loose_for_gig_id = rls_test.u('gig') AND organization_id = rls_test.u('org_b')), 0);
 
@@ -143,21 +154,21 @@ VALUES (rls_test.u('lot_q'), rls_test.u('org_a'), DATE '2026-01-15', public.equi
 SELECT rls_test.expect('A record is not quick_added unless it says so', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_x') AND NOT quick_added), 1);
 SELECT rls_test.expect('Quick Add records start flagged, with no cost', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_q') AND quick_added AND item_cost IS NULL), 1);
 SELECT rls_test.as_user('a_manager');
-SELECT rls_test.expect('Editing other things keeps the flag', rls_test.run('a_manager', format('UPDATE assets SET vendor = %L WHERE id = %L', 'V', rls_test.u('lot_q'))), 1);
+SELECT rls_test.expect('Editing other things keeps the flag', rls_test.keep('a_manager', format('UPDATE assets SET vendor = %L WHERE id = %L', 'V', rls_test.u('lot_q'))), 1);
 SELECT rls_test.expect('...still flagged', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_q') AND quick_added), 1);
-SELECT rls_test.expect('The first save that sets a cost clears it', rls_test.run('a_manager', format('UPDATE assets SET item_cost = 12 WHERE id = %L', rls_test.u('lot_q'))), 1);
+SELECT rls_test.expect('The first save that sets a cost clears it', rls_test.keep('a_manager', format('UPDATE assets SET item_cost = 12 WHERE id = %L', rls_test.u('lot_q'))), 1);
 SELECT rls_test.expect('...cleared', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_q') AND NOT quick_added), 1);
 SELECT set_config('request.jwt.claim.sub', '', true);
 UPDATE assets SET quick_added = true, item_cost = NULL WHERE id = rls_test.u('lot_q');
 INSERT INTO purchases (id, organization_id, parent_id, row_type, purchase_date, vendor, total_inv_amount, quantity, item_cost, line_cost, asset_id, description, tax_treatment)
 VALUES (rls_test.u('inv_q'), rls_test.u('org_a'), NULL, 'header', '2026-01-15', 'V', 240, NULL, NULL, NULL, NULL, 'inv', NULL);
 SELECT rls_test.as_user('a_manager');
-SELECT rls_test.expect('Linking it to a purchase clears it too', rls_test.run('a_manager', format('UPDATE assets SET purchase_id = %L WHERE id = %L', rls_test.u('inv_q'), rls_test.u('lot_q'))), 1);
+SELECT rls_test.expect('Linking it to a purchase clears it too', rls_test.keep('a_manager', format('UPDATE assets SET purchase_id = %L WHERE id = %L', rls_test.u('inv_q'), rls_test.u('lot_q'))), 1);
 SELECT rls_test.expect('...cleared', (SELECT count(*)::int FROM assets WHERE id = rls_test.u('lot_q') AND NOT quick_added), 1);
 
 -- 10. Quick Add: one regular item and one lot of the quantity, flagged, in one step ------------------------------------
 CREATE FUNCTION rls_test.quick(p_user text, p_name text, p_category text, p_qty int) RETURNS int LANGUAGE sql AS $$
-  SELECT rls_test.run(p_user, format('SELECT public.quick_add_equipment(%L, %L, %L, %s)', rls_test.u('org_a'), p_name, p_category, p_qty)) $$;
+  SELECT rls_test.keep(p_user, format('SELECT public.quick_add_equipment(%L, %L, %L, %s)', rls_test.u('org_a'), p_name, p_category, p_qty)) $$;
 SELECT rls_test.expect('Staff can''t Quick Add', rls_test.quick('a_staff', 'Gaffer tape', 'Staging', 2), -1);
 SELECT rls_test.expect('A Viewer can''t', rls_test.quick('a_viewer', 'Gaffer tape', 'Staging', 2), -1);
 SELECT rls_test.expect('Another organization''s Admin can''t', rls_test.quick('b_admin', 'Gaffer tape', 'Staging', 2), -1);
