@@ -132,7 +132,7 @@ describe('EditListSheet: planned kits', () => {
       gigId: 'gig-1', organizationId: 'org-1', userId: 'user-1', kit: { id: 'mic', name: 'Mic Case', tag_number: 'MC-1', is_container: true } }));
     expect(check).toHaveBeenCalledWith({ kitIds: ['mic'] });
     expect(guard).toHaveBeenCalledWith(['Mic Case is on another gig at the same time.', 'Mic Case is already inside Rack on this gig.'], expect.any(Function));
-    expect(loadKitWarnings).toHaveBeenCalledWith(expect.objectContaining({ id: 'mic' }), [{ id: 'rack', name: 'Rack' }]);
+    expect(loadKitWarnings).toHaveBeenCalledWith('org-1', expect.objectContaining({ id: 'mic' }), [{ id: 'rack', name: 'Rack' }]);
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
   it('a kit already on the gig can\'t be picked again', async () => {
