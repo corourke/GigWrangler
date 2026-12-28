@@ -37,7 +37,7 @@ const kitRow = {
 let saveKit: any; let reload: any;
 const screenData = (over: any = {}) => ({
   kit: kitRow, kitLoadedAt: 1, isLoading: false, error: null, reload, items: new Map(), containerPieces: { all: new Map(), active: new Map() },
-  childKitSummaries: new Map(), afterKitChange: vi.fn(), saveKit, ...over,
+  childKitSummaries: new Map(), afterKitChange: vi.fn(), refreshItems: vi.fn(), saveKit, ...over,
 });
 const setup = (kitId: string | null = 'k1', over: any = {}, role: any = 'Admin') => {
   (useKitScreenData as any).mockReturnValue(screenData(over));

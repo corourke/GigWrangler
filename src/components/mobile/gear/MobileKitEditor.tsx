@@ -58,7 +58,7 @@ export default function MobileKitEditor({ organization, userRole, kitId, onBack,
 
   const childKitIds = useMemo(() => Array.from(new Set(rows.filter((r) => r.child_kit_id).map((r) => r.child_kit_id!))), [rows]);
   const {
-    kit, kitLoadedAt, isLoading, error, reload, items, containerPieces, childKitSummaries, afterKitChange, saveKit,
+    kit, kitLoadedAt, isLoading, error, reload, items, containerPieces, childKitSummaries, afterKitChange, refreshItems, saveKit,
   } = useKitScreenData({ kitId, organizationId: organization.id, childKitIds });
   const lookups: KitLineLookups = { items, containerPieces, childKitSummaries };
 
@@ -199,7 +199,8 @@ export default function MobileKitEditor({ organization, userRole, kitId, onBack,
     setErrors((e) => ({ ...e, components: undefined }));
     setPickerOpen(false);
     setSearch('');
-    void afterKitChange();
+    // Not afterKitChange: reading this kit again would reseed the form and drop the unsaved lines.
+    void refreshItems();
   };
 
   const copyKit = async () => {
