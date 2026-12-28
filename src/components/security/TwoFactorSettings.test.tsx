@@ -48,4 +48,19 @@ describe('TwoFactorSettings', () => {
     await waitFor(() => expect(svc.removeTwoFactor).toHaveBeenCalledWith('f1'));
     expect(await screen.findByRole('button', { name: /set up two-factor sign-in/i })).toBeInTheDocument();
   });
+
+  // The sign-in rule decides who must use it, so the card says whether it is required of this person, not which roles.
+  it('says it is required of the person when their account must use it', async () => {
+    svc.getTwoFactorStatus.mockResolvedValue({ factors: [], needsCode: false, signedInWithGoogle: false, required: true });
+    render(<TwoFactorSettings />);
+    expect(await screen.findByText(/Required for your account\./)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Required for Admins/);
+  });
+
+  it('says nothing about it being required when it is not', async () => {
+    svc.getTwoFactorStatus.mockResolvedValue({ factors: [], needsCode: false, signedInWithGoogle: false, required: false });
+    render(<TwoFactorSettings />);
+    await screen.findByRole('button', { name: /set up two-factor sign-in/i });
+    expect(document.body.textContent).not.toMatch(/Required for/);
+  });
 });
