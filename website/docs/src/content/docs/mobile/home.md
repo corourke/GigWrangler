@@ -7,7 +7,7 @@ sidebar:
 
 The first tab in the phone's bottom bar is your home screen: the gig you're working today, anything that needs you, and the week ahead. Staff, Managers and Admins open the app here; Viewers start on **Gigs** and don't have it.
 
-For Staff the screen and its tab are called **Home**, and the bottom bar is **Home · Scanning · Settings**. Admins and Managers see it as **Today**, with **Today · Gigs · Scanning · Settings**. An old link to the Staff dashboard opens it too.
+For Staff the screen and its tab are called **Home**, and the bottom bar is **Home · Scanning · Settings**. Admins and Managers see it as **Today**, with **Today · Gigs · Gear · Scanning · Settings** (see [Kits on your phone](/mobile/gear/)). An old link to the Staff dashboard opens it too.
 
 **Refresh**, at the top right, loads it again.
 

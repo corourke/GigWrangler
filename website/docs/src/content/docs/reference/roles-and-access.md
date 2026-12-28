@@ -33,6 +33,7 @@ You can be an **Admin** of one organization and a **Viewer** of another. Switchi
 | Lock or unlock a filed tax year, and edit category lists | ✓ | — | — | — |
 | See assets, kits and locations | ✓ | ✓ | ✓ | ✓ |
 | Add, edit and delete assets and kits; assign kits to gigs | ✓ | ✓ | — | — |
+| Build and change kits on your phone (**Gear** tab), Quick Add, and Edit List on a gig | ✓ | ✓ | — | — |
 | Mark gear returned, or write it off as missing, on a gig's **Not returned** list, and undo a write-off | ✓ | ✓ | — | — |
 | Scan gear in and out from your phone (field inventory) | ✓ | ✓ | ✓ | ✓ |
 | See the **Team** list | ✓ | ✓ | ✓ | ✓ |
