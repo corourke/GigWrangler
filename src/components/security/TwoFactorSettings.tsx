@@ -70,7 +70,7 @@ export default function TwoFactorSettings({ onEnabled }: { onEnabled?: () => voi
         <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> Two-factor sign-in</CardTitle>
         <CardDescription>
           After your password, enter a 6-digit code from an authenticator app (Google Authenticator, 1Password, Authy and the like).
-          Required for Admins.
+          {status?.required ? ' Required for your account.' : ''}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
