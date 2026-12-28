@@ -9,7 +9,7 @@ Admins and Managers can build and change kits on their phone, in the warehouse o
 
 ## Your kits
 
-**Gear** lists your organization's kits. **Search kits** narrows the list. Each kit can be opened, or copied with **Duplicate** (you see "Kit duplicated"). With no kits yet you see "No kits yet. Create your first kit."
+**Gear** lists your organization's kits. **Search kits** narrows the list. Tap a kit to open it. With no kits yet you see "No kits yet. Create your first kit."
 
 At the top are **+ New Kit** and **+ Quick Add Item** (see [Quick Add](#quick-add)).
 
@@ -20,9 +20,9 @@ At the top are **+ New Kit** and **+ Quick Add Item** (see [Quick Add](#quick-ad
 - **Name** and **Category**.
 - **Items** ("Each line is confirmed when packed") or **Container** ("Checked off as one, by its tag"). A container needs a **Tag number**. See [Containers](/equipment/kits/#containers).
 - **In this kit**: each line with its quantity. Lines can be specific units, lots (up to what the lot holds), "N of any" of an item, or another kit nested inside. Tap a line's quantity to change it, or remove it.
-- **Add items** opens a search of your equipment and kits ("Search equipment and kits"). Choose several at once and tap **Add**. Something that can't be added says why.
+- **Add items** opens a search of your equipment and kits ("Search equipment and kits"). Choose several at once and tap **Add**. Something that can't be added says why. **Can't find it? Quick Add** opens [Quick Add](#quick-add), and the new lot joins the kit as a line at the quantity you typed. Your other unsaved changes to the kit are kept.
 
-Tap **Save** ("Kit saved"). A kit needs a name ("Kit name is required") and at least one line ("Add at least one item or kit").
+Tap **Save** ("Kit saved"). To copy a saved kit, tap **…** at the top, then **Duplicate kit**: "Duplicate *kit*? A copy is made and opened." Tap **Duplicate** ("Kit duplicated"). With unsaved changes it says "Save your changes first". A kit needs a name ("Kit name is required") and at least one line ("Add at least one item or kit").
 
 ### A kit that's already on upcoming gigs
 
@@ -32,7 +32,9 @@ To change it for one gig only, tap **Duplicate for** *gig*. That makes a copy na
 
 ### Moving gear to another kit
 
-On a line, **Move to kit** moves it to another kit. A preview says what will happen first: "Moves 4 × Mic Stand to Stage Kit", "Merges with the line already there: Stage Kit will hold 6", or "Can't move:" with the reason. Tap **Move** ("Moved to Stage Kit").
+On a line, **Move to kit** moves it to another kit. Save your other changes first: until then it says "Save your changes first". A preview says what will happen first: "Moves 4 × Mic Stand to Stage Kit", "Merges with the line already there: Stage Kit will hold 6", or "Can't move:" with the reason. Tap **Move** ("Moved to Stage Kit").
+
+The move sheet also points out what it affects, without stopping you: "Stage Kit is used on 2 upcoming gigs. Moving this changes what they pack.", or "Harvest Gala already has packing progress for Stage Kit." The same move is on a computer, from the kit editor's [Move to another kit…](/equipment/kits/#moving-a-line-to-another-kit).
 
 ## Quick Add
 

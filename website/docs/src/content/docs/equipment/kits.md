@@ -133,7 +133,15 @@ While you edit, **Kit Summary** on the right shows:
 - **Pieces**: every piece the lines add up to. A nested kit counts everything in it.
 - **Total Value**: the replacement value of the contents. An "any" line is valued at the item's average piece.
 
-Each line in **Kit Contents** also shows **Unit Value** and **Total Value**. To remove a line, select the red X at the end of its row. Nothing is saved until you select **Create Kit** or **Update Kit**.
+Each line in **Kit Contents** also shows **Unit Value** and **Total Value**. At the end of each row, **…** opens a menu with **Move to another kit…** and **Remove from kit**. **Remove from kit** takes the line out straight away, without asking. Nothing is saved until you select **Create Kit** or **Update Kit**.
+
+### Moving a line to another kit
+
+**Move to another kit…** moves a saved line of a saved kit into another kit. With unsaved changes it's greyed out and says "Save your changes first".
+
+**Move to kit** lists your other kits, with **Search kits**. Choose one, and a preview says what will happen: "Moves 4 × Mic Stand to Stage Kit", "Merges with the line already there: Stage Kit will hold 6" (with "(all this lot has)" when a lot can't give more), or "Can't move:" with the reason, which can't be confirmed. Notes point out what the move affects, without stopping it: "Stage Kit is used on 2 upcoming gigs. Moving this changes what they pack." and "Harvest Gala already has packing progress for Stage Kit." Select **Move** ("Moved to Stage Kit") or **Cancel**. A gig's loose items aren't offered as a kit.
+
+The menu works from the keyboard too: Enter or Space opens it, the arrow keys move through it, Enter chooses, and Esc closes it.
 
 ## The kit page
 
