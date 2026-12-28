@@ -77,10 +77,10 @@ They're added straight away, with no email and nothing to accept.
 
 Admins and Managers see a **Pending Invitations** table below **Active Members**
 whenever an invitation is waiting. It shows **Email**, **Role**, **Invited By** and
-**Expires**. An invitation expires 7 days after it is sent.
+**Expires**. An invitation expires 30 days after it is sent.
 
 - **To resend:** invite the same email address again. GigWrangler shows "Invitation
-  resent!", sends another email and extends the expiry by 7 days from now.
+  resent!", sends another email and extends the expiry by 30 days from now.
   To change their role before they accept, invite them again with the new role: the
   invitation and their place on the team both take it. This also works after you've
   cancelled the invitation. A Manager can't change the role of a pending Admin.

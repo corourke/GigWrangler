@@ -59,6 +59,16 @@ Admins also see **Add Contact**, plus **Edit** and **Remove** on each row. **Edi
 Contact** changes the name, phone and title; **Remove** asks "Remove contact?" and
 only takes the person off this organization's list.
 
+For a contact with no login, **Edit Contact** also has an **Email** field, to add,
+change or clear their email. Saving a new or changed email asks first, **Save this
+email?**: "The person who later signs up with *email* takes over this contact and its
+memberships." Select **Save email**, or **Go back**. Clearing an email doesn't ask.
+An address that doesn't look like one gets "Enter a valid email address", and one
+that's already on another person gets "A person with this email already exists --
+search for them and add them as an existing person instead." Each change is recorded
+in the organization's activity, such as "Email added for Sam Rivera". Someone with a
+login keeps their own email: it shows as text, with no field.
+
 ![The Contacts card on a venue's Edit Organization screen, listing its contact with title, email, phone and an edit button, above Add Contact](../../../assets/screenshots/team/member-profiles-contacts-card.png)
 
 Open **Edit Organization** from **Switch Organization → Browse All Organizations**;

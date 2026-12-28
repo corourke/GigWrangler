@@ -56,6 +56,9 @@ Organization**. It opens **Add Person** with **First Name**, **Last Name**, **Em
 contact**. Select **Add New Person**, or **Use this person** on a match. See
 Member profiles & contacts.
 
+To add or change the email of someone without a login later, use **Edit Contact** on
+the organization's Contacts list. See [Member profiles & contacts](/team/member-profiles/#the-contacts-list).
+
 ## Related
 
 - [Roles & access](/reference/roles-and-access/)
