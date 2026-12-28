@@ -240,8 +240,8 @@ Until it's back, it stays available and at the gig; when it's unloaded, it moves
 - **Cancel flag**, on **Flagged, not home yet**, means it won't go into maintenance when
   it comes home.
 
-To get rid of something that isn't worth fixing, an Admin or Manager sets its **Status**
-to **Disposed** on the equipment's own page.
+To get rid of something that isn't worth fixing, an Admin or Manager uses **Dispose or
+write off** on its edit screen. See [Disposing of equipment](/equipment/overview/#disposing-of-equipment).
 
 ## Related
 
