@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Boxes, Container, Plus, X, MoveRight } from 'lucide-react';
+import { ArrowLeft, Boxes, Container, Plus, X, MoveRight, MoreHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../ui/sheet';
 import { queryKeys } from '../../../lib/queryKeys';
-import { getKitOptions } from '../../../services/kit.service';
+import { duplicateKit, getKitOptions } from '../../../services/kit.service';
 import { duplicateKitForGig, getKitUpcomingGigs, type KitUpcomingGig } from '../../../services/kitGigs.service';
 import { kitHasTrackingOnGig } from '../../../services/gigLooseKit.service';
 import { useKitScreenData, useKitPickerData } from '../../kit/useKitScreenData';
@@ -17,10 +17,14 @@ import type { KitComponentRow, PickerCandidate } from '../../kit/kitTypes';
 import GuardrailBanner from './GuardrailBanner';
 import KitLinePickerSheet from './KitLinePickerSheet';
 import MoveToKitSheet from './MoveToKitSheet';
-import type { Organization } from '../../../utils/supabase/types';
+import QuickAddSheet from './QuickAddSheet';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
+import type { Organization, UserRole } from '../../../utils/supabase/types';
 
 interface Props {
   organization: Organization;
+  /** Only an organization Admin can add equipment categories (Quick Add). */
+  userRole?: UserRole;
   /** The kit to edit, or null for a new one. */
   kitId: string | null;
   onBack: () => void;
@@ -33,7 +37,7 @@ const lineName = (row: KitComponentRow) =>
 const lineLabel = (row: KitComponentRow) => `${row.quantity} × ${lineName(row)}`;
 
 /** A phone-sized kit editor: the same kit services and save as the desktop editor, with the live-kit banner and Move to kit. */
-export default function MobileKitEditor({ organization, kitId, onBack, onOpenKit }: Props) {
+export default function MobileKitEditor({ organization, userRole, kitId, onBack, onOpenKit }: Props) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
   const [tagNumber, setTagNumber] = useState('');
@@ -47,6 +51,8 @@ export default function MobileKitEditor({ organization, kitId, onBack, onOpenKit
   const [confirmSave, setConfirmSave] = useState(false);
   const [packingWarning, setPackingWarning] = useState<KitUpcomingGig | null>(null);
   const [duplicating, setDuplicating] = useState(false);
+  const [quickAdd, setQuickAdd] = useState(false);
+  const [confirmCopy, setConfirmCopy] = useState(false);
   const loadedComponentIds = useRef<string[]>([]);
   const initial = useRef<string>('');
 
@@ -184,6 +190,32 @@ export default function MobileKitEditor({ organization, kitId, onBack, onOpenKit
     if (started) setPackingWarning(gig); else await doDuplicate(gig);
   };
 
+  // Quick Add from the picker: the new lot is a line on this kit, all of what was typed.
+  const quickAdded = (result: { assetId: string }, entered: { name: string; quantity: number }) => {
+    setRows((prev) => [...prev, {
+      clientKey: crypto.randomUUID(), asset_id: result.assetId, quantity: entered.quantity,
+      asset: { id: result.assetId, manufacturer_model: entered.name, quantity: entered.quantity, status: 'Active' } as never,
+    }]);
+    setErrors((e) => ({ ...e, components: undefined }));
+    setPickerOpen(false);
+    setSearch('');
+    void afterKitChange();
+  };
+
+  const copyKit = async () => {
+    setConfirmCopy(false);
+    setDuplicating(true);
+    try {
+      const copy = await duplicateKit(kitId as string);
+      toast.success('Kit duplicated');
+      onOpenKit(copy.id);
+    } catch (err) {
+      toast.error((err as Error).message || 'Could not duplicate the kit');
+    } finally {
+      setDuplicating(false);
+    }
+  };
+
   const back = () => {
     if (dirty && !window.confirm('Discard your changes?')) return;
     onBack();
@@ -205,7 +237,20 @@ export default function MobileKitEditor({ organization, kitId, onBack, onOpenKit
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label="Back to Gear" onClick={back}>
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </Button>
-        <h1 className="text-lg font-semibold">{kitId ? 'Edit kit' : 'New kit'}</h1>
+        <h1 className="flex-1 text-lg font-semibold">{kitId ? 'Edit kit' : 'New kit'}</h1>
+        {kitId ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon" className="size-11" aria-label="Kit actions" disabled={duplicating}>
+                <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={dirty} onSelect={() => setConfirmCopy(true)}>Duplicate kit</DropdownMenuItem>
+              {dirty ? <p className="px-2 pb-1.5 text-xs text-muted-foreground">Save your changes first</p> : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
       </div>
 
       <GuardrailBanner gigs={gigs} disabled={duplicating} onDuplicateForGig={(g) => void onDuplicateForGig(g)} />
@@ -270,7 +315,10 @@ export default function MobileKitEditor({ organization, kitId, onBack, onOpenKit
                     />
                   )}
                   {kitId && r.id && (
-                    <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={`Move ${n} to another kit`} onClick={() => setMoving(r)}>
+                    <Button
+                      type="button" variant="ghost" size="icon" className="size-11" aria-label={`Move ${n} to another kit`}
+                      disabled={dirty} title={dirty ? 'Save your changes first' : undefined} onClick={() => setMoving(r)}
+                    >
                       <MoveRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   )}
@@ -292,13 +340,33 @@ export default function MobileKitEditor({ organization, kitId, onBack, onOpenKit
       <KitLinePickerSheet
         open={pickerOpen} candidates={candidates} search={search} onSearchChange={setSearch} isLoading={picker.isLoading}
         onAdd={addPicked} onClose={() => { setPickerOpen(false); setSearch(''); }}
+        footerAction={{ label: "Can't find it? Quick Add", onClick: () => setQuickAdd(true) }}
       />
       {moving && kitId && (
         <MoveToKitSheet
-          open lineId={moving.id!} lineLabel={lineLabel(moving)} sourceKitId={kitId} kits={kitOptions.data ?? []}
+          open lineId={moving.id!} lineLabel={lineLabel(moving)} organizationId={organization.id} sourceKitId={kitId}
+          sourceKitName={(kit as any)?.name ?? name} kits={kitOptions.data ?? []}
           onMoved={() => { void afterKitChange(kitId); reload(); }} onClose={() => setMoving(null)}
         />
       )}
+
+      <QuickAddSheet
+        open={quickAdd} organizationId={organization.id} canAddCategory={userRole === 'Admin'}
+        onClose={() => setQuickAdd(false)} onAdded={quickAdded}
+      />
+
+      <Sheet open={confirmCopy} onOpenChange={(o) => { if (!o) setConfirmCopy(false); }}>
+        <SheetContent side="bottom" className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <SheetHeader className="p-0">
+            <SheetTitle>{`Duplicate ${(kit as any)?.name ?? name}? A copy is made and opened.`}</SheetTitle>
+            <SheetDescription className="sr-only">Makes a copy of this saved kit and opens it.</SheetDescription>
+          </SheetHeader>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={() => setConfirmCopy(false)}>Cancel</Button>
+            <Button type="button" className="min-h-11 flex-1" onClick={() => void copyKit()}>Duplicate</Button>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <Sheet open={confirmSave} onOpenChange={(o) => { if (!o) setConfirmSave(false); }}>
         <SheetContent side="bottom" className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

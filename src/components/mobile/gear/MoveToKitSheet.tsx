@@ -4,13 +4,16 @@ import { toast } from 'sonner';
 import { Button } from '../../ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../ui/sheet';
 import { moveKitComponent, previewMoveKitComponent, type MovePreview } from '../../../services/kitMove.service';
+import { loadMoveWarnings } from '../../../services/moveWarnings.service';
 
 interface Props {
   open: boolean;
   lineId: string;
   /** What is being moved, as the person sees it ("2 × XLR Cable"). */
   lineLabel: string;
+  organizationId: string;
   sourceKitId: string;
+  sourceKitName: string;
   /** The organization's saved kits. */
   kits: readonly { id: string; name: string }[];
   onMoved: (action: 'move' | 'merge', destKitId: string) => void;
@@ -18,17 +21,22 @@ interface Props {
 }
 
 /** Move a line to another kit, with a preview of what will happen (it may merge with a line already there). */
-export default function MoveToKitSheet({ open, lineId, lineLabel, sourceKitId, kits, onMoved, onClose }: Props) {
+export default function MoveToKitSheet({ open, lineId, lineLabel, organizationId, sourceKitId, sourceKitName, kits, onMoved, onClose }: Props) {
   const [dest, setDest] = useState<string | null>(null);
   const [preview, setPreview] = useState<MovePreview | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const destName = kits.find((k) => k.id === dest)?.name ?? '';
 
-  useEffect(() => { if (!open) { setDest(null); setPreview(null); } }, [open]);
+  useEffect(() => { if (!open) { setDest(null); setPreview(null); setWarnings([]); } }, [open]);
 
   const choose = async (id: string) => {
     setDest(id);
     setPreview(null);
+    setWarnings([]);
+    // Kits on upcoming gigs and packing progress: shown, never a gate.
+    void loadMoveWarnings(organizationId, [{ id: sourceKitId, name: sourceKitName }, { id, name: kits.find((k) => k.id === id)?.name ?? 'Kit' }])
+      .then((w) => setDest((now) => { if (now === id) setWarnings(w); return now; }));
     try {
       const p = await previewMoveKitComponent(lineId, id);
       setDest((now) => { if (now === id) setPreview(p); return now; });
@@ -77,6 +85,7 @@ export default function MoveToKitSheet({ open, lineId, lineLabel, sourceKitId, k
           ))}
         </div>
         {previewText && <p role="status" className="text-sm">{previewText}</p>}
+        {warnings.map((w) => <p key={w} className="text-sm text-amber-700">{w}</p>)}
         <div className="flex gap-2">
           <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={onClose}>Cancel</Button>
           <Button type="button" className="min-h-11 flex-1" disabled={!dest || !preview || preview.action === 'blocked' || busy} onClick={confirm}>Move</Button>

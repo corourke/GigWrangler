@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Container, Boxes, Copy } from 'lucide-react';
-import { toast } from 'sonner';
+import { Container, Boxes } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
@@ -15,31 +14,17 @@ interface Props {
   onNewKit: () => void;
 }
 
-/** The phone's Gear tab (Admin and Manager): the organization's saved kits, with + New Kit, Duplicate and + Quick Add Item. */
+/** The phone's Gear tab (Admin and Manager): the organization's saved kits, with + New Kit and + Quick Add Item. (Duplicating a kit is in the kit's own menu, not on the rows.) */
 export default function MobileGearHome({ organization, userRole, onOpenKit, onNewKit }: Props) {
-  const { kits, isLoading, error, reload, duplicateKit } = useKitListData(organization.id);
+  const { kits, isLoading, error, reload } = useKitListData(organization.id);
   const [search, setSearch] = useState('');
   const [quickAdd, setQuickAdd] = useState(false);
-  const [duplicating, setDuplicating] = useState<string | null>(null);
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return kits;
     return kits.filter((k: any) => `${k.name ?? ''} ${k.category ?? ''}`.toLowerCase().includes(q));
   }, [kits, search]);
-
-  const duplicate = async (id: string) => {
-    setDuplicating(id);
-    try {
-      const copy = await duplicateKit(id);
-      toast.success('Kit duplicated');
-      onOpenKit(copy.id);
-    } catch (err) {
-      toast.error((err as Error).message || 'Could not duplicate the kit');
-    } finally {
-      setDuplicating(null);
-    }
-  };
 
   let body;
   if (isLoading) {
@@ -71,12 +56,6 @@ export default function MobileGearHome({ organization, userRole, onOpenKit, onNe
                   {[k.category, k.is_container ? 'Container' : null].filter(Boolean).join(' • ')}
                 </span>
               </span>
-            </button>
-            <button
-              type="button" aria-label={`Duplicate ${k.name}`} disabled={duplicating === k.id} onClick={() => void duplicate(k.id)}
-              className="flex min-h-14 w-12 items-center justify-center text-muted-foreground disabled:opacity-50"
-            >
-              <Copy className="h-5 w-5" aria-hidden="true" />
             </button>
           </li>
         ))}

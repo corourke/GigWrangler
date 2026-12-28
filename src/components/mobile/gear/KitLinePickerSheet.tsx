@@ -21,13 +21,15 @@ interface Props {
   modes?: readonly { value: string; label: string }[];
   mode?: string;
   onModeChange?: (mode: string) => void;
+  /** Optional: one more action under the list (for example Quick Add). */
+  footerAction?: { label: string; onClick: () => void };
 }
 
 /**
  * A full-height list to add lines to a kit: search as you type, rows 50 at a time ("Show more"), several chosen at once.
  * Rows that can't be added stay in the list, greyed, with the reason.
  */
-export default function KitLinePickerSheet({ open, candidates, search, onSearchChange, isLoading, onAdd, onClose, modes, mode, onModeChange }: Props) {
+export default function KitLinePickerSheet({ open, candidates, search, onSearchChange, isLoading, onAdd, onClose, modes, mode, onModeChange, footerAction }: Props) {
   const [pages, setPages] = useState(1);
   const [chosen, setChosen] = useState<Map<string, PickerCandidate>>(new Map());
 
@@ -108,6 +110,9 @@ export default function KitLinePickerSheet({ open, candidates, search, onSearchC
           )}
         </div>
 
+        {footerAction ? (
+          <Button type="button" variant="ghost" className="min-h-11" onClick={footerAction.onClick}>{footerAction.label}</Button>
+        ) : null}
         <div className="flex gap-2">
           <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={onClose}>Cancel</Button>
           <Button type="button" className="min-h-11 flex-1" disabled={count === 0} onClick={() => onAdd(Array.from(chosen.values()))}>
