@@ -1,4 +1,5 @@
-import { AlertCircle, Layers, Package, Plus, X } from 'lucide-react';
+import { AlertCircle, Layers, MoreHorizontal, Package, Plus } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -10,7 +11,7 @@ import { availability, componentUnitValue, formatCurrency, type KitLineLookups }
 
 /** The kit editor's Kit Contents card: each line with its kind, quantity, availability and value. */
 export function KitContentsCard({
-  kitComponents, lookups, error, onAddComponents, onUpdateQuantity, onRemove,
+  kitComponents, lookups, error, onAddComponents, onUpdateQuantity, onRemove, onMove, canMove = false, moveBlockedReason = null,
 }: {
   kitComponents: KitComponentRow[];
   lookups: KitLineLookups;
@@ -18,6 +19,12 @@ export function KitContentsCard({
   onAddComponents: () => void;
   onUpdateQuantity: (clientKey: string, quantity: number) => void;
   onRemove: (clientKey: string) => void;
+  /** Move a saved line to another kit (the kit editor opens the dialog). */
+  onMove?: (row: KitComponentRow) => void;
+  /** The kit is saved, so its lines can be moved. False for a new kit. */
+  canMove?: boolean;
+  /** Why Move is off for now (unsaved changes), shown in the menu. */
+  moveBlockedReason?: string | null;
 }) {
   const { items } = lookups;
   return (
@@ -57,7 +64,7 @@ export function KitContentsCard({
         </div>
       ) : (
         // Cells are nowrap by default: Component and Availability wrap so Total Value and
-        // the remove X fit the card (#279); a narrow screen still scrolls it sideways.
+        // the Actions menu fit the card (#279); a narrow screen still scrolls it sideways.
         <div className="border rounded-lg overflow-x-auto">
           <Table>
             <TableHeader>
@@ -140,16 +147,22 @@ export function KitContentsCard({
                       {formatCurrency(unitValue * row.quantity)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onRemove(rowId)}
-                        className="text-red-600 hover:text-red-700"
-                        aria-label={`Remove ${lineName} from kit`}
-                      >
-                        <X className="w-4 h-4" aria-hidden />
-                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button type="button" variant="ghost" size="sm" aria-label={`Actions for ${lineName}`}>
+                            <MoreHorizontal className="w-4 h-4" aria-hidden />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {canMove && row.id && onMove ? (
+                            <>
+                              <DropdownMenuItem disabled={!!moveBlockedReason} onSelect={() => onMove(row)}>Move to another kit…</DropdownMenuItem>
+                              {moveBlockedReason ? <p className="px-2 pb-1.5 text-xs text-muted-foreground">{moveBlockedReason}</p> : null}
+                            </>
+                          ) : null}
+                          <DropdownMenuItem className="text-red-600 focus:text-red-700" onSelect={() => onRemove(rowId)}>Remove from kit</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 );

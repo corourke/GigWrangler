@@ -5,8 +5,8 @@ import userEvent from '@testing-library/user-event'
 import KitScreen from './KitScreen'
 import { makeUser, makeOrganization } from '../test/factories'
 import { getBackInHeaderSlot } from '../test/pageFrame'
-import { getKit, getKits, getKitsFlattenedSummary, getKitsThatWouldCycle, updateKit, getKitOptions } from '../services/kit.service'
-import { moveKitComponent, previewMoveKitComponent } from '../services/kitMove.service'
+import { getKit, getKits, getKitsFlattenedSummary, getKitsThatWouldCycle, updateKit } from '../services/kit.service'
+import { moveKitComponent } from '../services/kitMove.service'
 import { getAssets } from '../services/asset.service'
 import { getItems, getContainerPieces } from '../services/equipmentItem.service'
 
@@ -154,7 +154,9 @@ describe('KitScreen', () => {
 
     render(<KitScreen {...mockProps} kitId="kit-1" />)
     const three = await screen.findByDisplayValue('3')
-    fireEvent.click(within(three.closest('tr')!).getByRole('button'))
+    const ue = userEvent.setup()
+    await ue.click(within(three.closest('tr')!).getByRole('button', { name: 'Actions for DMX Cable' }))
+    await ue.click(await screen.findByRole('menuitem', { name: 'Remove from kit' }))
     await waitFor(() => expect(screen.queryByDisplayValue('3')).not.toBeInTheDocument())
 
     fireEvent.click(screen.getByRole('button', { name: /update kit/i }))
