@@ -15,7 +15,8 @@ interface Props {
   /** Only an organization Admin can write categories (a Manager can pick but not add). */
   canAddCategory: boolean;
   onClose: () => void;
-  onAdded?: (result: QuickAddResult) => void;
+  /** What was made, and what was typed (a caller adding the new lot somewhere needs its name and size). */
+  onAdded?: (result: QuickAddResult, entered: { name: string; category: string; quantity: number }) => void;
 }
 
 /**
@@ -49,7 +50,7 @@ export default function QuickAddSheet({ open, organizationId, canAddCategory, on
     try {
       const result = await quickAddEquipmentItem({ organizationId, name, category, quantity: qty });
       toast.success(result.reusedItem ? 'Added to your existing item' : 'Added to your equipment');
-      onAdded?.(result);
+      onAdded?.(result, { name: name.replace(/\s+/g, ' ').trim(), category, quantity: qty });
       onClose();
     } catch (err) {
       toast.error((err as Error).message || 'Could not add the equipment');

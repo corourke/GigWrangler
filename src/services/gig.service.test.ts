@@ -1126,6 +1126,65 @@ describe('gig.service', () => {
       expect(rpcArgs.p_gig_data.all_day).toBe(allDay);
     });
 
+    // Stage 3: a copy starts with no loose items; the caller can say so when the original had some.
+    it.each([[true, [{ id: 'l1' }]], [false, []]])('says the loose items were not copied only when the original had some (%s)', async (expected, lines) => {
+      const originalGig = {
+        id: 'g', title: 'Original', start: '2026-03-15T20:00:00.000Z', end: '2026-03-16T01:00:00.000Z', timezone: 'UTC',
+        owner_organization_id: 'org-a', primary_organization_id: 'org-a', participants: [{ organization_id: 'org-a', role: 'Production' }],
+      };
+      (requireAuth as any).mockResolvedValue({ supabase: mockSupabase, user: { id: 'user-1', user_metadata: {} } });
+      mockSupabase.from.mockImplementation((table: string) =>
+        makeChain({ data: table === 'gigs' ? originalGig : table === 'kits' ? { id: 'hidden', lines } : [], error: null }));
+      mockSupabase.rpc = dupRpc('new');
+      const copy: any = await duplicateGig('g');
+      expect(!!copy.looseItemsNotCopied).toBe(expected);
+    });
+
+    // The database refuses an embed that two relationships could satisfy; a mock that takes any select hides that.
+    it('asks for the original\'s loose lines in a form the database accepts (no ambiguous embed), and says they were not copied', async () => {
+      const originalGig = {
+        id: 'g', title: 'Original', start: '2026-03-15T20:00:00.000Z', end: '2026-03-16T01:00:00.000Z', timezone: 'UTC',
+        owner_organization_id: 'org-a', participants: [{ organization_id: 'org-a', role: 'Production' }],
+      };
+      (requireAuth as any).mockResolvedValue({ supabase: mockSupabase, user: { id: 'user-1', user_metadata: {} } });
+      const selects: string[] = [];
+      mockSupabase.from.mockImplementation((table: string) => {
+        const chain = makeChain({ data: table === 'gigs' ? originalGig : [], error: null });
+        if (table !== 'kits') return chain;
+        let ambiguous = false;
+        const select = chain.select;
+        chain.select = vi.fn((arg: string) => { selects.push(arg); ambiguous = /(?<![!\w])kit_components\(/.test(arg); return select(arg); });
+        chain.maybeSingle = vi.fn(() => Promise.resolve(ambiguous
+          ? { data: null, error: { message: "Could not embed because more than one relationship was found for 'kits' and 'kit_components'" } }
+          : { data: { id: 'hidden', lines: [{ id: 'l1' }] }, error: null }));
+        return chain;
+      });
+      mockSupabase.rpc = dupRpc('new');
+      const copy: any = await duplicateGig('g');
+      expect(selects.length).toBeGreaterThan(0);
+      expect(copy.looseItemsNotCopied).toBe(true);
+    });
+
+    it('does not hide a failed check: it is logged, and the duplicate still works', async () => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const originalGig = {
+        id: 'g', title: 'Original', start: '2026-03-15T20:00:00.000Z', end: '2026-03-16T01:00:00.000Z', timezone: 'UTC',
+        owner_organization_id: 'org-a', participants: [{ organization_id: 'org-a', role: 'Production' }],
+      };
+      (requireAuth as any).mockResolvedValue({ supabase: mockSupabase, user: { id: 'user-1', user_metadata: {} } });
+      mockSupabase.from.mockImplementation((table: string) => {
+        const chain = makeChain({ data: table === 'gigs' ? originalGig : [], error: null });
+        if (table === 'kits') chain.maybeSingle = vi.fn(() => Promise.resolve({ data: null, error: { message: 'boom' } }));
+        return chain;
+      });
+      mockSupabase.rpc = dupRpc('new');
+      const copy: any = await duplicateGig('g');
+      expect(copy).toBeTruthy();
+      expect(copy.looseItemsNotCopied).toBeUndefined();
+      expect(errors).toHaveBeenCalledWith(expect.stringContaining('Loose items check failed'), expect.anything());
+      errors.mockRestore();
+    });
+
     it('logs gig.created for duplicated gig', async () => {
       const gigId = 'original-gig-id';
       const originalGig = { 

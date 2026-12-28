@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Copy, LogOut, Loader2, MoreVertical, PauseCircle, Pencil, Printer, Trash2 } from 'lucide-react';
+import { duplicatedGigMessage } from '../../utils/duplicateGigMessage';
 import { toast } from 'sonner';
 import AppHeader from '../AppHeader';
 import AttachmentManager from '../AttachmentManager';
@@ -161,8 +162,8 @@ export default function GigPage({
 
   const handleDuplicate = async () => {
     try {
-      await duplicateGig(gigId);
-      toast.success('Gig duplicated');
+      const copy = await duplicateGig(gigId);
+      toast.success(duplicatedGigMessage('Gig duplicated', copy));
       void afterListChange();
       onBack();
     } catch (error: any) {

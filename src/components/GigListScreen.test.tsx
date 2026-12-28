@@ -508,6 +508,30 @@ describe('GigListScreen: data loading (A10)', () => {
     expect(await screen.findByText('Upcoming Show (Copy)')).toBeInTheDocument();
   });
 
+  it('says the loose items were not copied when the original had some', async () => {
+    const { toast } = await import('sonner');
+    const success = vi.spyOn(toast, 'success').mockImplementation((() => '') as never);
+    const { duplicateGig } = await import('../services/gig.service');
+    vi.mocked(duplicateGig).mockResolvedValue({ id: 'gig-copy', looseItemsNotCopied: true } as any);
+    renderWithQuery(<GigListScreen organization={organization} {...props} />);
+    const ue = await openMenu();
+    await ue.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Gig duplicated successfully. Loose items weren't copied."));
+    success.mockRestore();
+  });
+
+  it('keeps the plain message when it had none', async () => {
+    const { toast } = await import('sonner');
+    const success = vi.spyOn(toast, 'success').mockImplementation((() => '') as never);
+    const { duplicateGig } = await import('../services/gig.service');
+    vi.mocked(duplicateGig).mockResolvedValue({ id: 'gig-copy' } as any);
+    renderWithQuery(<GigListScreen organization={organization} {...props} />);
+    const ue = await openMenu();
+    await ue.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
+    await waitFor(() => expect(success).toHaveBeenCalledWith('Gig duplicated successfully'));
+    success.mockRestore();
+  });
+
   it('puts the gig back when a delete fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(window, 'confirm').mockReturnValue(true);

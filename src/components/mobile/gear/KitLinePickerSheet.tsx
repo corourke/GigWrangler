@@ -17,13 +17,17 @@ interface Props {
   isLoading: boolean;
   onAdd: (picked: PickerCandidate[]) => void;
   onClose: () => void;
+  /** Optional: ways of listing what can be added (for example units and lots, or any of an item). */
+  modes?: readonly { value: string; label: string }[];
+  mode?: string;
+  onModeChange?: (mode: string) => void;
 }
 
 /**
  * A full-height list to add lines to a kit: search as you type, rows 50 at a time ("Show more"), several chosen at once.
  * Rows that can't be added stay in the list, greyed, with the reason.
  */
-export default function KitLinePickerSheet({ open, candidates, search, onSearchChange, isLoading, onAdd, onClose }: Props) {
+export default function KitLinePickerSheet({ open, candidates, search, onSearchChange, isLoading, onAdd, onClose, modes, mode, onModeChange }: Props) {
   const [pages, setPages] = useState(1);
   const [chosen, setChosen] = useState<Map<string, PickerCandidate>>(new Map());
 
@@ -52,6 +56,18 @@ export default function KitLinePickerSheet({ open, candidates, search, onSearchC
           <SheetTitle>Add to kit</SheetTitle>
           <SheetDescription className="sr-only">Search your equipment and kits, choose what to add, then tap Add.</SheetDescription>
         </SheetHeader>
+        {modes && modes.length > 1 ? (
+          <div role="radiogroup" aria-label="What to add" className="flex gap-2">
+            {modes.map((m) => (
+              <button
+                key={m.value} type="button" role="radio" aria-checked={mode === m.value} onClick={() => onModeChange?.(m.value)}
+                className={`min-h-11 flex-1 rounded-md border px-3 text-sm ${mode === m.value ? 'border-sky-500 bg-sky-50 font-medium' : 'border-gray-200'}`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="space-y-1">
           <Label htmlFor="kit-picker-search">Search equipment and kits</Label>
           <Input

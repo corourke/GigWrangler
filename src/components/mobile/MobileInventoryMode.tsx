@@ -12,6 +12,8 @@ import { TrackingStatusBadge } from '../inventory/TrackingStatusBadge';
 import { plural } from '../../utils/plural';
 import { useInventoryScreen } from './inventory/useInventoryScreen';
 import { InventoryDialogs } from './inventory/InventoryDialogs';
+import EditListSheet from './inventory/EditListSheet';
+import { canManage } from '../../utils/permissions';
 import { OfflineBadge } from './OfflineBadge';
 import { useIsOffline } from './useIsOffline';
 import { type MobileInventoryModeProps, getLatestTrackingRecordForItem, getDisplayedTrackingRecord, isKitFullyScanned, type AnySlot } from './inventory/inventoryModel';
@@ -42,6 +44,11 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
     orgInactive,
     canRemoveAdded,
     canAddHere,
+    canEditList,
+    editListOpen,
+    setEditListOpen,
+    loadPackingList,
+    userRole,
     toggleKit,
     openNoteDialog,
     guardPack,
@@ -219,6 +226,16 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
               </button>
             ) : orgInactive && selectedMode.allowsAdHoc ? (
               <span className="ml-2 text-xs text-muted-foreground">Inactive on this gig: nothing can be added.</span>
+            ) : null}
+            {canEditList ? (
+              <button
+                className="ml-2 flex items-center px-3 h-11 rounded-full text-sm font-medium border border-border active:scale-95 transition-transform"
+                onClick={() => setEditListOpen(true)}
+              >
+                Edit List
+              </button>
+            ) : orgInactive && canManage(userRole) ? (
+              <span className="ml-2 text-xs text-muted-foreground">Your organization is inactive on this gig.</span>
             ) : null}
           </div>
 
@@ -575,6 +592,21 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
       </div>
 
       <InventoryDialogs screen={screen} />
+      {gigId && selectedOrganization && user ? (
+        <EditListSheet
+          open={editListOpen}
+          onClose={() => setEditListOpen(false)}
+          gigId={gigId}
+          organizationId={selectedOrganization.id}
+          userId={user.id}
+          packingList={packingList}
+          orgIndex={orgIndex}
+          canAddCategory={userRole === 'Admin'}
+          checkAddition={screen.checkAddition}
+          guardAddition={screen.guardAddition}
+          onChanged={async () => { if (navigator.onLine) await loadPackingList(gigId); else await refreshPackingList(gigId); }}
+        />
+      ) : null}
     </>
   );
 }
