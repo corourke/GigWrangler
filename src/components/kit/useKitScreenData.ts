@@ -87,6 +87,13 @@ export function useKitScreenData({ kitId, organizationId, childKitIds }: {
     [queryClient, organizationId, kitId],
   );
 
+  // Item lists, availability and the kit list refresh; this kit is NOT read again, so an open
+  // draft is never reseeded (Quick Add mid-edit).
+  const refreshItems = useCallback(
+    () => invalidateAfterKitChange(queryClient, { organizationId }),
+    [queryClient, organizationId],
+  );
+
   // A save refreshes the kit, so the form reseeds from what was saved (and its loaded lines).
   const saveKitMutation = useMutation({
     mutationFn: async ({ kitData, loadedComponentIds }: SaveKitVars): Promise<{ id: string }> => {
@@ -115,9 +122,10 @@ export function useKitScreenData({ kitId, organizationId, childKitIds }: {
     containerPieces: itemsQuery.data?.containerPieces ?? NO_PIECES,
     childKitSummaries,
     afterKitChange,
+    refreshItems,
     saveKit: saveKitMutation.mutateAsync,
   }), [kitQuery.data, kitQuery.dataUpdatedAt, kitId, kitQuery.isPending, error, reload, itemsQuery.data,
-    childKitSummaries, afterKitChange, saveKitMutation.mutateAsync]);
+    childKitSummaries, afterKitChange, refreshItems, saveKitMutation.mutateAsync]);
 }
 
 const EMPTY_ITEMS = new Map<string, KitItem>();

@@ -1,19 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderWithQuery } from '../../../test/renderWithQuery';
 import MobileKitEditor from './MobileKitEditor';
 import { useKitScreenData, useKitPickerData } from '../../kit/useKitScreenData';
 import { getKitUpcomingGigs, duplicateKitForGig } from '../../../services/kitGigs.service';
 import { kitHasTrackingOnGig } from '../../../services/gigLooseKit.service';
-import { getKitOptions } from '../../../services/kit.service';
+import { getKitOptions, duplicateKit } from '../../../services/kit.service';
 import { toast } from 'sonner';
 
 vi.mock('../../kit/useKitScreenData', () => ({ useKitScreenData: vi.fn(), useKitPickerData: vi.fn() }));
 vi.mock('../../../services/kitGigs.service', () => ({ getKitUpcomingGigs: vi.fn(), duplicateKitForGig: vi.fn() }));
 vi.mock('../../../services/gigLooseKit.service', () => ({ kitHasTrackingOnGig: vi.fn() }));
-vi.mock('../../../services/kit.service', () => ({ getKitOptions: vi.fn() }));
+vi.mock('../../../services/kit.service', () => ({ getKitOptions: vi.fn(), duplicateKit: vi.fn() }));
+vi.mock('./QuickAddSheet', () => ({
+  default: ({ open, canAddCategory, onAdded }: any) => (open ? (
+    <div>QuickAdd stub admin={String(canAddCategory)}<button onClick={() => onAdded({ itemId: 'i7', assetId: 'new-lot', reusedItem: false }, { name: 'Gaffer tape', category: 'Staging', quantity: 3 })}>finish</button></div>
+  ) : null),
+}));
 vi.mock('./MoveToKitSheet', () => ({ default: ({ open, lineId, lineLabel }: any) => (open ? <div>MoveSheet stub {lineId} {lineLabel}</div> : null) }));
-vi.mock('./KitLinePickerSheet', () => ({ default: ({ open, onAdd }: any) => (open ? <div>PickerSheet stub<button onClick={() => onAdd([{ type: 'item', id: 'i9', name: 'Spare mic', subtitle: '', item: { id: 'i9', manufacturer_model: 'Spare mic', category: 'Audio', records: [] }, owned: 1, available: 1, excludedReason: null }])}>pick</button></div> : null) }));
+vi.mock('./KitLinePickerSheet', () => ({ default: ({ open, onAdd, footerAction }: any) => (open ? <div>PickerSheet stub{footerAction && <button onClick={footerAction.onClick}>{footerAction.label}</button>}<button onClick={() => onAdd([{ type: 'item', id: 'i9', name: 'Spare mic', subtitle: '', item: { id: 'i9', manufacturer_model: 'Spare mic', category: 'Audio', records: [] }, owned: 1, available: 1, excludedReason: null }])}>pick</button></div> : null) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const org = { id: 'org-1', name: 'Org' } as any;
@@ -31,13 +37,13 @@ const kitRow = {
 let saveKit: any; let reload: any;
 const screenData = (over: any = {}) => ({
   kit: kitRow, kitLoadedAt: 1, isLoading: false, error: null, reload, items: new Map(), containerPieces: { all: new Map(), active: new Map() },
-  childKitSummaries: new Map(), afterKitChange: vi.fn(), saveKit, ...over,
+  childKitSummaries: new Map(), afterKitChange: vi.fn(), refreshItems: vi.fn(), saveKit, ...over,
 });
-const setup = (kitId: string | null = 'k1', over: any = {}) => {
+const setup = (kitId: string | null = 'k1', over: any = {}, role: any = 'Admin') => {
   (useKitScreenData as any).mockReturnValue(screenData(over));
   (useKitPickerData as any).mockReturnValue({ data: { assets: [], kits: [], summaries: new Map(), cyclicKitIds: new Set() }, isLoading: false });
   const onBack = vi.fn(); const onOpenKit = vi.fn();
-  renderWithQuery(<MobileKitEditor organization={org} kitId={kitId} onBack={onBack} onOpenKit={onOpenKit} />);
+  renderWithQuery(<MobileKitEditor organization={org} userRole={role} kitId={kitId} onBack={onBack} onOpenKit={onOpenKit} />);
   return { onBack, onOpenKit };
 };
 
@@ -246,5 +252,99 @@ describe('MobileKitEditor', () => {
   it('an empty kit says what to do', async () => {
     setup('k1', { kit: { ...kitRow, kit_components: [] } });
     expect(await screen.findByText('This kit has nothing in it yet.')).toBeInTheDocument();
+  });
+
+  describe('the "…" menu in the header: Duplicate kit', () => {
+    it('asks first, then copies the saved kit and opens the copy', async () => {
+      (duplicateKit as any).mockResolvedValue({ id: 'copy-1', name: 'FOH Rack (Copy)' });
+      const { onOpenKit } = setup();
+      await screen.findByDisplayValue('FOH Rack');
+      const ue = userEvent.setup();
+      await ue.click(screen.getByRole('button', { name: 'Kit actions' }));
+      await ue.click(await screen.findByRole('menuitem', { name: 'Duplicate kit' }));
+      expect(await screen.findByText('Duplicate FOH Rack? A copy is made and opened.')).toBeInTheDocument();
+      expect(duplicateKit).not.toHaveBeenCalled();
+      await ue.click(screen.getByRole('button', { name: 'Duplicate' }));
+      await waitFor(() => expect(duplicateKit).toHaveBeenCalledWith('k1'));
+      await waitFor(() => expect(onOpenKit).toHaveBeenCalledWith('copy-1'));
+      expect(toast.success).toHaveBeenCalledWith('Kit duplicated');
+    });
+    it('Cancel copies nothing', async () => {
+      setup();
+      await screen.findByDisplayValue('FOH Rack');
+      const ue = userEvent.setup();
+      await ue.click(screen.getByRole('button', { name: 'Kit actions' }));
+      await ue.click(await screen.findByRole('menuitem', { name: 'Duplicate kit' }));
+      await ue.click(await screen.findByRole('button', { name: 'Cancel' }));
+      expect(duplicateKit).not.toHaveBeenCalled();
+    });
+    it('shows the reason if the copy fails, and stays', async () => {
+      (duplicateKit as any).mockRejectedValue(new Error('nope'));
+      const { onOpenKit } = setup();
+      await screen.findByDisplayValue('FOH Rack');
+      const ue = userEvent.setup();
+      await ue.click(screen.getByRole('button', { name: 'Kit actions' }));
+      await ue.click(await screen.findByRole('menuitem', { name: 'Duplicate kit' }));
+      await ue.click(await screen.findByRole('button', { name: 'Duplicate' }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('nope'));
+      expect(onOpenKit).not.toHaveBeenCalled();
+    });
+    it('is not there for a new kit (nothing to copy yet)', () => {
+      setup(null, { kit: null });
+      expect(screen.queryByRole('button', { name: 'Kit actions' })).not.toBeInTheDocument();
+    });
+    it('with unsaved changes it asks to save first (the copy would not have them)', async () => {
+      setup();
+      await screen.findByDisplayValue('FOH Rack');
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'FOH Rack 2' } });
+      const ue = userEvent.setup();
+      await ue.click(screen.getByRole('button', { name: 'Kit actions' }));
+      const item = await screen.findByRole('menuitem', { name: /Duplicate kit/ });
+      expect(item).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByText('Save your changes first')).toBeInTheDocument();
+    });
+  });
+
+  describe('Move to kit with unsaved changes', () => {
+    it('is off, with the reason, so the change that follows can\'t drop them', async () => {
+      setup();
+      await screen.findByDisplayValue('FOH Rack');
+      expect(screen.getByRole('button', { name: 'Move XLR Cable to another kit' })).toBeEnabled();
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'FOH Rack 2' } });
+      const move = screen.getByRole('button', { name: 'Move XLR Cable to another kit' });
+      expect(move).toBeDisabled();
+      expect(move).toHaveAttribute('title', 'Save your changes first');
+    });
+  });
+
+  describe('Quick Add in the Add to kit picker', () => {
+    const openPicker = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add items' }));
+      return screen.findByText('PickerSheet stub');
+    };
+    it('adds the new lot to the kit as a line, at the quantity typed, and it is saved', async () => {
+      setup(null, { kit: null });
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Tape Kit' } });
+      await openPicker();
+      fireEvent.click(screen.getByRole('button', { name: "Can't find it? Quick Add" }));
+      fireEvent.click(await screen.findByText('finish'));
+      expect(await screen.findByText('Gaffer tape')).toBeInTheDocument();
+      expect(screen.getByLabelText('Quantity of Gaffer tape')).toHaveValue(3);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(saveKit).toHaveBeenCalled());
+      expect(saveKit.mock.calls[0][0].kitData.components).toEqual([expect.objectContaining({ asset_id: 'new-lot', quantity: 3 })]);
+    });
+    it('an Admin can add categories there; a Manager can\'t', async () => {
+      setup(null, { kit: null }, 'Manager');
+      await openPicker();
+      fireEvent.click(screen.getByRole('button', { name: "Can't find it? Quick Add" }));
+      expect(await screen.findByText('QuickAdd stub admin=false')).toBeInTheDocument();
+    });
+    it('an Admin sees category adding on', async () => {
+      setup(null, { kit: null }, 'Admin');
+      await openPicker();
+      fireEvent.click(screen.getByRole('button', { name: "Can't find it? Quick Add" }));
+      expect(await screen.findByText('QuickAdd stub admin=true')).toBeInTheDocument();
+    });
   });
 });

@@ -689,7 +689,7 @@ function GearRoute() {
 }
 
 function GearKitRoute({ create }: { create: boolean }) {
-  const { user, organization } = useOrgScope();
+  const { user, organization, userRole } = useOrgScope();
   const { isMobile } = useAppShell();
   const nav = useNav();
   const { kitId } = useParams();
@@ -700,6 +700,7 @@ function GearKitRoute({ create }: { create: boolean }) {
       <MobileKitEditor
         key={create ? 'new' : kitId}
         organization={organization}
+        userRole={userRole}
         kitId={create ? null : (kitId ?? null)}
         onBack={() => nav.navigate('/gear')}
         onOpenKit={(id) => nav.navigate(`/gear/kits/${id}`)}

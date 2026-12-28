@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import MobileGearHome from './MobileGearHome';
 import { useKitListData } from '../../kit/useKitListData';
-import { toast } from 'sonner';
 
 vi.mock('../../kit/useKitListData', () => ({ useKitListData: vi.fn() }));
 vi.mock('./QuickAddSheet', () => ({ default: ({ open, canAddCategory }: any) => (open ? <div>QuickAdd stub admin={String(canAddCategory)}</div> : null) }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const kit = (id: string, name: string, extra: any = {}) => ({ id, name, category: 'Audio', is_container: false, kit_components: [], ...extra });
 const data = (over: any = {}) => ({
@@ -45,20 +43,10 @@ describe('MobileGearHome (the Gear tab)', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Quick Add Item' }));
     expect(screen.getByText('QuickAdd stub admin=false')).toBeInTheDocument();
   });
-  it('Duplicate copies the kit and opens the copy', async () => {
-    const { d, onOpenKit } = setup();
-    d.duplicateKit.mockResolvedValue({ id: 'copy-1', name: 'FOH Rack (Copy)' });
-    fireEvent.click(screen.getByRole('button', { name: 'Duplicate FOH Rack' }));
-    await waitFor(() => expect(d.duplicateKit).toHaveBeenCalledWith('k1'));
-    await waitFor(() => expect(onOpenKit).toHaveBeenCalledWith('copy-1'));
-    expect(toast.success).toHaveBeenCalledWith('Kit duplicated');
-  });
-  it('shows an error if duplicating fails, and opens nothing', async () => {
-    const { d, onOpenKit } = setup();
-    d.duplicateKit.mockRejectedValue(new Error('no'));
-    fireEvent.click(screen.getByRole('button', { name: 'Duplicate FOH Rack' }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('no'));
-    expect(onOpenKit).not.toHaveBeenCalled();
+  it('has no Duplicate button on the rows (too easy to tap by mistake)', () => {
+    setup();
+    expect(screen.queryByRole('button', { name: /Duplicate/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Open / })).toHaveLength(2);
   });
   it('searches by name or category as you type', () => {
     setup();
