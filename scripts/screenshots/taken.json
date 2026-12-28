@@ -584,9 +584,9 @@
       "src/components/security/TwoFactorSettings.tsx",
       "src/components/SettingsScreen.tsx"
     ],
-    "anchor": "2026-10-07",
-    "taken": "2026-11-09",
-    "appCommit": "4d96dfa"
+    "anchor": "2026-12-15",
+    "taken": "2026-12-28",
+    "appCommit": "69fe49d2"
   },
   "team/invitations-invite-dialog": {
     "page": "team/invitations.md",
