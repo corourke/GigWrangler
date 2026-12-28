@@ -38,6 +38,13 @@ describe('QuickAddSheet', () => {
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
   });
 
+  it('has no subtitle under its title', async () => {
+    setup();
+    await screen.findByRole('option', { name: 'Audio' });
+    expect(screen.getByText('Quick Add')).toBeInTheDocument();
+    expect(screen.queryByText(/cost on a computer/i)).not.toBeInTheDocument();
+  });
+
   it('adds the item and says so, then closes', async () => {
     (quickAddEquipmentItem as any).mockResolvedValue({ itemId: 'i', assetId: 'a', reusedItem: false });
     const { onClose, onAdded } = setup();

@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../../ui/sheet';
 import { quickAddEquipmentItem, type QuickAddResult } from '../../../services/gigLooseKit.service';
 import { addCategory, getEquipmentCategories } from '../../../services/purchaseCategory.service';
 import { useIsOffline } from '../useIsOffline';
@@ -73,10 +73,9 @@ export default function QuickAddSheet({ open, organizationId, canAddCategory, on
 
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <SheetContent side="bottom" aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <SheetHeader className="p-0">
           <SheetTitle>Quick Add</SheetTitle>
-          <SheetDescription>Add equipment now. Add its cost on a computer later.</SheetDescription>
         </SheetHeader>
 
         <div className="space-y-1">
