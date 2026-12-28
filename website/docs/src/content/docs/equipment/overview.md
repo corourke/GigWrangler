@@ -10,6 +10,10 @@ For each item you own **units** (one piece each, with a serial number or tag) or
 **lots** (identical pieces counted together, with no serial or tag). **Kits** group
 gear, and can nest inside other kits.
 
+An item holds everything that's true of every piece of it: **category**, **manufacturer and model**, **type**, **insurance class** and its notes. A unit or lot has no copy of these; it shows them from its item. On a unit's or lot's edit screen you see which item it is, and change those details on the item's own page. A unit or lot keeps its own **Notes**, its serial or tag, its location, status and money.
+
+The **Items** search is kept while you're in the app: come back to **Equipment** and your last search is still there, until you clear it with the **X**. It's forgotten when you close the browser tab or sign out, and kept separately for each organization.
+
 **Equipment** has five tabs:
 
 | Tab | What's there |
@@ -36,7 +40,9 @@ or choose **Print → Packing list** on the gig.
 
 ### Moving a unit or lot to another item
 
-If a unit or lot is under the wrong item, an Admin or Manager can open its record, select **Change item** next to the item, and choose the right one. Its purchase, cost and date stay as they are, and a kit that lists that exact unit or lot still does. It can only move to an item of your own organization.
+If a unit or lot is under the wrong item, an Admin or Manager can open its record, select **Change item** next to the item, and choose the right one. It then takes that item's category, manufacturer and model, type and insurance class. Its purchase, cost, date and its own **Notes** stay as they are, and a kit that lists that exact unit or lot still does. It can only move to an item of your own organization.
+
+If the item it came from now has nothing left under it, you're asked **Delete the empty item?**: "*item* has no units or lots left. Delete this item?" **Delete item** deletes it (you see "Item deleted") and opens the item the record moved to. **Keep it** leaves the empty item as it is. If the delete is refused, for example because a kit still asks for that item, the message says why, and the move stays done.
 
 A depreciated unit or lot from a filed tax year can't move to an item in a different category: "This equipment is depreciated in the filed 2025 tax year, so it can't move to an item in another category." Moving it to an item in the same category is fine.
 
@@ -54,6 +60,26 @@ An item with nothing left under it can be deleted. On the item's page, Admins an
 Each unit or lot has its own **Notes**, for anything about that piece or lot alone, such as where it was repaired or what's special about it. Type them on the unit's or lot's edit form. A new unit or lot starts with no notes; **Duplicate** copies them, and **Change item** keeps them.
 
 The item has notes of its own, for what applies to every unit and lot of it. On a unit's or lot's page they show below its own **Notes**, as **Item notes**, read-only. To change them, open the item's page and edit its **Notes**. When you add a new item, its box is called **Item notes**.
+
+## Disposing of equipment
+
+When equipment is sold, scrapped or lost, an Admin or Manager records it on its edit screen: open the unit or lot, select **Edit**, and at the bottom of the **Lifecycle** section select **Dispose or write off** ("Splits pieces off a lot, or retires the record. Undo is on the record's page."). It's offered only for equipment still in service, and while you have unsaved edits it reads "Save or cancel your edits first".
+
+**Dispose of or write off** *name* asks "Choose what happened to the pieces, and how many.":
+
+- **Disposed** (sold, scrapped or given away) or **Missing** (lost).
+- **How many**: for a lot, it starts at 1, with "The lot holds 10." under it. Those pieces are split off into their own record; the rest of the lot stays as it was.
+- **Date**: any date, except one in a [filed tax year](/financials/reporting/).
+- **Amount received (optional, one total)**: what you got for all the pieces together, if anything.
+- **Note**.
+
+Select **Dispose** (or **Write off**). You see "Disposed of 2 pieces" or "Written off 2 pieces as missing", and the record's own page opens.
+
+When you dispose of pieces of a lot that kits list, the dialog first shows "These kits will change:", such as "Small PA kit: 4 to 2", or "removed" for a line that would reach 0, then "Undo puts them back." Only lines naming that lot change; "any" lines and nested kits don't. Writing pieces off as missing doesn't change kits.
+
+**Undo disposal** on the disposed record's page puts the pieces back and restores the kit lines ("Disposal undone"). A disposal in a filed tax year can't be undone: "This disposal is in a filed tax year, so it can't be undone." Disposals show in the [Disposed of report](/financials/reporting/#disposed-of-in-year).
+
+**Cancel** on the edit screen goes back to the record's item, or to the record's own page if it has no item.
 
 <!-- TODO: 2–3 sentence framing of assets vs kits, and when a rental house vs a
      production company would use each. Plan §4, Prompts 2 & 7. -->

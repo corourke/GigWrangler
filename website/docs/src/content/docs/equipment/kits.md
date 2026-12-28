@@ -83,8 +83,11 @@ A specific line names one unit or one lot. Its **Kind** is **Unit** or **Lot**, 
 - A unit line is always 1. A lot line can be up to the lot's count; the picker shows it as "… in stock". In the kit, it reads "Specific lot · 6 pieces".
 - If a kit asks a lot for more pieces than it holds, for example after a write-off, an amber note says so, such as "asks for 6, lot has 4". The gig's **Availability check** shows the same note.
 - A unit in maintenance or inactive shows in amber, such as "In maintenance: not available now" or "Inactive: not available now".
+- When pieces of a lot are disposed of, kit lines that name the lot are lowered to what's left, or removed at 0. Undo on the disposal puts them back. See [Disposing of equipment](/equipment/overview/#disposing-of-equipment).
 - A unit that's no longer owned shows in red, with its status: "Retired: no longer owned. Remove it from the kit.", or **Disposed**, **Returned** or **Missing** in place of **Retired**. A unit is **Missing** after it's [written off at a gig](/equipment/assigning-to-a-gig/#writing-off-missing-equipment).
 - The same unit or lot can't be in a kit twice, even through a nested kit. The picker says "Already in this kit via FOH Console Package", for example.
+
+Admins and Managers can also build and change kits on a phone, from the **Gear** tab. See [Kits on your phone](/mobile/gear/).
 
 ### Which to use
 

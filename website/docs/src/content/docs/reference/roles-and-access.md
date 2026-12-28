@@ -33,6 +33,7 @@ You can be an **Admin** of one organization and a **Viewer** of another. Switchi
 | Lock or unlock a filed tax year, and edit category lists | ✓ | — | — | — |
 | See assets, kits and locations | ✓ | ✓ | ✓ | ✓ |
 | Add, edit and delete assets and kits; assign kits to gigs | ✓ | ✓ | — | — |
+| Build and change kits on your phone (**Gear** tab), Quick Add, and Edit List on a gig | ✓ | ✓ | — | — |
 | Mark gear returned, or write it off as missing, on a gig's **Not returned** list, and undo a write-off | ✓ | ✓ | — | — |
 | Scan gear in and out from your phone (field inventory) | ✓ | ✓ | ✓ | ✓ |
 | See the **Team** list | ✓ | ✓ | ✓ | ✓ |
@@ -53,7 +54,7 @@ A few things the table doesn't say:
 - **Managers aren't offered Admin** in the role lists, and can't change an Admin's role.
 - **You can't remove yourself** from the team.
 - **Staff and Viewers can't see pay.** The staffing table on a gig shows who is booked and their status, without rates or fees, on the web and on your phone.
-- **Admins must use [two-factor sign-in](/settings/security/)**, after 14 days as an Admin. Anyone else can turn it on.
+- **Admins must use [two-factor sign-in](/settings/security/#who-must-use-it)**, after 14 days as an Admin, unless the platform's sign-in rule says otherwise (it can also cover Managers, or no one). Anyone else can turn it on.
 - **Deleting an organization** (the trash icon on **Browse All Organizations**) is blocked while it still has other members or data, such as gigs, equipment, purchases or pending invitations: "Cannot delete an organization that still has … Remove them first." Your own membership doesn't count, so an organization's only Admin can delete it once everyone else has been removed.
 
 ## What other organizations on your gig can see

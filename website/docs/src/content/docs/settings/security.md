@@ -21,7 +21,7 @@ You see "Two-factor sign-in is on", and the card shows **Two-factor sign-in is o
 
 ## Signing in with a code
 
-After your email and password, GigWrangler shows **Two-factor sign-in**: "Enter the 6-digit code from your authenticator app." Type the code and select **Verify**. Nothing from your organization loads until you do. **Sign out** goes back to the sign-in screen.
+After your email and password, GigWrangler shows **Two-factor sign-in**: "Enter the 6-digit code from your authenticator app." Type the code and select **Verify**. Nothing from your organization loads, and nothing can be changed, until you do: enter the code to continue. **Sign out** goes back to the sign-in screen.
 
 If the code is wrong, you see "That code didn't work. Check the time on your phone and try the newest code."
 
@@ -29,17 +29,19 @@ If you sign in with **Continue with Google**, Google's sign-in counts: GigWrangl
 
 ## Turning it off
 
-On the **Security** tab, select **Turn off**. You see "Two-factor sign-in is off". An Admin past the 14 days below is asked to set it up again at the next sign-in.
+On the **Security** tab, select **Turn off**. You see "Two-factor sign-in is off". If your role must use it (below) and your 14 days are over, you're asked to set it up again at the next sign-in.
 
-## Admins must use it
+## Who must use it
 
-An Admin has 14 days from becoming an Admin to set it up. Until then a banner at the top of every page says "Two-factor sign-in will be required for Admins in {N} days." Select **Set it up** to go to the **Security** tab.
+[Platform moderators](/reference/access-requests-and-moderation/#sign-in-rules) choose which roles must use two-factor sign-in: **Admins** (the usual rule), **Admins and Managers**, or **No one**. Anyone else can still turn it on, and once you've set it up you always need the code.
+
+Someone whose role must use it has 14 days to set it up, from when they get that role or from when the rule starts to cover them. An Admin has 14 days from becoming an Admin to set it up. Until then a banner at the top of every page says "Two-factor sign-in will be required for Admins in {N} days." Select **Set it up** to go to the **Security** tab.
 
 After the 14 days, an Admin who hasn't set it up sees **Set up two-factor sign-in** ("Admins must use two-factor sign-in. Set up an authenticator app to continue.") straight after signing in, and can't use the app until it's done. **Sign out** is the only other way off that screen. Signing in with Google counts here too.
 
 ## If you lose your phone
 
-The code screen says "Lost your phone? Ask a platform moderator to reset your two-factor sign-in." A moderator removes your authenticator, so you can sign in with your password alone. Then set it up again with your new phone: an Admin past the 14 days is asked to straight after signing in. See [Platform moderators](/reference/access-requests-and-moderation/#platform-moderators).
+The code screen says "Lost your phone? Ask a platform moderator to reset your two-factor sign-in." A moderator removes your authenticator, so you can sign in with your password alone. Then set it up again with your new phone: anyone who must use it and is past the 14 days is asked to straight after signing in. See [Platform moderators](/reference/access-requests-and-moderation/#platform-moderators).
 
 ## Related
 
