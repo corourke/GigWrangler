@@ -55,7 +55,8 @@ Additions are listed under **Added at pack-out** on the Scanning screen.
 - **Kits** show "· kit". The person who added a kit can **Remove** it while still
   packing, in **Pack-Out** or **Load Truck**.
 - **Units and lots** have a circle like any other line. Tap it in each later step,
-  such as **Load-In** and **Unload**.
+  such as **Load-In** and **Unload**. **Uncheck** works on them too, and is sent like
+  any other check.
 
 On the gig's page, an added kit has an **Added at pack-out** label on the
 **Assigned Kits** card and the packing list. Units and lots added on their own are in a
@@ -63,6 +64,41 @@ group of the same name at the end of the packing list.
 
 Kits added at pack-out stay on the gig. To change what's in a kit, edit the kit
 afterwards.
+
+## Changing a gig's list
+
+Admins and Managers can also change what a gig is planned to take, from the Scanning
+screen: tap **Edit List**. (If your organization is Inactive on the gig, you see "Your
+organization is inactive on this gig." instead.) Staff don't have it; they keep **+ Add**.
+
+**Edit List** has two parts:
+
+- **Planned kits**: the kits the gig is meant to take. **+ Add kit** adds one of your
+  organization's kits, and **Remove** takes one off. If packing has started for that
+  kit, you're asked first: "This kit has packing progress. Removing it clears its check
+  marks."
+- **Loose items**: gear that goes without being in a kit. **+ Add item** offers **Units
+  and lots** (specific pieces) or **Any of an item** (a number of an item, from whichever
+  of its units and lots you take). Set each line's quantity, or **Remove** it. **Can't
+  find it? Quick Add** adds new equipment straight to the list (see
+  [Quick Add](/mobile/gear/#quick-add)).
+
+Tap **Done**. The gig's loose items appear as a **Loose Items** card at the end of its
+packing list, checked off like any kit. Elsewhere, such as in conflict warnings, an
+item's list of kits and the disposal preview, they're named "Loose items (*gig*)".
+
+Some additions get a warning first, which never stops you: the same gear booked on an
+overlapping gig, a kit that's already inside another planned kit ("Stage Kit is already
+inside Main Kit on this gig."), or a piece that's already in a planned kit. "Any of an
+item" lines get no overlap warning; the gig's
+[Availability check](/gigs/conflict-detection/#availability-check) shows any shortage.
+
+Changes to the list work offline: they're kept on the phone and sent in order when
+you're back online. The sheet shows "2 changes waiting to send", or "1 change couldn't
+sync" if one was refused, for example because that kit has been deleted.
+
+When a gig is [duplicated](/gigs/overview/), its loose items aren't copied: you see
+"Loose items weren't copied."
 
 ## Without a connection
 

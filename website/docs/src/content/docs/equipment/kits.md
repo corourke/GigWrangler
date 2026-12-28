@@ -86,6 +86,8 @@ A specific line names one unit or one lot. Its **Kind** is **Unit** or **Lot**, 
 - A unit that's no longer owned shows in red, with its status: "Retired: no longer owned. Remove it from the kit.", or **Disposed**, **Returned** or **Missing** in place of **Retired**. A unit is **Missing** after it's [written off at a gig](/equipment/assigning-to-a-gig/#writing-off-missing-equipment).
 - The same unit or lot can't be in a kit twice, even through a nested kit. The picker says "Already in this kit via FOH Console Package", for example.
 
+Admins and Managers can also build and change kits on a phone, from the **Gear** tab. See [Kits on your phone](/mobile/gear/).
+
 ### Which to use
 
 - Use **any** for interchangeable gear: speakers, wedges, moving heads. If one unit goes in for repair, the kit still works with another.
