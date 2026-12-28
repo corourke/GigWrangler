@@ -225,7 +225,7 @@ describe('EditListSheet: loose items', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add 1' }));
       await waitFor(() => expect(gigPlanService.setLooseLine).toHaveBeenCalledWith(expect.objectContaining({
         gigId: 'gig-1', organizationId: 'org-1', quantity: 1, item: { id: 'stand', manufacturer_model: 'Speaker Stand' } })));
-      expect(gigPlanService.setLooseLine.mock.calls[0][0]).not.toHaveProperty('record');
+      expect((gigPlanService.setLooseLine as any).mock.calls[0][0]).not.toHaveProperty('record');
       expect(check).not.toHaveBeenCalled();
       expect(guard).toHaveBeenCalledWith([], expect.any(Function));
     });

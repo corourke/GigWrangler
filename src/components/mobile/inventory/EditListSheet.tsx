@@ -50,6 +50,8 @@ export default function EditListSheet({
   open, onClose, gigId, organizationId, userId, packingList, orgIndex, canAddCategory, checkAddition, guardAddition, onChanged,
 }: Props) {
   const [picker, setPicker] = useState<'kits' | 'items' | null>(null);
+  // What "+ Add item" lists: specific units and lots, or an item (any N of it).
+  const [itemMode, setItemMode] = useState<'units' | 'any'>('units');
   const [search, setSearch] = useState('');
   const [quickAdd, setQuickAdd] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
@@ -126,7 +128,28 @@ export default function EditListSheet({
       }));
   }, [orgIndex, lines, search]);
 
-  const closePicker = () => { setPicker(null); setSearch(''); };
+  const anyCandidates: PickerCandidate[] = useMemo(() => {
+    const inAny = new Set(lines.map((l) => l.itemId).filter(Boolean));
+    const q = search.trim().toLowerCase();
+    const items = new Map<string, { id: string; name: string; owned: number; available: number }>();
+    for (const r of orgIndex?.records ?? []) {
+      if (!r.equipment_item_id) continue;
+      const item = items.get(r.equipment_item_id) ?? { id: r.equipment_item_id, name: r.item_name, owned: 0, available: 0 };
+      item.owned += r.quantity ?? 1;
+      if (r.status === 'Active' || !r.status) item.available += r.quantity ?? 1;
+      items.set(r.equipment_item_id, item);
+    }
+    return [...items.values()]
+      .filter((i) => !q || i.name.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((i): PickerCandidate => ({
+        type: 'item', id: i.id, name: i.name, subtitle: '', owned: i.owned, available: i.available,
+        item: { id: i.id, manufacturer_model: i.name, category: null, records: [] },
+        excludedReason: inAny.has(i.id) ? 'Already in loose items' : null,
+      }));
+  }, [orgIndex, lines, search]);
+
+  const closePicker = () => { setPicker(null); setSearch(''); setItemMode('units'); };
 
   const addKits = async (picked: PickerCandidate[]) => {
     closePicker();
@@ -165,6 +188,21 @@ export default function EditListSheet({
       try {
         for (const r of records) await gigPlanService.setLooseLine({ gigId, organizationId, record: lineRecord(r), quantity: 1 });
         toast.success(records.length === 1 ? `${records[0].item_name} added to this gig` : `${records.length} items added to this gig`);
+        await changed();
+      } catch (err) { fail(err); }
+    });
+  };
+
+  // "N of any": the item, one of it to start with (the quantity is set in the list). The overlap check reads specific
+  // units and lots, so there is nothing to check here; the gig's Equipment needed table shows any shortage.
+  const addAnyItems = async (picked: PickerCandidate[]) => {
+    closePicker();
+    const items = picked.filter((c): c is Extract<PickerCandidate, { type: 'item' }> => c.type === 'item');
+    if (items.length === 0) return;
+    await guardAddition([], async () => {
+      try {
+        for (const c of items) await gigPlanService.setLooseLine({ gigId, organizationId, item: { id: c.id, manufacturer_model: c.name }, quantity: 1 });
+        toast.success(items.length === 1 ? `${items[0].name} added to this gig` : `${items.length} items added to this gig`);
         await changed();
       } catch (err) { fail(err); }
     });
@@ -265,10 +303,15 @@ export default function EditListSheet({
 
       <KitLinePickerSheet
         open={picker !== null}
-        candidates={picker === 'kits' ? kitCandidates : recordCandidates}
+        candidates={picker === 'kits' ? kitCandidates : itemMode === 'any' ? anyCandidates : recordCandidates}
         search={search} onSearchChange={setSearch} isLoading={false}
-        onAdd={(picked) => void (picker === 'kits' ? addKits(picked) : addRecords(picked))}
+        onAdd={(picked) => void (picker === 'kits' ? addKits(picked) : itemMode === 'any' ? addAnyItems(picked) : addRecords(picked))}
         onClose={closePicker}
+        {...(picker === 'items' ? {
+          modes: [{ value: 'units', label: 'Units and lots' }, { value: 'any', label: 'Any of an item' }],
+          mode: itemMode,
+          onModeChange: (m: string) => setItemMode(m === 'any' ? 'any' : 'units'),
+        } : {})}
       />
       <QuickAddSheet
         open={quickAdd} organizationId={organizationId} canAddCategory={canAddCategory}
