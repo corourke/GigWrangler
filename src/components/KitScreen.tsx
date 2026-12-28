@@ -17,6 +17,7 @@ import type { KitComponentRow } from './kit/kitTypes';
 import { useKitScreenData } from './kit/useKitScreenData';
 import { KitComponentPicker } from './kit/KitComponentPicker';
 import { KitContentsCard } from './kit/KitContentsCard';
+import MoveLineDialog from './kit/MoveLineDialog';
 import { componentPieces, formatCurrency, totalValue, type KitLineLookups } from './kit/kitLineValues';
 
 interface KitScreenProps {
@@ -65,6 +66,8 @@ export default function KitScreen({
   const [kitComponents, setKitComponents] = useState<KitComponentRow[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showPicker, setShowPicker] = useState(false);
+  // A saved line being moved to another kit (acts on the server at once).
+  const [movingRow, setMovingRow] = useState<KitComponentRow | null>(null);
   const [tagInput, setTagInput] = useState('');
 
   // Sub-kits in the draft: their flattened contents (true equipment value, item count, and the
@@ -75,7 +78,7 @@ export default function KitScreen({
   );
   // The organization's items and how many of each sit in container kits (#184).
   const {
-    kit: loadedKit, kitLoadedAt, isLoading, error: kitLoadError, items, containerPieces, childKitSummaries, saveKit,
+    kit: loadedKit, kitLoadedAt, isLoading, error: kitLoadError, items, containerPieces, childKitSummaries, saveKit, reload, afterKitChange,
   } = useKitScreenData({ kitId, organizationId: organization.id, childKitIds });
   const lookups: KitLineLookups = { items, containerPieces, childKitSummaries };
 
@@ -475,6 +478,10 @@ export default function KitScreen({
               onAddComponents={() => setShowPicker(true)}
               onUpdateQuantity={handleUpdateQuantity}
               onRemove={handleRemoveComponent}
+              onMove={setMovingRow}
+              canMove={isEditMode}
+              // Moving loads the kit again, which would drop edits not yet saved.
+              moveBlockedReason={changeDetection.hasChanges ? 'Save your changes first' : null}
             />
           </div>
 
@@ -590,6 +597,18 @@ export default function KitScreen({
         containerPieces={containerPieces}
         onAdd={(rows) => setKitComponents((prev) => [...prev, ...rows])}
       />
+      {movingRow && kitId ? (
+        <MoveLineDialog
+          open
+          lineId={movingRow.id!}
+          lineLabel={`${movingRow.quantity} × ${movingRow.item?.manufacturer_model ?? movingRow.asset?.manufacturer_model ?? movingRow.childKit?.name ?? 'line'}`}
+          organizationId={organization.id}
+          sourceKitId={kitId}
+          sourceKitName={formData.name}
+          onMoved={() => { void afterKitChange(kitId); reload(); }}
+          onClose={() => setMovingRow(null)}
+        />
+      ) : null}
     </div>
   );
 }
