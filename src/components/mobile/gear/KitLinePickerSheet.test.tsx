@@ -64,6 +64,17 @@ describe('KitLinePickerSheet (100+ items)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Any of an item' }));
     expect(onModeChange).toHaveBeenCalledWith('any');
   });
+  it('shows an extra action under the list when given one, and runs it', () => {
+    const onClick = vi.fn();
+    render(<KitLinePickerSheet open candidates={many(1)} search="" onSearchChange={vi.fn()} isLoading={false} onAdd={vi.fn()} onClose={vi.fn()}
+      footerAction={{ label: "Can't find it? Quick Add", onClick }} />);
+    fireEvent.click(screen.getByRole('button', { name: "Can't find it? Quick Add" }));
+    expect(onClick).toHaveBeenCalled();
+  });
+  it('has no extra action unless given one', () => {
+    setup(many(1));
+    expect(screen.queryByRole('button', { name: /Quick Add/ })).not.toBeInTheDocument();
+  });
   it('without modes there is no choice shown', () => {
     setup(many(1));
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
