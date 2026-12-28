@@ -32,6 +32,9 @@ export function registerSyncHandler(type: string, handler: SyncHandler) {
   syncHandlers[type] = handler;
 }
 
+/** The registered handlers, by change type (the null-id sweep test runs each). */
+export const getSyncHandlers = (): Readonly<Record<string, SyncHandler>> => syncHandlers;
+
 registerSyncHandler('INVENTORY_SCAN', async (payload: any) => {
   const { error } = await supabase
     .from('inventory_tracking')
@@ -197,14 +200,15 @@ registerSyncHandler('KIT_ASSIGNMENT_ADD', async (payload: any) => {
 // deletes nothing, keeps the rows: the next fetch shows the kit again.
 registerSyncHandler('KIT_ASSIGNMENT_REMOVE', async (payload: any) => {
   // No kit named: nothing to remove (and `kit_id=eq.null` would only be refused).
-  if (!payload.kit_id) return;
-  const { data: removed, error } = await (supabase.from('gig_kit_assignments') as any)
+  if (!payload.kit_id || !payload.organization_id || !payload.gig_id) return;
+  const base = (supabase.from('gig_kit_assignments') as any)
     .delete()
     .eq('organization_id', payload.organization_id)
     .eq('gig_id', payload.gig_id)
     .eq('kit_id', payload.kit_id)
-    .eq('added_at_pack_out', true)
-    .eq('assigned_by', payload.assigned_by)
+    .eq('added_at_pack_out', true);
+  // An adder that isn't known is asked as IS NULL: `assigned_by=eq.null` is refused (not a uuid).
+  const { data: removed, error } = await (payload.assigned_by ? base.eq('assigned_by', payload.assigned_by) : base.is('assigned_by', null))
     .select('id');
   if ((error as any)?.code === '42501' || (!error && (removed ?? []).length === 0)) {
     toast.error(`Kit not removed from the gig${error ? `: ${(error as any).message}` : '.'}`);
@@ -218,7 +222,110 @@ registerSyncHandler('KIT_ASSIGNMENT_REMOVE', async (payload: any) => {
   if (rowsError) throw rowsError;
 });
 
+// A gig's plan (Stage 3): planned kits and the gig's loose items. Each change can be sent twice, and says what is wanted, not
+// what to add: a kit already planned, a line already at that quantity, or a line already gone is done. A refusal that a retry
+// won't change (not allowed, an organization made Inactive meanwhile, a kit, item or gig that is gone) is told and dropped.
+const isRefusal = (error: any) => error?.code === '42501' || error?.code === '22023';
+
+registerSyncHandler('GIG_KIT_PLAN_ADD', async (payload: any) => {
+  if (!payload.kit_id || !payload.gig_id || !payload.organization_id) return;
+  const { error } = await (supabase.from('gig_kit_assignments') as any).insert({
+    organization_id: payload.organization_id, gig_id: payload.gig_id, kit_id: payload.kit_id,
+    assigned_by: payload.assigned_by ?? null, added_at_pack_out: false,
+  });
+  if ((error as any)?.code === '23505') return;
+  if (isRefusal(error)) {
+    toast.error(`Kit not added to the gig: ${(error as any).message}`);
+    return;
+  }
+  if ((error as any)?.code === '23503') {
+    toast.error('That kit is no longer available');
+    return;
+  }
+  if (error) throw error;
+});
+
+registerSyncHandler('GIG_KIT_PLAN_REMOVE', async (payload: any) => {
+  if (!payload.kit_id || !payload.gig_id || !payload.organization_id) return;
+  const { error } = await (supabase.from('gig_kit_assignments') as any)
+    .delete()
+    .eq('organization_id', payload.organization_id)
+    .eq('gig_id', payload.gig_id)
+    .eq('kit_id', payload.kit_id)
+    .eq('added_at_pack_out', false)
+    .select('id');
+  if (isRefusal(error)) {
+    toast.error(`Kit not removed from the gig: ${(error as any).message}`);
+    return;
+  }
+  if (error) throw error;
+  // Already gone counts as done. The kit's check-off rows go when the person chose that, either way.
+  if (payload.clear_tracking) {
+    const { error: rowsError } = await supabase.from('inventory_tracking').delete()
+      .eq('organization_id', payload.organization_id)
+      .eq('gig_id', payload.gig_id)
+      .eq('kit_id', payload.kit_id);
+    if (rowsError) throw rowsError;
+  }
+});
+
+registerSyncHandler('GIG_LOOSE_LINE_SET', async (payload: any) => {
+  const assetId: string | null = payload.asset_id || null;
+  const itemId: string | null = payload.equipment_item_id || null;
+  if (!payload.line_id || !payload.gig_id || !payload.organization_id || (!assetId && !itemId)) return;
+  const quantity = Math.max(1, Math.floor(Number(payload.quantity)) || 1);
+  // The hidden kit is made here, not when the change was queued: the phone may have been offline for days. Safe to call twice.
+  const ensured = await (supabase as any).rpc('ensure_gig_loose_kit', { p_gig: payload.gig_id, p_org: payload.organization_id });
+  if (isRefusal(ensured.error)) {
+    toast.error(`Loose items weren't updated: ${ensured.error.message}`);
+    return;
+  }
+  if (ensured.error) throw ensured.error;
+  const kitId = ensured.data as string;
+  // The line is looked up by the one id it has, never by a column that may be null.
+  const found = await (supabase.from('kit_components') as any)
+    .select('id, quantity')
+    .eq('kit_id', kitId)
+    .eq(assetId ? 'asset_id' : 'equipment_item_id', (assetId ?? itemId) as string)
+    .maybeSingle();
+  if (found.error) throw found.error;
+  const written = found.data?.id
+    ? await (supabase.from('kit_components') as any).update({ quantity }).eq('id', found.data.id)
+    : await (supabase.from('kit_components') as any).insert({
+      id: payload.line_id, kit_id: kitId, asset_id: assetId, equipment_item_id: itemId, quantity,
+    });
+  if (isRefusal(written.error)) {
+    toast.error(`Loose items weren't updated: ${written.error.message}`);
+    return;
+  }
+  if (written.error?.code === '23503') {
+    toast.error("Loose items weren't updated: that equipment is no longer available");
+    return;
+  }
+  if (written.error) throw written.error;
+});
+
+registerSyncHandler('GIG_LOOSE_LINE_REMOVE', async (payload: any) => {
+  if (!payload.line_id || !payload.gig_id || !payload.organization_id) return;
+  // includes gig-loose kits: this is the gig's own hidden kit
+  const kit = await (supabase.from('kits') as any)
+    .select('id')
+    .eq('organization_id', payload.organization_id)
+    .eq('loose_for_gig_id', payload.gig_id)
+    .maybeSingle();
+  if (kit.error) throw kit.error;
+  if (!kit.data?.id) return; // nothing was ever added
+  const { error } = await (supabase.from('kit_components') as any).delete().eq('id', payload.line_id).eq('kit_id', kit.data.id);
+  if (isRefusal(error)) {
+    toast.error(`Loose items weren't updated: ${(error as any).message}`);
+    return;
+  }
+  if (error) throw error;
+});
+
 registerSyncHandler('STAFF_ASSIGNMENT_UPDATE', async (payload: any) => {
+  // No assignment named: nothing to update (and `id=eq.null` would only be refused).
+  if (!payload.assignmentId) return;
   const updateData: Record<string, any> = { status: payload.status };
   if (payload.status === 'Confirmed') {
     updateData.confirmed_at = new Date().toISOString();
@@ -310,6 +417,8 @@ export const offlineSyncService = {
     let newlyFailed = 0;
     let failed = 0;
     let sent = 0;
+    // A group whose change failed this pass: its later changes wait for the next one, so they can't land out of order.
+    const held = new Set<string>();
     for (const item of outbox) {
       if (actorOf(item) !== me) {
         await idbStore.removeFromOutbox(item.id!);
@@ -319,12 +428,14 @@ export const offlineSyncService = {
         failed += 1;
         continue;
       }
+      if (item.group && held.has(item.group)) continue;
       try {
         await this.syncItem(item);
         await idbStore.removeFromOutbox(item.id!);
         sent += 1;
       } catch (error) {
         console.error('Sync failed for item:', item, error);
+        if (item.group) held.add(item.group);
         item.attempts = (item.attempts || 0) + 1;
         if (item.attempts >= MAX_SYNC_ATTEMPTS) {
           item.failed = true;
@@ -350,13 +461,27 @@ export const offlineSyncService = {
   },
 
   /** Queues a change for the signed-in person; a scan gets its own id, so a retry can't record it twice. */
-  async queueTrackingUpdate(payload: any, type: OutboxItem['type']) {
+  async queueTrackingUpdate(payload: any, type: OutboxItem['type'], options: { group?: string } = {}) {
     const me = await currentUserId();
     if (!me) throw new Error('Sign in again to save this change');
     const stamped = type === 'INVENTORY_SCAN' && !payload?.client_id
       ? { ...payload, client_id: crypto.randomUUID() }
       : payload;
-    return idbStore.addToOutbox({ type, payload: stamped, actor_id: me });
+    return idbStore.addToOutbox({ type, payload: stamped, actor_id: me, ...(options.group ? { group: options.group } : {}) });
+  },
+
+  /** The signed-in person's queued changes, oldest first: of one group (a gig's plan), or all of them. */
+  async listChanges(group?: string): Promise<OutboxItem[]> {
+    const me = await currentUserId();
+    if (!me) return [];
+    return (await idbStore.getOutbox()).filter((i) => actorOf(i) === me && (!group || i.group === group));
+  },
+
+  /** How many of those are waiting to send, and how many gave up (couldn't sync). */
+  async changeCounts(group?: string): Promise<{ waiting: number; failed: number }> {
+    const changes = await this.listChanges(group);
+    const failed = changes.filter((c) => c.failed).length;
+    return { waiting: changes.length - failed, failed };
   }
 };
 
