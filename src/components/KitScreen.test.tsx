@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event'
 import KitScreen from './KitScreen'
 import { makeUser, makeOrganization } from '../test/factories'
 import { getBackInHeaderSlot } from '../test/pageFrame'
-import { getKit, getKits, getKitsFlattenedSummary, getKitsThatWouldCycle, updateKit } from '../services/kit.service'
+import { getKit, getKits, getKitsFlattenedSummary, getKitsThatWouldCycle, updateKit, getKitOptions } from '../services/kit.service'
+import { moveKitComponent, previewMoveKitComponent } from '../services/kitMove.service'
 import { getAssets } from '../services/asset.service'
 import { getItems, getContainerPieces } from '../services/equipmentItem.service'
 
@@ -19,7 +20,14 @@ vi.mock('../services/kit.service', () => ({
   getKitsThatWouldCycle: vi.fn().mockResolvedValue(new Set()),
   createKit: vi.fn(),
   updateKit: vi.fn(),
+  getKitOptions: vi.fn().mockResolvedValue([{ id: 'kit-1', name: 'Main PA' }, { id: 'kit-2', name: 'Monitors' }]),
 }))
+
+vi.mock('../services/kitMove.service', () => ({
+  previewMoveKitComponent: vi.fn().mockResolvedValue({ action: 'move' }),
+  moveKitComponent: vi.fn().mockResolvedValue({ action: 'move' }),
+}))
+vi.mock('../services/moveWarnings.service', () => ({ loadMoveWarnings: vi.fn().mockResolvedValue([]) }))
 
 vi.mock('../services/asset.service', () => ({
   getAssets: vi.fn().mockResolvedValue([]),
@@ -120,7 +128,9 @@ describe('KitScreen', () => {
 
     // Remove the row showing quantity 3 — find its table row and click its own remove button.
     const rowToRemove = quantityInputs.find((el) => (el as HTMLInputElement).value === '3')!.closest('tr')!
-    fireEvent.click(within(rowToRemove).getByRole('button'))
+    const ue = userEvent.setup()
+    await ue.click(within(rowToRemove).getByRole('button', { name: 'Actions for DMX Cable' }))
+    await ue.click(await screen.findByRole('menuitem', { name: 'Remove from kit' }))
 
     await waitFor(() => {
       expect(screen.queryByDisplayValue('3')).not.toBeInTheDocument()
@@ -490,7 +500,7 @@ describe('KitScreen: "any" lines and availability (#184)', () => {
     expect(availability).toHaveClass('whitespace-normal')
     for (const cell of [unitValue, totalValue, actions]) expect(cell).not.toHaveClass('whitespace-normal')
     expect(totalValue).toHaveTextContent('$2,000.00')
-    expect(within(actions).getByRole('button', { name: 'Remove QSC K12.2 from kit' })).toBeInTheDocument()
+    expect(within(actions).getByRole('button', { name: 'Actions for QSC K12.2' })).toBeInTheDocument()
     // A narrow screen still scrolls the table inside its card, not the page.
     expect(table.closest('.overflow-x-auto')).not.toBeNull()
   })
@@ -656,11 +666,54 @@ describe('KitScreen: kit page follow-ups (#266)', () => {
     render(<KitScreen {...mockProps} kitId="kit-1" />)
     await screen.findByText('XLR Cable, 25 ft')
 
-    expect(screen.getByRole('button', { name: 'Remove XLR Cable, 25 ft from kit' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Actions for XLR Cable, 25 ft' })).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Tags'), { target: { value: 'Wedding' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add tag' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Remove tag Wedding' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove tag Wedding' })).not.toBeInTheDocument())
+  })
+})
+
+// Move a saved line to another kit, from the "…" menu in Kit Contents.
+describe('KitScreen: Move to another kit', () => {
+  const kitWithLine = {
+    id: 'kit-1', name: 'Main PA',
+    kit_components: [{ id: 'kc-1', asset_id: null, child_kit_id: null, equipment_item_id: 'item-xlr', quantity: 2, item: { id: 'item-xlr', manufacturer_model: 'XLR Cable', category: 'Audio' } }],
+  }
+  const openMove = async () => {
+    const ue = userEvent.setup()
+    await ue.click(await screen.findByRole('button', { name: 'Actions for XLR Cable' }))
+    return { ue, item: await screen.findByRole('menuitem', { name: /Move to another kit…/ }) }
+  }
+
+  it('moves the line from a dialog, then loads the kit again', async () => {
+    vi.mocked(getKit).mockResolvedValue(kitWithLine as any)
+    render(<KitScreen {...mockProps} kitId="kit-1" />)
+    const { ue, item } = await openMove()
+    await ue.click(item)
+    expect(await screen.findByRole('dialog', { name: 'Move to kit' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('option', { name: 'Monitors' }))
+    await screen.findByText('Moves 2 × XLR Cable to Monitors')
+    const loads = vi.mocked(getKit).mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await waitFor(() => expect(moveKitComponent).toHaveBeenCalledWith('kc-1', 'kit-2'))
+    await waitFor(() => expect(vi.mocked(getKit).mock.calls.length).toBeGreaterThan(loads))
+  })
+
+  it('is off, with the reason, while the form has unsaved changes', async () => {
+    vi.mocked(getKit).mockResolvedValue(kitWithLine as any)
+    render(<KitScreen {...mockProps} kitId="kit-1" />)
+    await screen.findByDisplayValue('Main PA')
+    fireEvent.change(screen.getByLabelText(/Kit Name/i), { target: { value: 'Main PA 2' } })
+    const { item } = await openMove()
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText('Save your changes first')).toBeInTheDocument()
+  })
+
+  it('is not offered on a new kit', async () => {
+    render(<KitScreen {...mockProps} />)
+    fireEvent.click(screen.getByText('Add Components'))
+    expect(screen.queryByRole('menuitem', { name: /Move to another kit/ })).not.toBeInTheDocument()
   })
 })
