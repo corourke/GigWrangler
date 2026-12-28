@@ -776,8 +776,10 @@ export async function duplicateGig(gigId: string, newTitle?: string) {
     let looseItemsNotCopied = false;
     try {
       // includes gig-loose kits: the original's own hidden kit
-      const { data: hidden } = await supabase.from('kits').select('id, lines:kit_components(id)')
+      // kit_components joins kits twice (the kit and a nested kit), so the embed names its relationship.
+      const { data: hidden, error: hiddenError } = await supabase.from('kits').select('id, lines:kit_components!kit_assets_kit_id_fkey(id)')
         .eq('organization_id', primaryOrgId).eq('loose_for_gig_id', gigId).maybeSingle();
+      if (hiddenError) throw hiddenError;
       looseItemsNotCopied = ((hidden as any)?.lines?.length ?? 0) > 0;
     } catch (e) {
       console.error('Loose items check failed:', e);
