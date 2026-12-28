@@ -50,8 +50,12 @@ describe('MobileLayout bottom nav: the Today tab (§3e)', () => {
     expect(tabs('Staff')).toEqual(['Home', 'Scanning', 'Settings'])
   })
 
-  it('comes first for Admin and Manager, before Gigs', () => {
-    expect(tabs('Admin')).toEqual(['Today', 'Gigs', 'Scanning', 'Settings'])
+  it('comes first for Admin, before Gigs, with Gear after Gigs', () => {
+    expect(tabs('Admin')).toEqual(['Today', 'Gigs', 'Gear', 'Scanning', 'Settings'])
+  })
+
+  it('is the same five tabs for a Manager', () => {
+    expect(tabs('Manager')).toEqual(['Today', 'Gigs', 'Gear', 'Scanning', 'Settings'])
   })
 
   it('is not shown to a Viewer', () => {

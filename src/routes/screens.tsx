@@ -23,7 +23,7 @@ import {
   LoadingSpinner,
 } from './guards';
 import { ChunkLoadBoundary } from './ChunkLoadBoundary';
-import type { Organization, OrganizationMembership } from '../utils/supabase/types';
+import type { Organization, OrganizationMembership, UserRole } from '../utils/supabase/types';
 
 // Shell screen, kept eager so sign-in lands without a chunk fetch
 
@@ -66,12 +66,16 @@ const MobileDaySheet = lazy(() => import('../components/mobile/MobileDaySheet'))
 const MobileInventoryMode = lazy(() => import('../components/mobile/MobileInventoryMode'));
 const MobileSettings = lazy(() => import('../components/mobile/MobileSettings'));
 const MobileToday = lazy(() => import('../components/mobile/MobileToday'));
+const MobileGearHome = lazy(() => import('../components/mobile/gear/MobileGearHome'));
+const MobileKitEditor = lazy(() => import('../components/mobile/gear/MobileKitEditor'));
 const InviteToGig = lazy(() => import('./InviteToGig'));
 const InviteReplySheet = lazy(() => import('../components/mobile/InviteReplySheet'));
 const SaveTodaySheetsAhead = lazy(() => import('../components/mobile/SaveTodaySheetsAhead'));
 import { hasTodayTab } from '../components/mobile/todayTab';
 import MobileLayout from '../components/mobile/MobileLayout';
 import { parseSettingsTab } from '../components/settingsTab';
+import { gearPathForKitPath } from '../utils/gearRoutes';
+import { canManage } from '../utils/permissions';
 import { financialsPath, gigPath, inventoryPath, legacyInventoryTab, parseFinancialsPath, parseGigTab, parseInventoryTab } from './paths';
 
 /** Narrow the (nullable) auth values for org-scoped screens. */
@@ -89,6 +93,7 @@ function MobileShell({ active, children }: { active: string; children: ReactNode
     if (route === 'mobile-today') navigate('/today');
     else if (route === 'mobile-dashboard') navigate('/dashboard');
     else if (route === 'mobile-gig-list') navigate('/gigs');
+    else if (route === 'mobile-gear') navigate('/gear');
     else if (route === 'mobile-inventory') navigate('/inventory');
     else if (route === 'mobile-settings') navigate('/settings');
   };
@@ -605,12 +610,22 @@ function AssetEditorRoute({ create }: { create: boolean }) {
   );
 }
 
+/**
+ * Where a kit link typed on a phone goes (the desktop kit screens are not on the phone): the matching Gear screen for
+ * Admin and Manager, Gigs for everyone else.
+ */
+function usePhoneKitPath(userRole: UserRole | undefined): string {
+  const { pathname } = useLocation();
+  return (canManage(userRole) && gearPathForKitPath(pathname)) || '/gigs';
+}
+
 function KitListRoute() {
   const { user, organization, userRole } = useOrgScope();
   const { isMobile } = useAppShell();
   const nav = useNav();
+  const phoneKitPath = usePhoneKitPath(userRole);
   if (!user || !organization) return <LoadingSpinner />;
-  if (isMobile) return <Navigate to="/gigs" replace />;
+  if (isMobile) return <Navigate to={phoneKitPath} replace />;
   return (
     <KitListScreen
       organization={organization}
@@ -635,9 +650,10 @@ function KitEditorRoute({ create }: { create: boolean }) {
   const { user, organization, userRole } = useOrgScope();
   const { isMobile } = useAppShell();
   const nav = useNav();
+  const phoneKitPath = usePhoneKitPath(userRole);
   const { kitId } = useParams();
   if (!user || !organization) return <LoadingSpinner />;
-  if (isMobile) return <Navigate to="/gigs" replace />;
+  if (isMobile) return <Navigate to={phoneKitPath} replace />;
   return (
     <KitScreen
       organization={organization}
@@ -653,13 +669,53 @@ function KitEditorRoute({ create }: { create: boolean }) {
   );
 }
 
+/** The phone's Gear tab (Admin and Manager): the organization's kits, Quick Add. Desktop has Kits instead. */
+function GearRoute() {
+  const { user, organization, userRole } = useOrgScope();
+  const { isMobile } = useAppShell();
+  const nav = useNav();
+  if (!user || !organization) return <LoadingSpinner />;
+  if (!isMobile) return <Navigate to="/kits" replace />;
+  return (
+    <MobileShell active="mobile-gear">
+      <MobileGearHome
+        organization={organization}
+        userRole={userRole}
+        onOpenKit={(id) => nav.navigate(`/gear/kits/${id}`)}
+        onNewKit={() => nav.navigate('/gear/kits/new')}
+      />
+    </MobileShell>
+  );
+}
+
+function GearKitRoute({ create }: { create: boolean }) {
+  const { user, organization } = useOrgScope();
+  const { isMobile } = useAppShell();
+  const nav = useNav();
+  const { kitId } = useParams();
+  if (!user || !organization) return <LoadingSpinner />;
+  if (!isMobile) return <Navigate to={create ? '/kits/new' : `/kits/${kitId}/edit`} replace />;
+  return (
+    <MobileShell active="mobile-gear">
+      <MobileKitEditor
+        key={create ? 'new' : kitId}
+        organization={organization}
+        kitId={create ? null : (kitId ?? null)}
+        onBack={() => nav.navigate('/gear')}
+        onOpenKit={(id) => nav.navigate(`/gear/kits/${id}`)}
+      />
+    </MobileShell>
+  );
+}
+
 function KitDetailRoute() {
   const { user, organization, userRole } = useOrgScope();
   const { isMobile } = useAppShell();
   const nav = useNav();
+  const phoneKitPath = usePhoneKitPath(userRole);
   const { kitId } = useParams();
   if (!user || !organization || !kitId) return <LoadingSpinner />;
-  if (isMobile) return <Navigate to="/gigs" replace />;
+  if (isMobile) return <Navigate to={phoneKitPath} replace />;
   return (
     <KitDetailScreen
       kitId={kitId}
@@ -843,6 +899,9 @@ function RouteTable() {
               <Route path="/assets/:assetId/edit" element={<AssetEditorRoute create={false} />} />
               <Route path="/financials/:tab?/:sub?" element={<FinancialsRoute />} />
               <Route path="/import" element={<ImportRoute />} />
+              <Route path="/gear" element={<GearRoute />} />
+              <Route path="/gear/kits/new" element={<GearKitRoute create />} />
+              <Route path="/gear/kits/:kitId" element={<GearKitRoute create={false} />} />
             </Route>
             <Route path="/assets/:assetId" element={<AssetDetailRoute />} />
             <Route path="/items/:itemId" element={<ItemDetailRoute />} />
