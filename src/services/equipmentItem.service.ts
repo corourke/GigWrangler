@@ -13,7 +13,20 @@ export type EquipmentItemWithRecords = DbEquipmentItem & { records: DbAsset[] };
 export const ITEM_FIELDS = ['category', 'manufacturer_model', 'type', 'description', 'insurance_class'] as const;
 export type ItemFields = Partial<Pick<DbEquipmentItem, (typeof ITEM_FIELDS)[number]>>;
 
-const withRecords = (row: any): EquipmentItemWithRecords => ({ ...row, records: row?.records ?? [] });
+/**
+ * An item with its units and lots. A record has no category, name, type or insurance class of its own
+ * (#529): each is read here with its item's, as withItemFields does for a record read with its item, so the
+ * Items list, the item page and the pickers show them. The record's own notes (description) stay; the item's
+ * come beside them as item_notes.
+ */
+const withRecords = (row: any): EquipmentItemWithRecords => {
+  const { records, ...item } = row ?? {};
+  const fields = {
+    category: item.category, manufacturer_model: item.manufacturer_model, type: item.type,
+    insurance_class: item.insurance_class, item_notes: item.description ?? null,
+  };
+  return { ...item, records: (records ?? []).map((r: any) => ({ ...r, ...fields })) } as EquipmentItemWithRecords;
+};
 
 /** The organization's items, each with its units and lots. */
 export async function getItems(organizationId: string): Promise<EquipmentItemWithRecords[]> {
@@ -21,7 +34,7 @@ export async function getItems(organizationId: string): Promise<EquipmentItemWit
   try {
     // Every item, a page at a time (A3); id breaks ties so pages don't overlap.
     const data = await fetchAllPages<any>((from, to) => (supabase.from('equipment_items') as any)
-      .select('*, records:assets(*)')
+      .select('*, records:assets(*)') // item fields merged by withRecords
       .eq('organization_id', organizationId)
       .order('manufacturer_model')
       .order('id')
@@ -35,6 +48,7 @@ export async function getItems(organizationId: string): Promise<EquipmentItemWit
 /** One item with its units and lots. */
 export async function getItem(itemId: string): Promise<EquipmentItemWithRecords> {
   const data = await getRecord('equipment_items', itemId, {
+    // item fields merged by withRecords
     select: '*, records:assets(*)',
     context: 'fetch equipment item',
   });

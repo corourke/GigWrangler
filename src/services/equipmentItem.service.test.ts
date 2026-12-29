@@ -32,10 +32,25 @@ describe('equipmentItem.service', () => {
       const chain = makeChain({ data: rows, error: null });
       supabase.from.mockReturnValue(chain);
 
-      await expect(getItems('org-1')).resolves.toEqual(rows);
+      await expect(getItems('org-1')).resolves.toMatchObject(rows);
       expect(supabase.from).toHaveBeenCalledWith('equipment_items');
       expect(chain.select).toHaveBeenCalledWith('*, records:assets(*)');
       expect(chain.eq).toHaveBeenCalledWith('organization_id', 'org-1');
+    });
+
+    it('gives each unit and lot its item’s category, name, type, insurance class and notes (a record has none of its own)', async () => {
+      const rows = [{
+        id: 'k12', manufacturer_model: 'QSC K12.2', category: 'Audio', type: 'Speaker', insurance_class: 'Class A', description: 'Item notes',
+        records: [{ id: 'a1', tag_number: 'T-1', description: 'Lot notes' }, { id: 'a2', tag_number: 'T-2' }],
+      }];
+      supabase.from.mockReturnValue(makeChain({ data: rows, error: null }));
+
+      const [item] = await getItems('org-1');
+      expect(item.records[0]).toMatchObject({
+        id: 'a1', tag_number: 'T-1', category: 'Audio', manufacturer_model: 'QSC K12.2', type: 'Speaker',
+        insurance_class: 'Class A', item_notes: 'Item notes', description: 'Lot notes',
+      });
+      expect(item.records[1]).toMatchObject({ id: 'a2', category: 'Audio', manufacturer_model: 'QSC K12.2', type: 'Speaker', insurance_class: 'Class A' });
     });
 
     it('gives an item with no records an empty list', async () => {
@@ -45,6 +60,15 @@ describe('equipmentItem.service', () => {
   });
 
   describe('getItem', () => {
+    it('gives each of its records the item’s fields too', async () => {
+      supabase.from.mockReturnValue(makeChain({
+        data: { id: 'k12', manufacturer_model: 'QSC K12.2', category: 'Audio', type: null, insurance_class: null, description: null, records: [{ id: 'a1' }] },
+        error: null,
+      }));
+      const item = await getItem('k12');
+      expect(item.records[0]).toMatchObject({ id: 'a1', category: 'Audio', manufacturer_model: 'QSC K12.2', type: null, insurance_class: null, item_notes: null });
+    });
+
     it('loads one item with its records', async () => {
       const chain = makeChain({ data: { id: 'k12', records: [] }, error: null });
       supabase.from.mockReturnValue(chain);

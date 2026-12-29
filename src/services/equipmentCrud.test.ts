@@ -127,7 +127,7 @@ describe('asset.deleteAsset', () => {
 describe('equipmentItem.getItem', () => {
   it('reads one item with its records (a missing row is reported as not found, #523)', async () => {
     const calls = recordingClient({ data: { id: 'i-1', records: [{ id: 'a-1' }] }, error: null });
-    await expect(getItem('i-1')).resolves.toEqual({ id: 'i-1', records: [{ id: 'a-1' }] });
+    await expect(getItem('i-1')).resolves.toMatchObject({ id: 'i-1', records: [{ id: 'a-1' }] });
     expect(calls).toEqual([['from', 'equipment_items'], ['select', '*, records:assets(*)'], ['eq', 'id', 'i-1'], ['maybeSingle']]);
   });
   it('says a missing item was not found', async () => {
