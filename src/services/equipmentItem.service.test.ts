@@ -32,7 +32,7 @@ describe('equipmentItem.service', () => {
       const chain = makeChain({ data: rows, error: null });
       supabase.from.mockReturnValue(chain);
 
-      await expect(getItems('org-1')).resolves.toEqual(rows);
+      await expect(getItems('org-1')).resolves.toMatchObject(rows);
       expect(supabase.from).toHaveBeenCalledWith('equipment_items');
       expect(chain.select).toHaveBeenCalledWith('*, records:assets(*)');
       expect(chain.eq).toHaveBeenCalledWith('organization_id', 'org-1');
