@@ -149,7 +149,9 @@ now back at the **Warehouse**.
 
 **Equipment → Out on gigs** ("Equipment still out, by gig") lists every gig your organization has equipment still out at, whatever its date or status. Gigs outside the usual range (past ones, and cancelled ones) come first, in their own section, **Past or cancelled gigs with equipment out**, so nothing out there is forgotten. Each shows its status, with a red **Cancelled** badge for a cancelled gig, and how much is still out, such as "6 pieces still out". A cancelled gig adds "This gig was cancelled. Equipment still out needs to come back."
 
-When all of a gig's equipment is back but wasn't scanned in, Admins and Managers can select **Mark all returned**. It asks "Mark 6 pieces returned to Warehouse?" ("This writes a return for everything still out at *gig*."). Select **Mark returned** ("Marked 6 pieces returned"). For anything lost, use the gig's **Not returned** list instead, below.
+Pieces left at the gig as **Not Returned** count as still out here, as on the gig's **Not returned** list and on **Locations**.
+
+When all of a gig's equipment is back but wasn't scanned in, Admins and Managers can select **Mark all returned**. It asks "Mark 6 pieces returned to Warehouse?" ("This writes a return for everything still out at *gig*."). Pieces left at the gig as Not Returned aren't included: "2 left at the gig as Not Returned are not included. They stay in the gig’s Not returned section." The button isn't shown when everything still out was left at the gig. Select **Mark returned** ("Marked 6 pieces returned"). For anything lost, use the gig's **Not returned** list instead, below.
 
 **Track** and **Override** work for these gigs as for any other.
 
