@@ -38,10 +38,10 @@ vi.mock('./print/GigPrintSheet', () => ({
 vi.mock('../inventory/InventoryReports', async () => {
   const { useEffect } = await import('react');
   return {
-    PackingList: ({ gig, onLoaded, hidePrintButton, columns, onColumnsChange }: any) => {
+    PackingList: ({ gig, onLoaded, hidePrintButton, columns, onColumnsChange, setLocation }: any) => {
       useEffect(() => { onLoaded?.(); }, [onLoaded]);
       return (
-        <div data-testid={onLoaded ? 'packing-print' : 'packing-list'} data-gig={gig.id} data-hide-print={String(!!hidePrintButton)}
+        <div data-testid={onLoaded ? 'packing-print' : 'packing-list'} data-gig={gig.id} data-hide-print={String(!!hidePrintButton)} data-set-location={setLocation?.userId ?? ''}
           data-columns={columns ? [...columns].sort().join(',') : ''}>
           {!onLoaded && onColumnsChange && <button onClick={() => onColumnsChange(new Set(['status']))}>Only status</button>}
         </div>
@@ -60,7 +60,6 @@ vi.mock('./GigFinancialsSection', () => ({
 vi.mock('../../services/activityLog.service', () => ({ getGigActivity: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../services/conflictDetection.service', () => ({ checkAllConflicts: vi.fn().mockResolvedValue({ conflicts: [] }) }));
 vi.mock('./NotReturnedSection', () => ({ default: () => null }));
-vi.mock('./GigEquipmentLocationSection', () => ({ default: ({ canEdit }: { canEdit: boolean }) => <div data-testid="equipment-locations" data-can-edit={String(canEdit)} /> }));
 vi.mock('../../services/mobile/crewRoster.service', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../services/mobile/crewRoster.service')>()), fetchGigCrewRoster: vi.fn(async () => []) }));
 vi.mock('./EquipmentNeededTable', () => ({ default: ({ gigId }: { gigId: string }) => <div data-testid="equipment-needed" data-gig={gigId} /> }));
 
@@ -504,12 +503,13 @@ describe('GigPage (#12)', () => {
     expect(await screen.findByTestId('equipment-needed')).toHaveAttribute('data-gig', 'g1');
   });
 
-  it('offers Set location for equipment on the Equipment tab to Admins and Managers only (E2)', async () => {
+  it('offers Set location on the packing list to Admins and Managers only, and the old Equipment locations card is gone', async () => {
     const { unmount } = renderWithQuery(<GigPage {...baseProps} userRole="Manager" tab="equipment" />);
-    expect(await screen.findByTestId('equipment-locations')).toHaveAttribute('data-can-edit', 'true');
+    expect((await screen.findByTestId('packing-list')).dataset.setLocation).toBe(baseProps.user.id);
+    expect(screen.queryByText('Equipment locations')).not.toBeInTheDocument();
     unmount();
     renderWithQuery(<GigPage {...baseProps} userRole="Staff" tab="equipment" />);
-    expect(await screen.findByTestId('equipment-locations')).toHaveAttribute('data-can-edit', 'false');
+    expect((await screen.findByTestId('packing-list')).dataset.setLocation).toBe('');
   });
 
   it('shows the packing list on the Equipment tab, printed from the page Print menu (#39)', async () => {
