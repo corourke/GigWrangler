@@ -1209,6 +1209,17 @@ export async function getAssetTrackingSummary(
   }
 }
 
+/**
+ * The row that says where a kit is: a case by its own row; a logical kit isn't scanned itself (#185), so its newest row, kit-level
+ * or not, says (the kit's own row stands unless one of its units was scanned later).
+ */
+export function kitRepresentative<R extends { asset_id?: string | null; scanned_at: string }>(isContainer: boolean, kitRecords: R[]): R | undefined {
+  const kitRecord = kitRecords.find((r) => !r.asset_id);
+  const newestAsset = kitRecords.filter((r) => r.asset_id).reduce<R | undefined>(
+    (best, r) => (!best || r.scanned_at > best.scanned_at ? r : best), undefined);
+  return !isContainer && kitRecord && newestAsset && newestAsset.scanned_at > kitRecord.scanned_at ? newestAsset : kitRecord ?? newestAsset;
+}
+
 export async function getKitTrackingSummary(
   organizationId: string
 ): Promise<Map<string, KitTrackingSummary>> {
@@ -1249,14 +1260,7 @@ export async function getKitTrackingSummary(
       const isContainer = (kit as any).is_container;
 
       const kitRecords = trackingByKit.get(kitId) ?? [];
-      const kitRecord = kitRecords.find((r) => !r.asset_id);
-      const assetRecords = kitRecords.filter((r) => r.asset_id);
-
-      // A logical kit isn't scanned itself (#185): its newest row, kit-level or not, says where it is.
-      const newestAsset = assetRecords.reduce<DbInventoryTracking | undefined>(
-        (best, r) => (!best || r.scanned_at > best.scanned_at ? r : best), undefined);
-      const representativeRecord = !isContainer && kitRecord && newestAsset && newestAsset.scanned_at > kitRecord.scanned_at
-        ? newestAsset : kitRecord ?? newestAsset;
+      const representativeRecord = kitRepresentative(isContainer, kitRecords);
       const rawRecord = representativeRecord as any;
       const status = representativeRecord?.status ?? null;
       // Once returned, the kit isn't actively checked out to the gig that
@@ -1348,5 +1352,89 @@ export async function getInventoryConflictFlags(organizationId: string): Promise
     return conflictedKitIds;
   } catch (err) {
     return handleApiError(err, 'get inventory conflict flags');
+  }
+}
+
+/** What a kit's Tracking card shows (E4). */
+export interface KitTrackingDetail {
+  summary: { status: string | null; location: string | null; gigId: string | null; gigTitle: string | null; lastScannedAt: string | null };
+  /** Each unit or lot of the kit: its newest row across every gig and kit. `withKit`: that row is under this kit. */
+  pieces: { asset_id: string; status: string | null; location: string | null; gigTitle: string | null; kitName: string | null; withKit: boolean; scannedAt: string | null }[];
+  /** Where the kit is for each gig it was scanned for. */
+  byGig: Map<string, { status: string; location: string | null }>;
+  history: { id: string; scanned_at: string; status: string; location: string | null; gigTitle: string | null; what: string; quantity: number; scannedBy: string | null; notes: string | null }[];
+}
+
+const newerRow = (a: { scanned_at: string; created_at?: string | null }, b: { scanned_at: string; created_at?: string | null }) =>
+  a.scanned_at !== b.scanned_at ? a.scanned_at > b.scanned_at : (a.created_at ?? '') > (b.created_at ?? '');
+
+/**
+ * Where a kit is, where its units and lots are, where it is for each gig, and its history (E4), read from the tracking rows:
+ * the kit's own (any row under it), and the newest row of each of its units and lots wherever it was scanned.
+ */
+export async function getKitTrackingDetail(organizationId: string, kitId: string, assetIds: string[], isContainer: boolean): Promise<KitTrackingDetail> {
+  const supabase = getSupabase();
+  try {
+    // includes gig-loose kits: a saved kit opened by id
+    const kitQuery = (supabase.from('inventory_tracking') as any)
+      .select('id, gig_id, kit_id, asset_id, status, location, quantity, scanned_at, created_at, notes, scanned_by_user:users!scanned_by(first_name, last_name, email), gig:gig_id(title), asset:asset_id(tag_number, item:equipment_items(manufacturer_model)), kit:kit_id(name)')
+      .eq('organization_id', organizationId)
+      .eq('kit_id', kitId)
+      .order('scanned_at', { ascending: false })
+      .limit(500);
+    const assetQueries: Promise<{ data: any[] | null; error: any }>[] = [];
+    for (let i = 0; i < assetIds.length; i += WHEREABOUTS_ID_BATCH) {
+      assetQueries.push((supabase.from('inventory_tracking') as any)
+        .select('id, gig_id, kit_id, asset_id, status, location, quantity, scanned_at, created_at, gig:gig_id(title), kit:kit_id(name)')
+        .eq('organization_id', organizationId)
+        .in('asset_id', assetIds.slice(i, i + WHEREABOUTS_ID_BATCH))
+        .order('scanned_at', { ascending: false })
+        .limit(TRACKING_PAGE));
+    }
+    const [kitRes, ...assetRes] = await Promise.all([kitQuery, ...assetQueries]);
+    if (kitRes.error) throw kitRes.error;
+    for (const r of assetRes) if (r.error) throw r.error;
+    const kitRows = (kitRes.data ?? []) as any[];
+
+    const rep = kitRepresentative(isContainer, getLatestByKey(kitRows as DbInventoryTracking[]));
+    const returned = rep?.status === RETURNED_STATUS;
+    const summary = {
+      status: rep?.status ?? null,
+      location: rep?.location ?? null,
+      gigId: returned ? null : rep?.gig_id ?? null,
+      gigTitle: returned ? null : (rep as any)?.gig?.title ?? null,
+      lastScannedAt: rep?.scanned_at ?? null,
+    };
+
+    const newest = new Map<string, any>();
+    for (const row of assetRes.flatMap((r) => (r.data ?? []) as any[])) {
+      const have = newest.get(row.asset_id);
+      if (!have || newerRow(row, have)) newest.set(row.asset_id, row);
+    }
+    const pieces = assetIds.map((id) => {
+      const row = newest.get(id);
+      return row
+        ? { asset_id: id, status: row.status as string, location: (row.location ?? null) as string | null, gigTitle: (row.gig?.title ?? null) as string | null,
+            kitName: (row.kit?.name ?? null) as string | null, withKit: row.kit_id === kitId, scannedAt: row.scanned_at as string }
+        : { asset_id: id, status: null, location: null, gigTitle: null, kitName: null, withKit: false, scannedAt: null };
+    });
+
+    const byGig = new Map<string, { status: string; location: string | null }>();
+    const gigIds = [...new Set(kitRows.map((r) => r.gig_id as string))];
+    for (const gigId of gigIds) {
+      const latest = kitRepresentative(isContainer, getLatestByKey(kitRows.filter((r) => r.gig_id === gigId) as DbInventoryTracking[]));
+      if (latest) byGig.set(gigId, { status: latest.status, location: latest.location ?? null });
+    }
+
+    const history = [...kitRows].sort((a, b) => (newerRow(a, b) ? -1 : 1)).map((r) => ({
+      id: r.id as string, scanned_at: r.scanned_at as string, status: r.status as string, location: (r.location ?? null) as string | null,
+      gigTitle: (r.gig?.title ?? null) as string | null,
+      what: r.asset_id ? `${r.asset?.item?.manufacturer_model ?? 'Item'}${r.asset?.tag_number ? ` (#${r.asset.tag_number})` : ''}` : 'Whole kit',
+      quantity: Math.max(1, Number(r.quantity ?? 1) || 1), scannedBy: formatUserName(r.scanned_by_user), notes: (r.notes ?? null) as string | null,
+    }));
+
+    return { summary, pieces, byGig, history };
+  } catch (err) {
+    return handleApiError(err, 'get the kit’s tracking');
   }
 }
