@@ -90,7 +90,8 @@ When you count fewer than went out, GigWrangler asks about the rest:
 
 ### When not everything came back
 
-Tapping a line's check still brings everything back at once. When some pieces didn't
+Tapping an "any" line's or a unit's check still brings everything back at once; on a lot,
+tap **Confirm** in its counter. When some pieces didn't
 come back, or need repair, tap **Problems** at the top, beside **Finish unload**
 (Staff, Managers and Admins; Viewers don't have it). "Tap a line to report a problem
 with it." appears, and lines with pieces still out get a light outline: tap one to
