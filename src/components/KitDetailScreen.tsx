@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { Package, Edit2, Trash2, Copy, Loader2, Layers, Boxes, Container } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
-import { Card } from './ui/card';
 import { Badge } from './ui/badge';
 import { Checkbox } from './ui/checkbox';
 import { Alert, AlertDescription } from './ui/alert';
@@ -23,7 +22,6 @@ import { useKitDetailData, type FlattenedItemRow } from './kit/useKitDetailData'
 import { pieceValue, summarizeItem } from '../utils/equipmentItems';
 import ActivityFeed from './ActivityFeed';
 import KitTrackingCard from './kit/KitTrackingCard';
-import { History } from 'lucide-react';
 import { plural } from '../utils/plural';
 import GigSection from './gig/view/GigSection';
 import { RecordField } from './layout/RecordField';
@@ -322,9 +320,8 @@ export default function KitDetailScreen({
         </div>
 
         {/* Flattened Assets Table */}
-        <Card className="p-6">
-          <h3 className="text-gray-900 mb-1">Equipment in Kit</h3>
-          <p className="text-xs text-gray-500 mb-4">
+        <GigSection title="Equipment in Kit">
+          <p className="text-xs text-gray-500">
             Aggregated across this kit and everything nested inside it
           </p>
           {flattenedAssets.length === 0 && flattenedItems.length === 0 ? (
@@ -424,12 +421,13 @@ export default function KitDetailScreen({
               </div>
             </div>
           )}
-        </Card>
+        </GigSection>
 
         {/* Kit Structure — every asset and sub-kit nested inside, combined */}
-        <Card className="p-6 mt-4">
-          <div className="flex items-start justify-between gap-4 mb-1">
-            <h3 className="text-gray-900">Kit Structure</h3>
+        <GigSection
+          title="Kit Structure"
+          className="mt-4"
+          actions={
             <label htmlFor="kit-show-container-contents" className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer whitespace-nowrap">
               <Checkbox
                 id="kit-show-container-contents"
@@ -438,8 +436,9 @@ export default function KitDetailScreen({
               />
               Show container contents
             </label>
-          </div>
-          <p className="text-xs text-gray-500 mb-4">
+          }
+        >
+          <p className="text-xs text-gray-500">
             Every item, unit, lot and sub-kit nested in this kit, at every level. A Container is scanned and tracked as one sealed unit — its own contents are hidden by default.
           </p>
           {componentTree.length === 0 ? (
@@ -447,19 +446,15 @@ export default function KitDetailScreen({
           ) : (
             <ComponentTree nodes={componentTree} showContainerContents={showContainerContents} owned={ownedByItem} />
           )}
-        </Card>
+        </GigSection>
 
         {/* TODO: Gig Assignments Section */}
         {/* This would show which gigs this kit is currently assigned to */}
 
         {/* Kit Change History */}
-        <Card className="p-4 mt-4">
-          <div className="flex items-center gap-2 mb-3">
-            <History className="w-5 h-5 text-gray-400" />
-            <h3 className="text-lg font-semibold text-gray-900">Change History</h3>
-          </div>
+        <GigSection title="Change History" className="mt-4">
           <ActivityFeed entries={kitActivity} isLoading={activityLoading} />
-        </Card>
+        </GigSection>
       </div>
     </div>
   );
