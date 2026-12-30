@@ -52,6 +52,24 @@ With **Not Kitted** on, Admins and Managers can put what they find straight into
 
 **Add to kit** ("Add these 3 units and lots to a kit.") lets you pick a kit, with **Search kits**, or **New kit…** with a **New kit name**. A lot's quantity starts at what's not yet in a kit, and a unit is always one. Before you add, it says what will happen, such as "Lot of 10: Stage Kit will hold 8", or "already on Stage Kit, left as it is". If the kit is on upcoming gigs, it says so without stopping you: "Stage Kit is used on 2 upcoming gigs. Adding to it changes what they pack." Select **Add** ("Added to Stage Kit").
 
+## Item, unit and lot pages
+
+Open an item from **Items** to see its page. **Details**, on the left, shows its
+**Manufacturer & model**, **Category**, **Type**, **Insurance class** and **Notes**.
+**Inventory** sits beside it, then **Units and lots** and **Used in kits**.
+
+Open a unit or lot to see its own page. Its status is in the badges at the top.
+
+- **Details**, on the left: **Manufacturer & model**, **Serial number**, **Inventory
+  tag ID**, **Retired on** and **Notes** (the unit's or lot's own), with the purchase
+  invoice or receipt under them.
+- **Financial**, on the right: **View Purchase Record** when it came from a purchase,
+  then **Acquisition date**, **Vendor**, **Quantity** (the size of a lot), **Item
+  price**, **Item cost**, **Replacement value** and **Recovery period**.
+- **Change History** and **Inventory Tracking** below.
+
+On all these pages every field is always shown; an empty one reads "—".
+
 ## Changing items
 
 ### Moving a unit or lot to another item
@@ -75,7 +93,7 @@ An item with nothing left under it can be deleted. On the item's page, Admins an
 
 Each unit or lot has its own **Notes**, for anything about that piece or lot alone, such as where it was repaired or what's special about it. Type them on the unit's or lot's edit form. A new unit or lot starts with no notes; **Duplicate** copies them, and **Change item** keeps them.
 
-The item has notes of its own, for what applies to every unit and lot of it. On a unit's or lot's page they show below its own **Notes**, as **Item notes**, read-only. To change them, open the item's page and edit its **Notes**. When you add a new item, its box is called **Item notes**.
+The item has notes of its own, for what applies to every unit and lot of it. They show on the item's page, under **Details**, not on a unit's or lot's page. To change them, edit the item's **Notes**. When you add a new item, its box is called **Item notes**.
 
 ## Disposing of equipment
 

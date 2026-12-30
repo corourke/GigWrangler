@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Check, Layers, Loader2, Pencil, Plus, Tag, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -10,8 +10,9 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Alert, AlertDescription } from './ui/alert';
-import { cn } from './ui/utils';
 import { EditSaveStatus } from './gig/edit/GigEditParts';
+import GigSection from './gig/view/GigSection';
+import { RecordField } from './layout/RecordField';
 import { KindPill, StatusBadge } from './equipment/ItemsTable';
 import { TrackingStatusBadge } from './inventory/TrackingStatusBadge';
 import { deleteEquipmentItem, type ItemFields } from '../services/equipmentItem.service';
@@ -40,31 +41,6 @@ interface ItemDetailScreenProps {
 
 const money = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
 const wholeMoney = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
-
-/** A card with an h2 title, like the gig page's sections. */
-function Section({ title, summary, actions, className, children }: {
-  title: string; summary?: ReactNode; actions?: ReactNode; className?: string; children: ReactNode;
-}) {
-  return (
-    <section className={cn('bg-card text-card-foreground flex flex-col rounded-xl border p-4 gap-2.5', className)}>
-      <div className="flex items-center gap-2">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
-        {summary && <span className="text-xs text-muted-foreground">{summary}</span>}
-        {actions && <div className="ml-auto flex items-center gap-1">{actions}</div>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <div className="text-xs font-medium uppercase tracking-wider text-gray-500">{label}</div>
-      <div className="mt-0.5 text-sm font-medium text-gray-900">{children || <span className="font-normal italic text-muted-foreground">None</span>}</div>
-    </div>
-  );
-}
 
 const unitLabel = (r: Pick<DbAsset, 'tag_number' | 'serial_number' | 'quantity'>) =>
   r.tag_number?.trim() || (r.serial_number?.trim() ? `SN ${r.serial_number}` : `Lot of ${r.quantity ?? 1}`);
@@ -244,7 +220,7 @@ export default function ItemDetailScreen({
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-          <Section title="Item" className="lg:col-span-2">
+          <GigSection title="Details" className="lg:col-span-2">
             {editing ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5 md:col-span-2">
@@ -275,16 +251,16 @@ export default function ItemDetailScreen({
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
-                <Field label="Manufacturer & model">{item.manufacturer_model}</Field>
-                <Field label="Category">{item.category}</Field>
-                <Field label="Type">{item.type}</Field>
-                <Field label="Insurance class">{item.insurance_class}</Field>
-                <div className="md:col-span-2"><Field label="Notes">{item.description}</Field></div>
+                <RecordField label="Manufacturer & model">{item.manufacturer_model}</RecordField>
+                <RecordField label="Category">{item.category}</RecordField>
+                <RecordField label="Type">{item.type}</RecordField>
+                <RecordField label="Insurance class">{item.insurance_class}</RecordField>
+                <div className="md:col-span-2"><RecordField label="Notes">{item.description}</RecordField></div>
               </div>
             )}
-          </Section>
+          </GigSection>
 
-          <Section title="Inventory">
+          <GigSection title="Inventory">
             <div className="grid grid-cols-3 gap-3">
               <div><div data-testid="owned" className="text-2xl tabular-nums text-gray-900">{summary.owned}</div><div className="text-xs text-gray-600">Owned</div></div>
               <div><div data-testid="available" className="text-2xl tabular-nums text-gray-900">{summary.available}</div><div className="text-xs text-gray-600">Available</div></div>
@@ -307,9 +283,9 @@ export default function ItemDetailScreen({
                 </div>
               )}
             </div>
-          </Section>
+          </GigSection>
 
-          <Section
+          <GigSection
             title="Units and lots"
             summary={[summary.units && `${summary.units} ${summary.units === 1 ? 'unit' : 'units'}`, summary.lots && `${summary.lots} ${summary.lots === 1 ? 'lot' : 'lots'}`].filter(Boolean).join(' · ')}
             actions={!editing && addButton('ghost')}
@@ -366,9 +342,9 @@ export default function ItemDetailScreen({
                 </tbody>
               </table>
             </div>
-          </Section>
+          </GigSection>
 
-          <Section title="Used in kits" summary={realKitCount ? plural(realKitCount, 'kit') : undefined} className="lg:col-span-3">
+          <GigSection title="Used in kits" summary={realKitCount ? plural(realKitCount, 'kit') : undefined} className="lg:col-span-3">
             {kitLines.length === 0 ? (
               <p className="text-sm italic text-muted-foreground">Not in any kit</p>
             ) : (
@@ -394,7 +370,7 @@ export default function ItemDetailScreen({
                 </tbody>
               </table>
             )}
-          </Section>
+          </GigSection>
         </div>
       </div>
     </div>

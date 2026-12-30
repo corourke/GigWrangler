@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { Edit2, Trash2, Copy, Loader2, History, CreditCard, ExternalLink, Undo2 } from 'lucide-react';
+import { Edit2, Trash2, Copy, Loader2, CreditCard, ExternalLink, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { Button } from './ui/button';
-import { Card } from './ui/card';
+import GigSection from './gig/view/GigSection';
+import { RecordField } from './layout/RecordField';
 import { Badge } from './ui/badge';
 import { Alert, AlertDescription } from './ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
@@ -35,6 +36,8 @@ interface AssetDetailScreenProps {
   onLogout: () => void;
   onNavigateToPurchases?: (purchaseId?: string) => void;
 }
+
+const money = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
 
 export default function AssetDetailScreen({
   organization,
@@ -222,39 +225,19 @@ export default function AssetDetailScreen({
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Main Details */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+          {/* Left: what it is (every field, an empty one as a dash) */}
           <div className="lg:col-span-2 space-y-4">
-            <Card className="p-4">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Asset Information</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm font-medium text-gray-500 uppercase tracking-wider">Manufacturer & Model</p>
-                  <p className="mt-1 text-gray-900">{asset.manufacturer_model}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500 uppercase tracking-wider">Serial Number</p>
-                  <p className="mt-1 font-mono text-gray-900">{asset.serial_number || '—'}</p>
-                </div>
-                
-                  <div>
-                    <p className="text-sm font-medium text-gray-500 uppercase tracking-wider">Inventory Tag ID</p>
-                    <p className="mt-1 font-mono text-gray-900">{asset.tag_number || '-'}</p>
-                  </div>
-               
-                <div>
-                  <p className="text-sm font-medium text-gray-500 uppercase tracking-wider">Status</p>
-                  <div className="mt-1">
-                    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${ASSET_STATUS_CONFIG[asset.status as keyof typeof ASSET_STATUS_CONFIG]?.color ?? 'bg-gray-100 text-gray-700 border-gray-300'}`}>
-                      {asset.status ?? 'Active'}
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500 uppercase tracking-wider">Retired On</p>
-                  <p className="mt-1 text-gray-900">
-                    {asset.retired_on ? formatDateOnly(asset.retired_on, 'PPP') : '—'}
-                  </p>
+            <GigSection title="Details">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+                <RecordField label="Manufacturer & model">{asset.manufacturer_model}</RecordField>
+                <RecordField label="Serial number">{asset.serial_number && <span className="font-mono">{asset.serial_number}</span>}</RecordField>
+                <RecordField label="Inventory tag ID">{asset.tag_number && <span className="font-mono">{asset.tag_number}</span>}</RecordField>
+                <RecordField label="Retired on">{asset.retired_on ? formatDateOnly(asset.retired_on, 'PPP') : null}</RecordField>
+                <div className="md:col-span-2">
+                  <RecordField label="Notes">
+                    {asset.description && <div className="prose prose-sm max-w-none font-normal text-gray-600"><ReactMarkdown>{asset.description}</ReactMarkdown></div>}
+                  </RecordField>
                 </div>
                 {asset.purchase_id && (
                   <div className="md:col-span-2">
@@ -267,120 +250,58 @@ export default function AssetDetailScreen({
                     />
                   </div>
                 )}
-                <div className="md:col-span-2">
-                  <p className="text-sm font-medium text-gray-500 uppercase tracking-wider">Notes</p>
-                  <div className="mt-1 text-gray-600 prose prose-sm max-w-none">
-                    {asset.description
-                      ? <ReactMarkdown>{asset.description}</ReactMarkdown>
-                      : 'No notes.'}
-                  </div>
-                  {asset.item_notes && (
-                    <>
-                      <p className="mt-3 text-sm font-medium text-gray-500 uppercase tracking-wider">Item notes</p>
-                      <div className="mt-1 text-gray-600 prose prose-sm max-w-none">
-                        <ReactMarkdown>{asset.item_notes}</ReactMarkdown>
-                      </div>
-                    </>
-                  )}
-                </div>
               </div>
-            </Card>
+            </GigSection>
 
             {assetId && (
-              <div className="mt-4">
-                <AttachmentManager
-                  organizationId={organization.id}
-                  entityType="asset"
-                  entityId={assetId}
-                  title="Asset Attachments"
-                  allowUpload={canManage(userRole)}
-                />
-              </div>
+              <AttachmentManager
+                organizationId={organization.id}
+                entityType="asset"
+                entityId={assetId}
+                title="Asset Attachments"
+                allowUpload={canManage(userRole)}
+              />
             )}
           </div>
 
-          {/* Sidebar Info */}
-          <div className="space-y-4">
-            <Card className="p-4">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Financial Information</h3>
-              <div className="space-y-4">
-                {asset.purchase_id && onNavigateToPurchases && (
-                  <div className="pb-2 border-b border-gray-100">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onNavigateToPurchases(asset.purchase_id)}
-                      className="w-full text-sky-600 border-sky-200 hover:bg-sky-50"
-                    >
-                      <CreditCard className="w-4 h-4 mr-2" />
-                      View Purchase Record
-                      <ExternalLink className="w-3 h-3 ml-2 opacity-50" />
-                    </Button>
-                  </div>
-                )}
-                {asset.tag_number && (
-                  <div>
-                    <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Inventory Tag ID</p>
-                    <p className="mt-1 text-gray-900 font-mono font-medium">{asset.tag_number}</p>
-                  </div>
-                )}
-                <div>
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Acquisition Date</p>
-                  <p className="mt-1 text-gray-900 font-medium">
-                    {asset.acquisition_date ? formatDateOnly(asset.acquisition_date, 'PPP') : '—'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Vendor</p>
-                  <p className="mt-1 text-gray-900 font-medium">{asset.vendor || '—'}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</p>
-                  <p className="mt-1 text-gray-900 font-medium">{asset.quantity || 1}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Item Price</p>
-                  <p className="mt-1 text-gray-900 font-medium">
-                    {asset.item_price ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(asset.item_price) : '—'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Item Cost</p>
-                  <p className="mt-1 text-gray-900 font-medium">
-                    {asset.item_cost ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(asset.item_cost) : '—'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Replacement Value</p>
-                  <p className="mt-1 text-gray-900 font-medium">
-                    {asset.replacement_value ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(asset.replacement_value) : '—'}
-                  </p>
-                </div>
-              </div>
-            </Card>
-          </div>
+          {/* Right: what it cost and is worth (fixed rows) */}
+          <GigSection title="Financial">
+            {asset.purchase_id && onNavigateToPurchases && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onNavigateToPurchases(asset.purchase_id)}
+                className="w-full text-sky-600 border-sky-200 hover:bg-sky-50"
+              >
+                <CreditCard className="w-4 h-4 mr-2" />
+                View Purchase Record
+                <ExternalLink className="w-3 h-3 ml-2 opacity-50" />
+              </Button>
+            )}
+            <div className="space-y-3">
+              <RecordField label="Acquisition date">{asset.acquisition_date ? formatDateOnly(asset.acquisition_date, 'PPP') : null}</RecordField>
+              <RecordField label="Vendor">{asset.vendor}</RecordField>
+              <RecordField label="Quantity">{asset.quantity || 1}</RecordField>
+              <RecordField label="Item price">{asset.item_price ? money(asset.item_price) : null}</RecordField>
+              <RecordField label="Item cost">{asset.item_cost ? money(asset.item_cost) : null}</RecordField>
+              <RecordField label="Replacement value">{asset.replacement_value ? money(asset.replacement_value) : null}</RecordField>
+              <RecordField label="Recovery period">{asset.recovery_period}</RecordField>
+            </div>
+          </GigSection>
         </div>
 
         {/* History Tables */}
         <div className="space-y-4 mt-4">
           {/* Asset Change History */}
-          <Card className="p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <History className="w-5 h-5 text-gray-400" />
-              <h3 className="text-lg font-semibold text-gray-900">Change History</h3>
-            </div>
+          <GigSection title="Change History">
             <ActivityFeed entries={assetActivity} isLoading={isLoadingHistory} />
-          </Card>
+          </GigSection>
 
           {/* Inventory Tracking */}
-          <Card className="p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <History className="w-5 h-5 text-gray-400" />
-              <h3 className="text-lg font-semibold text-gray-900">Inventory Tracking</h3>
-              {inventoryTracking.length > 10 && (
-                <span className="text-xs text-gray-400 ml-1">(last 10 of {inventoryTracking.length})</span>
-              )}
-            </div>
+          <GigSection
+            title="Inventory Tracking"
+            summary={inventoryTracking.length > 10 ? `last 10 of ${inventoryTracking.length}` : undefined}
+          >
             {isLoadingHistory ? (
               <div className="flex items-center gap-2 text-sm text-gray-500 py-4">
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -426,7 +347,7 @@ export default function AssetDetailScreen({
                 </TableBody>
               </Table>
             )}
-          </Card>
+          </GigSection>
         </div>
       </div>
     </div>

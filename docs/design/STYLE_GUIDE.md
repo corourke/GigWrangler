@@ -147,6 +147,35 @@ The gig page (`src/components/gig/GigPage.tsx`) is the model for a record page: 
 
 ---
 
+## UI Patterns: Equipment Record Pages (item, unit/lot, kit)
+
+The three pages that describe a piece of equipment share one layout, so a person who has learned one can read the others. Item: `ItemDetailScreen.tsx`. Unit or lot: `AssetDetailScreen.tsx`. Kit: `KitDetailScreen.tsx`.
+
+### 1. Layout
+-   **Frame**: the shared page layout above. `PageHeader` with **Back** named for its parent in the slot, the name as the title, the badges (kind, category, type, status) in `badge`, and the page's actions on the right.
+-   **Body**: `grid grid-cols-1 lg:grid-cols-3 gap-4 items-start`.
+    -   **Left** (`lg:col-span-2`): the **Details** card, what the thing *is* (descriptive).
+    -   **Right** (one column): the quantitative or financial card, what there is of it, what it is worth and where it is. Its title says which: **Inventory** (item), **Financial** (unit or lot), **Contents** (kit).
+-   **Below, full width**: the tables of the record's parts (an item's Units and lots, a kit's Equipment in Kit and Kit Structure), then **Change History** (and **Inventory Tracking** on a unit or lot). Each is a card.
+-   Attachments on a unit or lot sit under the left card.
+
+### 2. Cards and fields
+-   Every card is `GigSection` (`src/components/gig/view/GigSection.tsx`): `p-4 gap-2.5`, an `h2` at `text-[15px] font-semibold`, an optional muted summary, right-aligned `actions`. No local copies, no `h3 text-lg` card titles.
+-   Every field is `RecordField` (`src/components/layout/RecordField.tsx`): the label in the metadata style (`text-xs font-medium uppercase tracking-wider text-gray-500`) over the value (`text-sm font-medium text-gray-900`). One size on every page.
+-   **Show every field, always.** The Details card lists all of its fields in the same order whether or not they have a value; an empty one shows a dash (`—`), never "None", "No notes" or a hidden row. The right card has fixed rows too: counts show 0, unknown money shows a dash.
+-   **Say a fact once.** The status is in the header badges, so not again in Details. A tag number is in Details, so not again in the right card.
+-   **Notes** on a unit or lot are the record's own. The item's notes stay on the item page.
+-   Tables on these pages use the **Columns picker** (section 4 above) with a `gw.columns.<table>` key when they have optional columns (the item's Units and lots).
+
+### 3. What is in each card
+| Page | Details (left) | Right card |
+|---|---|---|
+| Item | Manufacturer & model, Category, Type, Insurance class, Notes | **Inventory**: Owned, Available, In maintenance, Total value, In container kits, Written off, Where they are |
+| Unit / lot | Manufacturer & model, Serial number, Inventory tag ID, Retired on, Notes, the purchase invoice attachment | **Financial**: View Purchase Record, Acquisition date, Vendor, Quantity, Item price, Item cost, Replacement value, Recovery period |
+| Kit | Category, Description, Tags, Tag number | **Contents**: components, pieces, total value, rental value, how it is counted, Tracking (where it is) |
+
+---
+
 ## UI Patterns: Print Layouts
 
 Printouts are separate components rendered only for print, not the screen styled down. Examples: `src/components/gig/print/GigPrintSheet.tsx` (gig sheet, optional financials page) and the packing list header in `src/components/inventory/InventoryReports.tsx`.
@@ -227,6 +256,7 @@ Sections on mobile details (Participants, Staff, Times, etc.).
 - [ ] Content in `max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4` on `bg-gray-50`; narrow forms left-aligned with `*:max-w-*`.
 - [ ] Primary buttons `bg-sky-700 hover:bg-sky-800 text-white`; secondary `outline`. Active tabs and links `sky-700`.
 - [ ] Status colours from the `*_CONFIG` maps; tags `Badge variant="secondary"`.
+- [ ] Equipment record pages (item, unit/lot, kit): Details on the left showing every field (a dash when empty), the quantitative or financial card on the right, `GigSection` cards and `RecordField` fields, each fact once.
 - [ ] Record pages: one Edit for the whole page, autosave, one save state in the header, Done waits for saves.
 - [ ] Printouts: a separate `print-only` component, black on white, point sizes, ruled rows, and `no-print` on screen chrome.
 - [ ] Mobile: `text-[14px]` body, `text-[11px]` section labels; the PWA keeps its own layout.
