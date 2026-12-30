@@ -13,6 +13,10 @@ export interface GigWithTracking {
   start: string;
   end: string;
   status: string;
+  /** In the usual window (Booked or DateHold, ended within a week, starting within two). Others are listed because equipment is still out on them (E3). */
+  in_window: boolean;
+  /** Pieces still out at this gig, counted as Locations counts them. */
+  out_count: number;
   kit_assignments: KitAssignmentWithTracking[];
 }
 
@@ -172,6 +176,56 @@ function formatUserName(user: { first_name?: string; last_name?: string; email?:
   return full || user.email || null;
 }
 
+/** The statuses that mean equipment is out: every scanning status but the one that means back in the warehouse. */
+export const OUT_STATUSES = Array.from(new Set(SCANNING_MODES.map((m) => m.resultingStatus))).filter((st) => st !== RETURNED_STATUS);
+
+/**
+ * What is still out, line by line, as Locations reads it (newest row wins across gigs, a lot by its pieces): a unit or lot on its
+ * own, and a container's own row. A line inside a container goes with the case; a logical kit's own row isn't a piece.
+ */
+async function getOutLines(organizationId: string, gigId?: string): Promise<LocationItem[]> {
+  const lines = await getItemsByLocation(organizationId, { status: OUT_STATUSES, ...(gigId ? { gigId } : {}) });
+  return lines.filter((l) => (l.asset_id ? !l.is_container : l.is_container));
+}
+
+/** Pieces still out at each gig, any gig status (E3): Out on gigs and the Locations gig filter list the gigs it names. */
+export async function getEquipmentOutByGig(organizationId: string): Promise<Map<string, number>> {
+  try {
+    const out = new Map<string, number>();
+    for (const line of await getOutLines(organizationId)) {
+      out.set(line.gig_id, (out.get(line.gig_id) ?? 0) + Math.max(1, Number(line.quantity ?? 1) || 1));
+    }
+    return out;
+  } catch (err) {
+    return handleApiError(err, 'get equipment still out by gig');
+  }
+}
+
+/**
+ * Mark everything still out at a gig as back in the warehouse (Out on gigs: Mark all returned): one return row per line, at
+ * the pieces that line has there, as a return scan writes it. Returns how many pieces were marked.
+ */
+export async function returnAllEquipmentForGig(params: { organizationId: string; gigId: string; createdBy: string }): Promise<number> {
+  const supabase = getSupabase();
+  try {
+    const { organizationId, gigId, createdBy } = params;
+    const lines = await getOutLines(organizationId, gigId);
+    if (lines.length === 0) return 0;
+    const now = new Date().toISOString();
+    const location = SCANNING_MODES.find((m) => m.resultingStatus === RETURNED_STATUS)?.locationLabel ?? null;
+    const rows = lines.map((l) => ({
+      organization_id: organizationId, gig_id: gigId, kit_id: l.kit_id || null, asset_id: l.asset_id ?? null,
+      status: RETURNED_STATUS, location, notes: null, scanned_at: now, scanned_by: createdBy,
+      quantity: Math.max(1, Number(l.quantity ?? 1) || 1),
+    }));
+    const { error } = await (supabase.from('inventory_tracking') as any).insert(rows);
+    if (error) throw error;
+    return rows.reduce((n, r) => n + r.quantity, 0);
+  } catch (err) {
+    return handleApiError(err, 'mark the equipment returned');
+  }
+}
+
 export async function getActiveGigsWithTracking(organizationId: string): Promise<GigWithTracking[]> {
   const supabase = getSupabase();
   try {
@@ -189,7 +243,7 @@ export async function getActiveGigsWithTracking(organizationId: string): Promise
     const gigIds = (participatingGigIds ?? []).map((r: any) => r.gig_id);
     if (gigIds.length === 0) return [];
 
-    const { data: gigs, error: gigsError } = await supabase
+    const { data: windowGigs, error: gigsError } = await supabase
       .from('gigs')
       .select('id, title, start, end, all_day, status')
       .in('id', gigIds)
@@ -198,7 +252,26 @@ export async function getActiveGigsWithTracking(organizationId: string): Promise
       .lte('start', futureBound);
 
     if (gigsError) throw gigsError;
-    if (!gigs || gigs.length === 0) return [];
+
+    // Gigs outside that window, any status or date, that still have equipment out (E3). Only a failed look-up is
+    // left out: the usual gigs still list.
+    let outByGig = new Map<string, number>();
+    try {
+      outByGig = await getEquipmentOutByGig(organizationId);
+    } catch (err) {
+      console.error('Could not read what is still out:', err);
+    }
+    const inWindow = new Set((windowGigs ?? []).map((g: any) => g.id));
+    const participating = new Set<string>(gigIds);
+    const extraIds = [...outByGig.keys()].filter((id) => !inWindow.has(id) && participating.has(id));
+    let extraGigs: any[] = [];
+    if (extraIds.length > 0) {
+      const { data, error } = await supabase.from('gigs').select('id, title, start, end, all_day, status').in('id', extraIds);
+      if (error) throw error;
+      extraGigs = (data ?? []).filter((g: any) => !inWindow.has(g.id));
+    }
+    const gigs = [...(windowGigs ?? []), ...extraGigs];
+    if (gigs.length === 0) return [];
 
     const activeGigIds = gigs.map((g: any) => g.id);
 
@@ -284,6 +357,8 @@ export async function getActiveGigsWithTracking(organizationId: string): Promise
         start: gig.start,
         end: gig.end,
         status: gig.status,
+        in_window: inWindow.has(gig.id),
+        out_count: outByGig.get(gig.id) ?? 0,
         kit_assignments: gigAssignments.map((a: any) => ({
           kit_id: a.kit_id,
           kit: {

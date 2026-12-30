@@ -8,6 +8,7 @@ vi.mock('../../services/inventoryManagement.service', () => ({
   getInventoryConflictFlags: vi.fn(),
   createManualTrackingRecord: vi.fn(),
   getLocationSuggestions: vi.fn(),
+  returnAllEquipmentForGig: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({
@@ -62,7 +63,9 @@ vi.mock('../ui/popover', () => ({
 import {
   getActiveGigsWithTracking,
   getInventoryConflictFlags,
+  returnAllEquipmentForGig,
 } from '../../services/inventoryManagement.service';
+import { toast } from 'sonner';
 import { InventorySummaryDashboard } from './InventorySummaryDashboard';
 
 const mockGig = {
@@ -296,6 +299,110 @@ describe('InventorySummaryDashboard', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/no active gigs/i)).toBeInTheDocument();
+    });
+  });
+
+  // E3: Out on gigs is gig-first: every gig with equipment still out, cancelled ones too.
+  describe('equipment still out, by gig (E3)', () => {
+    const outGig = (over: Record<string, unknown> = {}) => ({
+      ...mockGig, id: 'gig-old', title: 'Old Fair', start: '2026-03-01T08:00:00Z', end: '2026-03-02T22:00:00Z', status: 'Cancelled',
+      in_window: false, out_count: 5, kit_assignments: [], ...over,
+    });
+    const windowGig = { ...mockGig, in_window: true, out_count: 0 };
+
+    beforeEach(() => {
+      (returnAllEquipmentForGig as any).mockResolvedValue(5);
+    });
+
+    it('is headed "Equipment still out, by gig"', async () => {
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      expect(await screen.findByRole('heading', { name: 'Equipment still out, by gig' })).toBeInTheDocument();
+    });
+
+    it('puts gigs outside the usual window with equipment still out in their own section, open, above the others', async () => {
+      (getActiveGigsWithTracking as any).mockResolvedValue([windowGig, outGig()]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      const section = await screen.findByRole('region', { name: 'Past or cancelled gigs with equipment out' });
+      expect(section).toHaveTextContent('Old Fair');
+      const all = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
+      expect(all[0]).toBe('Past or cancelled gigs with equipment out');
+      expect(screen.getByText('Summer Festival')).toBeInTheDocument();
+    });
+
+    it('has no such section when every gig is in the usual window', async () => {
+      (getActiveGigsWithTracking as any).mockResolvedValue([windowGig]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      await screen.findByText('Summer Festival');
+      expect(screen.queryByRole('region', { name: 'Past or cancelled gigs with equipment out' })).not.toBeInTheDocument();
+    });
+
+    it('marks a cancelled gig, says how much is still out, and says it needs to come back', async () => {
+      (getActiveGigsWithTracking as any).mockResolvedValue([outGig()]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      expect(await screen.findByText('Cancelled')).toBeInTheDocument();
+      expect(screen.getByText('5 pieces still out')).toBeInTheDocument();
+      expect(screen.getByText('This gig was cancelled. Equipment still out needs to come back.')).toBeInTheDocument();
+    });
+
+    it('says "1 piece still out" for one', async () => {
+      (getActiveGigsWithTracking as any).mockResolvedValue([outGig({ out_count: 1 })]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      expect(await screen.findByText('1 piece still out')).toBeInTheDocument();
+    });
+
+    it('labels a finished gig that is not cancelled with its own status, without the cancelled note', async () => {
+      (getActiveGigsWithTracking as any).mockResolvedValue([outGig({ status: 'Completed' })]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      expect(await screen.findByText('Completed')).toBeInTheDocument();
+      expect(screen.queryByText('This gig was cancelled. Equipment still out needs to come back.')).not.toBeInTheDocument();
+    });
+
+    it('still has Track for a cancelled gig', async () => {
+      const onTrack = vi.fn();
+      (getActiveGigsWithTracking as any).mockResolvedValue([outGig()]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" onTrack={onTrack} />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Track Old Fair' }));
+      expect(onTrack).toHaveBeenCalledWith('gig-old');
+    });
+
+    it('Mark all returned asks first, then returns everything out at the gig and refreshes', async () => {
+      (getActiveGigsWithTracking as any).mockResolvedValue([outGig()]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark all returned for Old Fair' }));
+      expect(await screen.findByText('Mark 5 pieces returned to Warehouse?')).toBeInTheDocument();
+      expect(returnAllEquipmentForGig).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Mark returned' }));
+      await waitFor(() => expect(returnAllEquipmentForGig).toHaveBeenCalledWith({ organizationId: 'org-1', gigId: 'gig-old', createdBy: 'user-1' }));
+      expect(toast.success).toHaveBeenCalledWith('Marked 5 pieces returned');
+    });
+
+    it('Cancel leaves everything as it is', async () => {
+      (getActiveGigsWithTracking as any).mockResolvedValue([outGig()]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Manager" />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark all returned for Old Fair' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      expect(returnAllEquipmentForGig).not.toHaveBeenCalled();
+    });
+
+    it('shows a failure', async () => {
+      (returnAllEquipmentForGig as any).mockRejectedValue(new Error('Boom'));
+      (getActiveGigsWithTracking as any).mockResolvedValue([outGig()]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark all returned for Old Fair' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark returned' }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Boom'));
+    });
+
+    it('is for Admins and Managers only, and only where something is out', async () => {
+      (getActiveGigsWithTracking as any).mockResolvedValue([outGig(), { ...outGig({ id: 'gig-clear', title: 'Clear Gig', out_count: 0, status: 'Booked', in_window: true }) }]);
+      const { unmount } = render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Staff" />);
+      await screen.findByText('Old Fair');
+      expect(screen.queryByRole('button', { name: /Mark all returned/ })).not.toBeInTheDocument();
+      unmount();
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      await screen.findByText('Old Fair');
+      expect(screen.getByRole('button', { name: 'Mark all returned for Old Fair' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Mark all returned for Clear Gig' })).not.toBeInTheDocument();
     });
   });
 });
