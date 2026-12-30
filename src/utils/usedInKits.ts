@@ -1,3 +1,4 @@
+import { isRetired } from './equipmentItems';
 import { buildKitCoverage, type CoverageLine } from './kitCoverage';
 import type { ItemKitLine } from '../services/equipmentItem.service';
 
@@ -26,6 +27,8 @@ export function usedInKits(
   }
   const out = new Map<string, UsedKit[]>();
   for (const r of records) {
+    // A retired unit or lot lists nothing, even where a line names it.
+    if (isRetired({ status: r.status ?? 'Active', retired_on: r.retired_on ?? null })) continue;
     const entry = coverage.get(r.id);
     if (!entry || entry.kits.length === 0) continue;
     const ids = named.get(r.id) ?? new Set<string>();

@@ -367,7 +367,7 @@ export default function ItemDetailScreen({
                                 {inKits.slice(0, KITS_SHOWN).map((k) => (
                                   <span key={k.id} className="inline-flex items-center gap-1">
                                     {onViewKit ? (
-                                      <button type="button" className="font-medium hover:text-sky-700 hover:underline" onClick={(e) => { e.stopPropagation(); onViewKit(k.id); }}>{k.name}</button>
+                                      <button type="button" className="p-0 text-left text-xs font-medium hover:text-sky-700 hover:underline" onClick={(e) => { e.stopPropagation(); onViewKit(k.id); }}>{k.name}</button>
                                     ) : <span className="font-medium">{k.name}</span>}
                                     {k.any && <span className="text-muted-foreground" title="Counted by item, not tied to this unit or lot">(any)</span>}
                                   </span>
