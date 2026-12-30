@@ -36,6 +36,20 @@ or choose **Print → Packing list** on the gig.
 - **[Assigning equipment to a gig](/equipment/assigning-to-a-gig/)** — kit
   assignments, the gig's **Assigned Kits** card, what's not returned, and write-offs.
 
+## Finding gear that isn't in a kit
+
+On **Items**, the **Kits:** filter, next to Tracking, shows **All**, **Not in a kit (or only partly)** or **In a kit**. In the **By item** view each item opens to just the units and lots that match; in **Every unit & lot** the rows are filtered. Disposed and retired equipment never matches; units and lots that are Inactive or in Maintenance stay in, with their status.
+
+The **Kits** column shows, for each unit or lot, the kit it's in, "2 kits", "Not in a kit", or for a lot that's partly in kits, "6 of 10 in kits" (hover to see which kits). An item's row adds up all its pieces the same way. Only a line naming that unit or lot counts, including in a nested kit or case; an "any" line doesn't.
+
+![The Items list filtered to Not in a kit (or only partly), with the Kits column showing which units and lots aren't in a kit](../../../assets/screenshots/equipment/overview-items-not-in-a-kit.png)
+
+### Adding to a kit from the list
+
+Admins and Managers can put what they find straight into a kit, in the **By item** view: tick units and lots (or **Select all of** an item), then select **Add 3 to kit…** in the bar that shows "3 selected" (**Clear** unticks them).
+
+**Add to kit** ("Add these 3 units and lots to a kit.") lets you pick a kit, with **Search kits**, or **New kit…** with a **New kit name**. A lot's quantity starts at what's not yet in a kit, and a unit is always one. Before you add, it says what will happen, such as "Lot of 10: Stage Kit will hold 8", or "already on Stage Kit, left as it is". If the kit is on upcoming gigs, it says so without stopping you: "Stage Kit is used on 2 upcoming gigs. Adding to it changes what they pack." Select **Add** ("Added to Stage Kit").
+
 ## Changing items
 
 ### Moving a unit or lot to another item

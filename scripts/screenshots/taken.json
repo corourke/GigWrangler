@@ -107,6 +107,16 @@
     "taken": "2026-10-29",
     "appCommit": "1ddd944"
   },
+  "equipment/kits-tracking": {
+    "page": "equipment/kits.md",
+    "user": "admin",
+    "sources": [
+      "src/components/KitDetailScreen.tsx"
+    ],
+    "anchor": "2026-12-15",
+    "taken": "2026-12-30",
+    "appCommit": "763970a6"
+  },
   "equipment/location-explorer-overview": {
     "page": "equipment/location-explorer.md",
     "user": "admin",
@@ -118,6 +128,16 @@
     "anchor": "2026-10-07",
     "taken": "2026-10-13",
     "appCommit": "d8d71fd"
+  },
+  "equipment/overview-items-not-in-a-kit": {
+    "page": "equipment/overview.md",
+    "user": "admin",
+    "sources": [
+      "src/components/AssetListScreen.tsx"
+    ],
+    "anchor": "2026-12-15",
+    "taken": "2026-12-30",
+    "appCommit": "763970a6"
   },
   "financials/reporting-assets": {
     "page": "financials/reporting.md",
