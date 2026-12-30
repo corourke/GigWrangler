@@ -29,7 +29,7 @@ import { ManualTrackingOverrideDialog } from './ManualTrackingOverrideDialog';
 import SetLocationDialog from './SetLocationDialog';
 import { Checkbox } from '../ui/checkbox';
 import { whereCardText } from '../../utils/whereaboutText';
-import { RETURNED_STATUS, SCANNING_MODES } from '../../config/inventoryWorkflow';
+import { NOT_RETURNED_STATUS, RETURNED_STATUS, SCANNING_MODES } from '../../config/inventoryWorkflow';
 import { TRACKING_STATUS_CONFIG } from '../../utils/supabase/constants';
 import type { UserRole } from '../../utils/supabase/types';
 import { LineExtras } from './LineExtras';
@@ -84,7 +84,8 @@ interface KitGroup {
   assetItems: LocationItem[];
 }
 
-const UNIQUE_STATUSES = Array.from(new Set(SCANNING_MODES.map(m => m.resultingStatus)));
+// The scanning statuses, and Not Returned: pieces left at a gig on Unload are still out, so Out on gigs and Locations agree.
+const UNIQUE_STATUSES = [...Array.from(new Set(SCANNING_MODES.map(m => m.resultingStatus))), NOT_RETURNED_STATUS];
 
 function formatLastScanned(isoString: string): string {
   try {
@@ -253,7 +254,7 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
                     className={cn(
                       'text-xs font-medium px-3 py-1.5 rounded-full border transition-all',
                       isActive
-                        ? config?.color ?? 'border-border bg-muted/40 text-muted-foreground'
+                        ? config?.color ?? (status === NOT_RETURNED_STATUS ? 'border-red-200 bg-red-50 text-red-700' : 'border-border bg-muted/40 text-muted-foreground')
                         : 'border-dashed border-muted-foreground/30 text-muted-foreground/50 bg-transparent hover:border-muted-foreground/50 hover:text-muted-foreground/70'
                     )}
                   >
