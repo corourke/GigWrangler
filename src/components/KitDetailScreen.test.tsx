@@ -1,6 +1,6 @@
 import { renderWithQuery as render } from '../test/renderWithQuery'
 import { describe, it, expect, vi } from 'vitest'
-import { screen, waitFor, fireEvent } from '@testing-library/react'
+import { screen, waitFor, fireEvent, within } from '@testing-library/react'
 import KitDetailScreen from './KitDetailScreen'
 import { toast } from 'sonner'
 import { getKit, getKitComponentTree, getKitFlattenedItems, duplicateKit } from '../services/kit.service'
@@ -116,51 +116,65 @@ describe('KitDetailScreen', () => {
     expect(screen.getByText('Road Case')).toBeInTheDocument()
   })
 
-  it('has no big summary tiles; one compact line counts components, pieces and value', async () => {
+  const row = (card: HTMLElement, label: string) => within(card).getByText(label).parentElement as HTMLElement
+  const contents = async () => (await screen.findByRole('heading', { name: 'Contents' })).closest('[data-slot="card"]') as HTMLElement
+  const details = async () => (await screen.findByRole('heading', { name: 'Details' })).closest('[data-slot="card"]') as HTMLElement
+
+  it('has no big summary tiles and no one-line summary: the numbers are rows of the Contents card', async () => {
     render(<KitDetailScreen {...mockProps} />)
-    await waitFor(() => expect(screen.getByText('Full Rack')).toBeInTheDocument())
-    for (const tile of ['Lines', 'Pieces', 'Pieces to check off', 'Rental Value']) {
-      expect(screen.queryByText(tile)).not.toBeInTheDocument()
-    }
+    const card = await contents()
+    for (const tile of ['Lines', 'Pieces to check off']) expect(screen.queryByText(tile)).not.toBeInTheDocument()
     expect(screen.queryByText('Each unit, lot or item once')).not.toBeInTheDocument()
     expect(document.querySelectorAll('[data-slot="card"] .text-3xl')).toHaveLength(0)
-    // 2 lines; 2 + 5 = 7 pieces, fully flattened; 2 × $150 + 5 × $20 = $400.
-    expect(screen.getByTestId('kit-summary-line')).toHaveTextContent('2 components · 7 pieces · $400.00 total value')
+    expect(screen.queryByTestId('kit-summary-line')).not.toBeInTheDocument()
+    // 2 lines; 2 + 5 = 7 pieces, fully flattened; 2 × $150 + 5 × $20 = $400; no rental value.
+    expect(row(card, 'Components')).toHaveTextContent('2')
+    expect(row(card, 'Pieces')).toHaveTextContent('7')
+    expect(row(card, 'Total value')).toHaveTextContent('$400.00')
+    expect(row(card, 'Rental value')).toHaveTextContent('—')
   })
 
   it('says how the kit is counted when it is checked off: items one by one, a container as one', async () => {
     const { unmount } = render(<KitDetailScreen {...mockProps} />)
     // Lighting Kit is transparent (its 2 LED Par Lights count one by one); Road Case is a container (one): 2 + 1.
-    expect(await screen.findByText('Counted as items: 3 pieces to check off.')).toBeInTheDocument()
+    expect(within(await contents()).getByText('Counted as items: 3 pieces to check off.')).toBeInTheDocument()
     unmount()
     vi.mocked(getKit).mockResolvedValueOnce({ id: 'kit-1', name: 'Road Case', category: 'Cases', rental_value: 0, is_container: true } as any)
     render(<KitDetailScreen {...mockProps} />)
-    expect(await screen.findByText('Counted as a container: checked off as one sealed piece.')).toBeInTheDocument()
+    expect(within(await contents()).getByText('Counted as a container: checked off as one sealed piece.')).toBeInTheDocument()
   })
 
-  it('has a Details section like the edit page, with only the fields that have values', async () => {
+  it('has a Details card on the wide left and Contents on the right, as the item and unit pages', async () => {
+    render(<KitDetailScreen {...mockProps} />)
+    const left = await details()
+    const right = await contents()
+    expect(left.closest('.lg\\:col-span-2')).not.toBeNull()
+    expect(right.closest('.lg\\:col-span-2')).toBeNull()
+  })
+
+  it('shows every Details field, in order, whether or not it has a value', async () => {
     vi.mocked(getKit).mockResolvedValueOnce({
       id: 'kit-1', name: 'Full Rack', category: 'Production', description: 'Front of house rack', tags: ['audio', 'touring'],
       tag_number: 'KIT-07', rental_value: 250, is_container: false,
     } as any)
     const { unmount } = render(<KitDetailScreen {...mockProps} />)
-    const details = (await screen.findByRole('heading', { name: 'Details' })).closest('[data-slot="card"]') as HTMLElement
-    expect(details).toHaveTextContent('Category')
-    expect(details).toHaveTextContent('Production')
-    expect(details).toHaveTextContent('Description')
-    expect(details).toHaveTextContent('Front of house rack')
-    expect(details).toHaveTextContent('Tags')
-    expect(details).toHaveTextContent('audio')
-    expect(details).toHaveTextContent('touring')
-    expect(details).toHaveTextContent('Tag Number')
-    expect(details).toHaveTextContent('KIT-07')
-    expect(details).toHaveTextContent('Rental Value')
-    expect(details).toHaveTextContent('$250.00')
+    const full = await details()
+    for (const label of ['Category', 'Description', 'Tags', 'Tag Number']) expect(full).toHaveTextContent(label)
+    for (const value of ['Production', 'Front of house rack', 'audio', 'touring', 'KIT-07']) expect(full).toHaveTextContent(value)
+    expect(row(await contents(), 'Rental value')).toHaveTextContent('$250.00')
     unmount()
-    // The default kit has a category only.
+    // The default kit has a category only: the other fields stay, as dashes.
     render(<KitDetailScreen {...mockProps} />)
-    const bare = (await screen.findByRole('heading', { name: 'Details' })).closest('[data-slot="card"]') as HTMLElement
-    for (const label of ['Description', 'Tags', 'Tag Number', 'Rental Value']) expect(bare).not.toHaveTextContent(label)
+    const bare = await details()
+    for (const label of ['Category', 'Description', 'Tags', 'Tag Number']) expect(bare).toHaveTextContent(label)
+    expect(within(bare).getAllByText('—')).toHaveLength(3)
+  })
+
+  it('puts Tracking in the Contents card, and nothing of it in Details', async () => {
+    render(<KitDetailScreen {...mockProps} />)
+    const right = await contents()
+    expect(within(right).getByTestId('kit-tracking-card')).toBeInTheDocument()
+    expect(within(await details()).queryByTestId('kit-tracking-card')).not.toBeInTheDocument()
   })
 
   it('hides a container sub-kit\'s contents by default, and reveals them via the toggle', async () => {
@@ -214,7 +228,10 @@ describe('KitDetailScreen: "any" lines (#184)', () => {
     await waitFor(() => expect(card).toHaveTextContent('Any2 ×QSC K12.2of 3 owned'))
     expect(card).not.toHaveTextContent('Unknown Kit')
     // 7 flattened pieces from the assets, plus 2; value 2×150 + 5×20 + 2×1100.
-    expect(screen.getByTestId('kit-summary-line')).toHaveTextContent('3 components · 9 pieces · $2,600.00 total value')
+    const box = (await screen.findByRole('heading', { name: 'Contents' })).closest('[data-slot="card"]') as HTMLElement
+    expect(within(box).getByText('Components').parentElement).toHaveTextContent('3')
+    expect(within(box).getByText('Pieces').parentElement).toHaveTextContent('9')
+    expect(within(box).getByText('Total value').parentElement).toHaveTextContent('$2,600.00')
   })
 })
 
@@ -246,7 +263,8 @@ describe('KitDetailScreen: kit page follow-ups (#266)', () => {
     expect(screen.queryByText('Inventory Items')).not.toBeInTheDocument()
 
     // 2 distinct lines (LED Par Light, Cable Snake).
-    expect(screen.getByTestId('kit-summary-line')).toHaveTextContent('2 components')
+    const box = (await screen.findByRole('heading', { name: 'Contents' })).closest('[data-slot="card"]') as HTMLElement
+    expect(within(box).getByText('Components').parentElement).toHaveTextContent('2')
     expect(screen.getByRole('heading', { name: 'Equipment in Kit' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Item' })).toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Asset' })).not.toBeInTheDocument()
