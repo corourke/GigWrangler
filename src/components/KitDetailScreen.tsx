@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { Package, Edit2, Trash2, Copy, Loader2, Layers, Boxes, Container } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
-import { Card } from './ui/card';
 import { Badge } from './ui/badge';
 import { Checkbox } from './ui/checkbox';
 import { Alert, AlertDescription } from './ui/alert';
@@ -23,8 +22,9 @@ import { useKitDetailData, type FlattenedItemRow } from './kit/useKitDetailData'
 import { pieceValue, summarizeItem } from '../utils/equipmentItems';
 import ActivityFeed from './ActivityFeed';
 import KitTrackingCard from './kit/KitTrackingCard';
-import { History } from 'lucide-react';
 import { plural } from '../utils/plural';
+import GigSection from './gig/view/GigSection';
+import { RecordField } from './layout/RecordField';
 
 interface KitDetailScreenProps {
   organization: Organization;
@@ -280,40 +280,48 @@ export default function KitDetailScreen({
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        {/* Details: what the edit page holds, only the fields with values; one summary line; and where the kit is. */}
-        <Card className="p-6 mb-4">
-          <h3 className="text-gray-900 mb-3">Details</h3>
-          <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
-            {kit.category && <><dt className="text-gray-600">Category</dt><dd className="text-gray-900">{kit.category}</dd></>}
-            {kit.description && <><dt className="text-gray-600">Description</dt><dd className="text-gray-900">{kit.description}</dd></>}
-            {kit.tags && kit.tags.length > 0 && (
-              <>
-                <dt className="text-gray-600">Tags</dt>
-                <dd className="flex flex-wrap gap-2">
-                  {kit.tags.map((tag: string) => <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>)}
-                </dd>
-              </>
-            )}
-            {kit.tag_number && <><dt className="text-gray-600">Tag Number</dt><dd className="text-gray-900">{kit.tag_number}</dd></>}
-            {!!kit.rental_value && <><dt className="text-gray-600">Rental Value</dt><dd className="text-gray-900">{formatCurrency(kit.rental_value)}</dd></>}
-          </dl>
-          <p data-testid="kit-summary-line" className="mt-4 text-sm text-gray-900">
-            {`${plural(flattenedAssets.length + flattenedItems.length, 'component')} · ${plural(getTotalItems(), 'piece')} · ${formatCurrency(getTotalValue())} total value`}
-          </p>
-          <p className="mt-1 text-xs text-gray-600">
-            {kit.is_container
-              ? 'Counted as a container: checked off as one sealed piece.'
-              : `Counted as items: ${plural(getInventoryItems(), 'piece')} to check off.`}
-          </p>
-          <div className="mt-4 border-t border-gray-200 pt-4">
-            <KitTrackingCard organizationId={organization.id} kitId={kitId} isContainer={!!kit.is_container} />
+        {/* The equipment record page layout (style guide): Details on the left, what there is of it on the right. */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start mb-4">
+          <div className="lg:col-span-2">
+            <GigSection title="Details">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+                <RecordField label="Category">{kit.category}</RecordField>
+                <div className="md:col-span-2"><RecordField label="Description">{kit.description}</RecordField></div>
+                <div className="md:col-span-2">
+                  <RecordField label="Tags">
+                    {kit.tags && kit.tags.length > 0 && (
+                      <span className="flex flex-wrap gap-2">
+                        {kit.tags.map((tag: string) => <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>)}
+                      </span>
+                    )}
+                  </RecordField>
+                </div>
+                <RecordField label="Tag Number">{kit.tag_number}</RecordField>
+              </div>
+            </GigSection>
           </div>
-        </Card>
+
+          <GigSection title="Contents">
+            <div className="space-y-1.5 text-sm">
+              <div className="flex justify-between"><span className="text-gray-600">Components</span><span className="tabular-nums">{flattenedAssets.length + flattenedItems.length}</span></div>
+              <div className="flex justify-between"><span className="text-gray-600">Pieces</span><span className="tabular-nums">{getTotalItems()}</span></div>
+              <div className="flex justify-between"><span className="text-gray-600">Total value</span><span className="font-medium tabular-nums">{formatCurrency(getTotalValue())}</span></div>
+              <div className="flex justify-between"><span className="text-gray-600">Rental value</span><span className="tabular-nums">{kit.rental_value ? formatCurrency(kit.rental_value) : '—'}</span></div>
+            </div>
+            <p className="text-xs text-gray-600">
+              {kit.is_container
+                ? 'Counted as a container: checked off as one sealed piece.'
+                : `Counted as items: ${plural(getInventoryItems(), 'piece')} to check off.`}
+            </p>
+            <div className="border-t border-gray-200 pt-2.5">
+              <KitTrackingCard organizationId={organization.id} kitId={kitId} isContainer={!!kit.is_container} />
+            </div>
+          </GigSection>
+        </div>
 
         {/* Flattened Assets Table */}
-        <Card className="p-6">
-          <h3 className="text-gray-900 mb-1">Equipment in Kit</h3>
-          <p className="text-xs text-gray-500 mb-4">
+        <GigSection title="Equipment in Kit">
+          <p className="text-xs text-gray-500">
             Aggregated across this kit and everything nested inside it
           </p>
           {flattenedAssets.length === 0 && flattenedItems.length === 0 ? (
@@ -413,12 +421,13 @@ export default function KitDetailScreen({
               </div>
             </div>
           )}
-        </Card>
+        </GigSection>
 
         {/* Kit Structure — every asset and sub-kit nested inside, combined */}
-        <Card className="p-6 mt-4">
-          <div className="flex items-start justify-between gap-4 mb-1">
-            <h3 className="text-gray-900">Kit Structure</h3>
+        <GigSection
+          title="Kit Structure"
+          className="mt-4"
+          actions={
             <label htmlFor="kit-show-container-contents" className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer whitespace-nowrap">
               <Checkbox
                 id="kit-show-container-contents"
@@ -427,8 +436,9 @@ export default function KitDetailScreen({
               />
               Show container contents
             </label>
-          </div>
-          <p className="text-xs text-gray-500 mb-4">
+          }
+        >
+          <p className="text-xs text-gray-500">
             Every item, unit, lot and sub-kit nested in this kit, at every level. A Container is scanned and tracked as one sealed unit — its own contents are hidden by default.
           </p>
           {componentTree.length === 0 ? (
@@ -436,19 +446,15 @@ export default function KitDetailScreen({
           ) : (
             <ComponentTree nodes={componentTree} showContainerContents={showContainerContents} owned={ownedByItem} />
           )}
-        </Card>
+        </GigSection>
 
         {/* TODO: Gig Assignments Section */}
         {/* This would show which gigs this kit is currently assigned to */}
 
         {/* Kit Change History */}
-        <Card className="p-4 mt-4">
-          <div className="flex items-center gap-2 mb-3">
-            <History className="w-5 h-5 text-gray-400" />
-            <h3 className="text-lg font-semibold text-gray-900">Change History</h3>
-          </div>
+        <GigSection title="Change History" className="mt-4">
           <ActivityFeed entries={kitActivity} isLoading={activityLoading} />
-        </Card>
+        </GigSection>
       </div>
     </div>
   );
