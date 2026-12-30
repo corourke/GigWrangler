@@ -3,7 +3,7 @@ import { format } from 'date-fns';
 // A `date` column (purchase_date, due_date, acquisition_date, retired_on, a money row's date…) is
 // a calendar day: '2026-03-01'. `new Date('2026-03-01')` is midnight UTC, which is still the day
 // before west of UTC (B11). Parse and format such values with these instead; a lint rule
-// (eslint.config.js) flags `new Date()` on a date column.
+// (eslint.config.mjs) flags `new Date()` on a date column.
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
