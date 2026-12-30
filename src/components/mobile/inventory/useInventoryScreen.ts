@@ -61,6 +61,9 @@ export function useInventoryScreen(gigId: string | null) {
   const [addSearch, setAddSearch] = useState<string | null>(null);
   const [shortReturn, setShortReturn] = useState<ShortReturnState | null>(null);
   // Problems with a line on Unload (#598): the line and the records that have pieces still out under it.
+  // The "Problems" mode on Unload: while on, tapping a line opens its sheet. Staff or above, as for scanning, on a gig the organization is active on.
+  const [problemsMode, setProblemsMode] = useState(false);
+  const canReportProblems = isStaffOrAbove(userRole) && !orgInactive;
   const [exception, setException] = useState<{ kitId: string; name: string; candidates: ExceptionCandidate[] } | null>(null);
   // Finish unload (#185): what's still out, and which of it to mark missing.
   const [finishing, setFinishing] = useState<{ kit_id: string | null; asset_id: string | null; quantity: number; name: string; missing: boolean }[] | null>(null);
@@ -907,6 +910,9 @@ export function useInventoryScreen(gigId: string | null) {
     exception,
     exceptionCandidates,
     openException,
+    canReportProblems,
+    problemsMode,
+    setProblemsMode,
     closeException,
     applyException,
     finishing,

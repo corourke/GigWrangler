@@ -586,16 +586,18 @@ export async function getItemsByLocation(
       .eq('organization_id', organizationId);
     if (error) throw error;
 
-    const records = (data ?? []) as any[];
+    const allRecords = (data ?? []) as any[];
 
     const { data: assets, error: assetsError } = await supabase
       .from('assets')
-      .select('id, tag_number, serial_number, quantity, equipment_item_id, status, maintenance_location, maintenance_pending, item:equipment_items(manufacturer_model)')
-      .in('id', [...new Set(records.filter((r) => r.asset_id).map((r) => r.asset_id as string))]);
+      .select('id, tag_number, serial_number, quantity, equipment_item_id, status, retired_on, maintenance_location, maintenance_pending, item:equipment_items(manufacturer_model)')
+      .in('id', [...new Set(allRecords.filter((r) => r.asset_id).map((r) => r.asset_id as string))]);
 
     if (assetsError) throw assetsError;
 
     const assetMap = new Map((assets ?? []).map((a: any) => [a.id, withItemFields(a)]));
+    // A record written off as missing (or otherwise gone) is not anywhere: the write-off of a whole unit or lot leaves no closing row.
+    const records = allRecords.filter((r) => !r.asset_id || !assetMap.has(r.asset_id) || !isRetired(assetMap.get(r.asset_id)));
     const statuses = filters.status ? [filters.status].flat() : null;
     const containers = new Set(records.filter((r) => r.kit_id && r.kit?.is_container).map((r) => r.kit_id as string));
     const isLot = (id: string) => assetMap.has(id) && recordKind(assetMap.get(id)) === 'lot';

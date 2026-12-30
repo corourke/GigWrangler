@@ -83,10 +83,11 @@ export function ExceptionSheet({ state, canMissing, missingNeedsConnection, canM
 
   return (
     <Dialog open={state !== null} onOpenChange={(open) => (!open && !busy ? onClose() : undefined)}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-4 sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{`Problems: ${state?.name ?? ''}`}</DialogTitle>
         </DialogHeader>
+        <div data-testid="exception-body" className="min-h-0 space-y-3 overflow-y-auto">
         <p className="text-sm font-medium">{`${total} still out at the gig`}</p>
 
         {confirming ? (
@@ -141,6 +142,7 @@ export function ExceptionSheet({ state, canMissing, missingNeedsConnection, canM
             <p role="status" className="text-sm">{summary}</p>
           </div>
         )}
+        </div>
 
         <DialogFooter className="gap-2 sm:gap-0">
           {confirming ? (

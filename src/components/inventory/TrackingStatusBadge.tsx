@@ -8,6 +8,8 @@ import { NOT_RETURNED_STATUS } from '../../config/inventoryWorkflow';
 // so it has a badge but isn't in TRACKING_STATUS_CONFIG's pickable list.
 const BADGE_ONLY = {
   [NOT_RETURNED_STATUS]: { label: NOT_RETURNED_STATUS, color: 'border-red-200 bg-red-50 text-red-700' },
+  // A record written off as missing (#598): not a tracking status, shown in place of the one its last row has.
+  Missing: { label: 'Missing', color: 'border-red-200 bg-red-50 text-red-700' },
 } as Record<string, { label: string; color: string }>;
 
 interface TrackingStatusBadgeProps {
