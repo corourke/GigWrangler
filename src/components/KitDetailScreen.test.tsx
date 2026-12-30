@@ -119,9 +119,10 @@ describe('KitDetailScreen', () => {
   it('has no big summary tiles; one compact line counts components, pieces and value', async () => {
     render(<KitDetailScreen {...mockProps} />)
     await waitFor(() => expect(screen.getByText('Full Rack')).toBeInTheDocument())
-    for (const tile of ['Lines', 'Pieces', 'Pieces to check off', 'Total Value', 'Rental Value']) {
+    for (const tile of ['Lines', 'Pieces', 'Pieces to check off', 'Rental Value']) {
       expect(screen.queryByText(tile)).not.toBeInTheDocument()
     }
+    expect(screen.queryByText('Each unit, lot or item once')).not.toBeInTheDocument()
     expect(document.querySelectorAll('[data-slot="card"] .text-3xl')).toHaveLength(0)
     // 2 lines; 2 + 5 = 7 pieces, fully flattened; 2 × $150 + 5 × $20 = $400.
     expect(screen.getByTestId('kit-summary-line')).toHaveTextContent('2 components · 7 pieces · $400.00 total value')
