@@ -88,6 +88,40 @@ When you count fewer than went out, GigWrangler asks about the rest:
 - **Mark missing:** they're written off. Only Admins and Managers see this, and it
   needs a connection.
 
+### When not everything came back
+
+Tapping a line's check still brings everything back at once. When some pieces didn't
+come back, or need repair, tap **⋯** at the right of the line instead ("Problems with
+*item*"). It's there only in **Unload**, and only while pieces are still out. On a lot's
+counter, **Some didn't come back?** opens the same sheet.
+
+**Problems:** *item* shows how many are "still out at the gig", and splits them:
+
+- **Back home**: what came back.
+- **Missing**: lost, and written off. Only Admins and Managers see it, and it needs a
+  connection ("Marking missing needs a connection.").
+- **To maintenance**: back, but going for repair. Add the **Maintenance location**,
+  **Expected back** and a **Note**.
+- **Left at the gig: N**: whatever's left over. It shows as **Not Returned** until it
+  comes back.
+
+The numbers always add up: Missing and To maintenance come out of Back home, and
+lowering Back home leaves the difference at the gig. A line sums it up, such as "9 back
+· 1 missing · 1 to maintenance · 2 left at the gig".
+
+If the pieces could come from more than one lot or unit, as on an "any" line, **Which
+ones?** lists each with how many of each kind, already filled in; change them if they're
+wrong. **Apply** waits until each kind adds up, such as "Missing: 1 of 2 chosen".
+
+Tap **Apply**. Marking pieces missing asks first: "Mark 1 missing? This writes it off and
+can't be undone here." Tap **Mark missing**, or **Go back**. Afterwards an "any" line
+shows how many came back, such as "Any · 9 / 11", and "2 left at the gig" or "1 to
+maintenance". Sending to maintenance works offline and is sent later; marking missing
+doesn't. If marking missing fails, you see "Could not mark them missing. Try again, or
+leave them at the gig.", and nothing else on that line is marked back.
+
+### Finishing
+
 When you're done, tap **Finish unload**. It lists what's still out. Admins and
 Managers can tick **Missing** for anything that isn't coming back. Tap **Done**:
 everything else stays at the gig as **Not Returned**. You'll find it on the gig's
