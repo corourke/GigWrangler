@@ -224,7 +224,7 @@ describe('KitDetailScreen: "any" lines (#184)', () => {
     ] as any)
     render(<KitDetailScreen {...mockProps} />)
     const structure = await screen.findByText('Kit Structure')
-    const card = structure.closest('div.p-6') as HTMLElement
+    const card = structure.closest('[data-slot="card"]') as HTMLElement
     await waitFor(() => expect(card).toHaveTextContent('Any2 ×QSC K12.2of 3 owned'))
     expect(card).not.toHaveTextContent('Unknown Kit')
     // 7 flattened pieces from the assets, plus 2; value 2×150 + 5×20 + 2×1100.
@@ -285,5 +285,17 @@ describe('KitDetailScreen: labelled toggle (A19)', () => {
     const card = await screen.findByTestId('kit-tracking-card')
     expect(card).toHaveAttribute('data-kit', 'kit-1')
     expect(card).toHaveAttribute('data-container', 'false')
+  })
+})
+
+// The equipment record page layout: every card below the two boxes is a GigSection too (same title size and padding).
+describe('KitDetailScreen: the cards below the two boxes share the card style (#617)', () => {
+  it.each(['Equipment in Kit', 'Kit Structure', 'Change History'])('%s is a GigSection card with an h2 title', async (title) => {
+    render(<KitDetailScreen {...mockProps} />)
+    const heading = await screen.findByRole('heading', { level: 2, name: title })
+    expect(heading.className).toContain('text-[15px]')
+    const card = heading.closest('[data-slot="card"]') as HTMLElement
+    expect(card.className).toContain('p-4')
+    expect(card.className).toContain('gap-2.5')
   })
 })
