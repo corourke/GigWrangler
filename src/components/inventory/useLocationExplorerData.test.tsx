@@ -36,7 +36,7 @@ describe('useLocationExplorerData (A10)', () => {
     await waitFor(() => expect(hook.result.current.items).toHaveLength(1))
     await waitFor(() => expect(hook.result.current.equipmentItems.map((i) => i.id)).toEqual(['i1', 'i2']))
     await waitFor(() => expect(hook.result.current.gigs).toHaveLength(1))
-    expect(client.getQueryData(queryKeys.activeGigsWithTracking('org-1'))).toHaveLength(1)
+    expect(client.getQueryData(queryKeys.locationGigs('org-1'))).toHaveLength(1)
     expect(client.getQueryData(queryKeys.equipmentItemList('org-1'))).toHaveLength(2)
     expect(getItemsByLocation).toHaveBeenCalledWith('org-1', { location: 'Truck', status: ['In Transit'], gigId: undefined, itemId: undefined })
     expect(client.getQueryData(queryKeys.locationItems('org-1', { location: 'Truck', status: ['In Transit'], gigId: undefined, itemId: undefined }))).toHaveLength(1)

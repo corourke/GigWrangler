@@ -1,4 +1,4 @@
-import { getSupabase, listAllRecords } from './base/dataAccess';
+import { getSupabase, listAllRecords, fetchAllPages, inChunks } from './base/dataAccess';
 import { handleApiError } from '../utils/api-error-utils';
 import { SCANNING_MODES, RETURNED_STATUS } from '../config/inventoryWorkflow';
 import { getKitComponentTree, flattenToScanUnits, type KitComponentTreeNode } from './kit.service';
@@ -183,18 +183,41 @@ export const OUT_STATUSES = Array.from(new Set(SCANNING_MODES.map((m) => m.resul
 /** A unit or lot on its own and a container's own row are what a person moves; a line inside a container goes with the case, and a logical kit's own row isn't a piece. */
 const movable = (l: LocationItem) => (l.asset_id ? !l.is_container : l.is_container);
 
-/** What is still out, line by line, as Locations reads it (newest row wins across gigs, a lot by its pieces). */
-async function getOutLines(organizationId: string, gigId?: string): Promise<LocationItem[]> {
+/** A line still out at a gig: where its newest row (anywhere) puts it, at the pieces that row holds. */
+interface OutLine { gig_id: string; kit_id: string | null; asset_id: string | null; quantity: number; status: string }
+
+/**
+ * Every tracking row of the organization (or of one gig), a page at a time. PostgREST hands back at most one page, so a read that
+ * does not page silently loses rows once the history is longer than that; a page is a stable run of the newest rows first.
+ */
+async function readTrackingRows<T>(organizationId: string, select: string, narrow: (q: any) => any = (q) => q): Promise<T[]> {
+  const supabase = getSupabase();
+  return fetchAllPages<T>((from, to) => narrow((supabase.from('inventory_tracking') as any).select(select).eq('organization_id', organizationId))
+    .order('scanned_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(from, to));
+}
+
+/**
+ * What is still out, line by line, by Locations' rule (the one rule both views share): a unit's newest row anywhere, and a lot by
+ * its pieces, decides where it is; it is out if that is not In Warehouse, and it belongs to the gig of that newest row. A later
+ * return of the same unit at another gig therefore puts it home, here as in Locations. A unit or lot on its own and a case's own
+ * row are lines; a line inside a case goes with the case, and a logical kit's own row is not a piece.
+ */
+async function readOutLines(organizationId: string, gigId?: string): Promise<OutLine[]> {
   const lines = await getItemsByLocation(organizationId, { status: OUT_STATUSES, ...(gigId ? { gigId } : {}) });
-  return lines.filter(movable);
+  return lines.filter(movable).map((l) => ({
+    gig_id: l.gig_id, kit_id: l.kit_id || null, asset_id: l.asset_id ?? null, status: l.status,
+    quantity: Math.max(1, Number(l.quantity ?? 1) || 1),
+  }));
 }
 
 /** Pieces still out at each gig, any gig status (E3): Out on gigs and the Locations gig filter list the gigs it names. */
 export async function getEquipmentOutByGig(organizationId: string): Promise<Map<string, number>> {
   try {
     const out = new Map<string, number>();
-    for (const line of await getOutLines(organizationId)) {
-      out.set(line.gig_id, (out.get(line.gig_id) ?? 0) + Math.max(1, Number(line.quantity ?? 1) || 1));
+    for (const line of await readOutLines(organizationId)) {
+      out.set(line.gig_id, (out.get(line.gig_id) ?? 0) + line.quantity);
     }
     return out;
   } catch (err) {
@@ -257,17 +280,25 @@ export async function setEquipmentLines(params: {
  */
 export async function returnAllEquipmentForGig(params: { organizationId: string; gigId: string; createdBy: string }): Promise<number> {
   try {
-    const lines = await getOutLines(params.organizationId, params.gigId);
+    const lines = await readOutLines(params.organizationId, params.gigId);
     const location = SCANNING_MODES.find((m) => m.resultingStatus === RETURNED_STATUS)?.locationLabel ?? null;
     return await setEquipmentLines({
-      organizationId: params.organizationId, lines: lines.map(toEquipmentLine), status: RETURNED_STATUS, location, createdBy: params.createdBy,
+      organizationId: params.organizationId, lines, status: RETURNED_STATUS, location, createdBy: params.createdBy,
     });
   } catch (err) {
     return handleApiError(err, 'mark the equipment returned');
   }
 }
 
-export async function getActiveGigsWithTracking(organizationId: string): Promise<GigWithTracking[]> {
+/**
+ * The gigs Out on gigs lists, each with its kits' scans. By default only gigs that really have equipment still out (E3):
+ * whatever their status or date, and not one that is only planned. Locations' Gig filter asks for the wider list
+ * (`onlyWithEquipmentOut: false`): the usual window as well, so a gig whose equipment is all back can still be picked.
+ */
+export async function getActiveGigsWithTracking(
+  organizationId: string,
+  { onlyWithEquipmentOut = true }: { onlyWithEquipmentOut?: boolean } = {},
+): Promise<GigWithTracking[]> {
   const supabase = getSupabase();
   try {
     const now = new Date();
@@ -311,7 +342,9 @@ export async function getActiveGigsWithTracking(organizationId: string): Promise
       if (error) throw error;
       extraGigs = (data ?? []).filter((g: any) => !inWindow.has(g.id));
     }
-    const gigs = [...(windowGigs ?? []), ...extraGigs];
+    // Only gigs that really have equipment still out: one that is just planned, or whose equipment is all back, is left off
+    // (Out on gigs is where to see what is out; "Track a gig" opens the scanning panel for any gig).
+    const gigs = [...(windowGigs ?? []), ...extraGigs].filter((g: any) => !onlyWithEquipmentOut || (outByGig.get(g.id) ?? 0) > 0);
     if (gigs.length === 0) return [];
 
     const activeGigIds = gigs.map((g: any) => g.id);
@@ -372,13 +405,11 @@ export async function getActiveGigsWithTracking(organizationId: string): Promise
       }
     }
 
-    const { data: trackingRecords, error: trackingError } = await supabase
-      .from('inventory_tracking')
-      .select('id, gig_id, kit_id, asset_id, status, location, scanned_at, scanned_by, notes, created_at, scanned_by_user:users!scanned_by(first_name, last_name, email)')
-      .eq('organization_id', organizationId)
-      .in('gig_id', activeGigIds);
-
-    if (trackingError) throw trackingError;
+    const trackingRecords = await readTrackingRows<DbInventoryTracking>(
+      organizationId,
+      'id, gig_id, kit_id, asset_id, status, location, scanned_at, scanned_by, notes, created_at, scanned_by_user:users!scanned_by(first_name, last_name, email)',
+      (q) => q.in('gig_id', activeGigIds),
+    );
 
     const latestTracking = getLatestByKey((trackingRecords ?? []) as DbInventoryTracking[]);
 
@@ -503,20 +534,20 @@ export async function getItemsByLocation(
 
     // Where things are now (newest row wins, across gigs), then the filters: filtering the
     // rows first would let an older row that matches stand in for a newer one that doesn't.
-    const { data, error } = await supabase
-      .from('inventory_tracking')
-      .select('id, gig_id, kit_id, asset_id, status, location, scanned_at, quantity, scanned_by, notes, created_at, scanned_by_user:users!scanned_by(first_name, last_name, email), kit:kit_id(name, is_container, tag_number), gig:gig_id(title)')
-      .eq('organization_id', organizationId);
-    if (error) throw error;
+    const records = await readTrackingRows<any>(
+      organizationId,
+      'id, gig_id, kit_id, asset_id, status, location, scanned_at, quantity, scanned_by, notes, created_at, scanned_by_user:users!scanned_by(first_name, last_name, email), kit:kit_id(name, is_container, tag_number), gig:gig_id(title)',
+    );
 
-    const records = (data ?? []) as any[];
-
-    const { data: assets, error: assetsError } = await supabase
-      .from('assets')
-      .select('id, tag_number, serial_number, quantity, equipment_item_id, status, maintenance_location, maintenance_pending, item:equipment_items(manufacturer_model)')
-      .in('id', [...new Set(records.filter((r) => r.asset_id).map((r) => r.asset_id as string))]);
-
-    if (assetsError) throw assetsError;
+    // A page of ids at a time: a long list makes the request URL too long.
+    const assets = await inChunks([...new Set(records.filter((r) => r.asset_id).map((r) => r.asset_id as string))], async (chunk) => {
+      const { data, error: assetsError } = await supabase
+        .from('assets')
+        .select('id, tag_number, serial_number, quantity, equipment_item_id, status, maintenance_location, maintenance_pending, item:equipment_items(manufacturer_model)')
+        .in('id', chunk);
+      if (assetsError) throw assetsError;
+      return (data ?? []) as any[];
+    });
 
     const assetMap = new Map((assets ?? []).map((a: any) => [a.id, withItemFields(a)]));
     const statuses = filters.status ? [filters.status].flat() : null;
@@ -1115,19 +1146,16 @@ export async function getItemWhereabouts(organizationId: string, records: readon
 export async function getAssetTrackingSummary(
   organizationId: string
 ): Promise<Map<string, { status: string; location?: string | null; gigTitle?: string | null }>> {
-  const supabase = getSupabase();
   try {
-    const { data, error } = await supabase
-      .from('inventory_tracking')
-      .select('asset_id, gig_id, status, location, scanned_at, created_at, id, gig:gig_id(title)')
-      .eq('organization_id', organizationId)
-      .not('asset_id', 'is', null)
-      .order('scanned_at', { ascending: false });
-
-    if (error) throw error;
+    // Every row, newest first, a page at a time: the first row seen for a unit is where it is.
+    const data = await readTrackingRows<any>(
+      organizationId,
+      'asset_id, gig_id, status, location, scanned_at, created_at, id, gig:gig_id(title)',
+      (q) => q.not('asset_id', 'is', null),
+    );
 
     const map = new Map<string, { status: string; location?: string | null; gigTitle?: string | null }>();
-    for (const record of (data ?? []) as any[]) {
+    for (const record of data) {
       if (record.asset_id && !map.has(record.asset_id)) {
         // Once returned, the asset isn't actively checked out to the gig
         // that last scanned it — even though the record itself still
@@ -1170,15 +1198,12 @@ export async function getKitTrackingSummary(
 
     if (kitsError) throw kitsError;
 
-    const { data: trackingData, error: trackingError } = await supabase
-      .from('inventory_tracking')
-      .select('kit_id, asset_id, gig_id, status, location, scanned_at, created_at, id, gig:gig_id(title)')
-      .eq('organization_id', organizationId)
-      .order('scanned_at', { ascending: false });
+    const trackingData = await readTrackingRows<any>(
+      organizationId,
+      'kit_id, asset_id, gig_id, status, location, scanned_at, created_at, id, gig:gig_id(title)',
+    );
 
-    if (trackingError) throw trackingError;
-
-    const latestRecords = getLatestByKey((trackingData ?? []) as DbInventoryTracking[]);
+    const latestRecords = getLatestByKey(trackingData as DbInventoryTracking[]);
 
     const map = new Map<string, KitTrackingSummary>();
 

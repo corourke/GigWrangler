@@ -59,8 +59,9 @@ Use the filters at the top to narrow the list:
   lists the same places under **Where they are**.
 - **Location:** one place, such as "Truck".
 - **Gig:** equipment whose current record is from that gig. Equipment that has since
-  moved on to another gig isn't listed. Older and cancelled gigs that still have
-  equipment out are offered too, a cancelled one as "*gig* (Cancelled)".
+  moved on to another gig isn't listed. Besides the current gigs (including one you've
+  just unloaded), older and cancelled gigs that still have equipment out are offered
+  too, a cancelled one as "*gig* (Cancelled)".
 - **Status Filter:** select a status to hide or show it. All four are on to start with.
 
 The filters look at where things are now, not at older records. If nothing matches,
