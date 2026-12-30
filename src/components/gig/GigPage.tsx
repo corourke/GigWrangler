@@ -22,6 +22,7 @@ import GigFinancialsSection from './GigFinancialsSection';
 import GigKitAssignmentsSection from './GigKitAssignmentsSection';
 import EquipmentNeededTable from './EquipmentNeededTable';
 import NotReturnedSection from './NotReturnedSection';
+import GigEquipmentLocationSection from './GigEquipmentLocationSection';
 import GigParticipantsSection from './GigParticipantsSection';
 import GigStaffSlotsSection from './GigStaffSlotsSection';
 import GigEquipmentTable from './view/GigEquipmentTable';
@@ -478,19 +479,23 @@ export default function GigPage({
 
           <TabsContent value="equipment" className="mt-0">
             {editing && !inactiveHere ? (
-              <GigKitAssignmentsSection
-                gigId={gigId}
-                currentOrganizationId={organization.id}
-                gigStart={gig.start}
-                gigEnd={gig.end}
-                gigTimezone={gig.timezone}
-                gigAllDay={isGigAllDay(gig)}
-              />
+              <div className="space-y-4">
+                <GigKitAssignmentsSection
+                  gigId={gigId}
+                  currentOrganizationId={organization.id}
+                  gigStart={gig.start}
+                  gigEnd={gig.end}
+                  gigTimezone={gig.timezone}
+                  gigAllDay={isGigAllDay(gig)}
+                />
+                <GigEquipmentLocationSection organizationId={organization.id} userId={user.id} gigId={gigId} gigTitle={gig.title} canEdit={canEdit} />
+              </div>
             ) : (
               <div className="space-y-4">
                 {editing && <p className="text-sm text-muted-foreground">{inactiveStaffEquipmentText(organization.name)}</p>}
                 <GigEquipmentTable gigId={gigId} organizationId={organization.id} showAmounts={canEdit} />
                 <EquipmentNeededTable gigId={gigId} gigStart={gig.start} gigEnd={gig.end} gigTimezone={gig.timezone} gigAllDay={isGigAllDay(gig)} organizationId={organization.id} />
+                <GigEquipmentLocationSection organizationId={organization.id} userId={user.id} gigId={gigId} gigTitle={gig.title} canEdit={canEdit && !inactiveHere} />
                 <NotReturnedSection organizationId={organization.id} gigId={gigId} gigEnd={gig.end} canEdit={canEdit} />
                 {/* The packing list moved here from Equipment › Inventory › Reports (#39). */}
                 <GigSection title="Packing list">

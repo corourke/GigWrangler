@@ -411,7 +411,7 @@ describe('LocationExplorer', () => {
       render(<LocationExplorer {...mockPropsAdmin} />);
       await screen.findByText('2 of 10');
       const row = screen.getByText('2 of 10').closest('tr')!;
-      fireEvent.click(row.querySelector('button')!);
+      fireEvent.click(row.querySelector('button[aria-label="Override tracking"]')!);
       expect(await screen.findByLabelText('How many to move')).toHaveValue(2);
       expect(screen.getByText('of the 2 at Summer Festival (Stage Left)')).toBeInTheDocument();
     });

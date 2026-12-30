@@ -29,7 +29,7 @@ beforeEach(() => {
 describe('GigEquipmentLocationSection (E2: the gig’s Equipment tab)', () => {
   it('lists each kit with where its pieces are, and "Not tracked" for what was never scanned', async () => {
     setup();
-    expect(await screen.findByRole('heading', { name: 'Equipment locations' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Equipment locations/ })).toBeInTheDocument();
     expect(screen.getByText('FOH Rack')).toBeInTheDocument();
     expect(screen.getByText('Road Case')).toBeInTheDocument();
     expect(screen.getByText(/Checked Out @ Dock/)).toBeInTheDocument();
@@ -58,13 +58,13 @@ describe('GigEquipmentLocationSection (E2: the gig’s Equipment tab)', () => {
   it('is for Admins and Managers only: nothing shows for anyone else', async () => {
     setup(false);
     await waitFor(() => expect(getGigEquipmentLines).not.toHaveBeenCalled());
-    expect(screen.queryByRole('heading', { name: 'Equipment locations' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Equipment locations/ })).not.toBeInTheDocument();
   });
 
   it('shows nothing for a gig with no equipment', async () => {
     (getGigEquipmentLines as any).mockResolvedValue([]);
     setup();
     await waitFor(() => expect(getGigEquipmentLines).toHaveBeenCalled());
-    expect(screen.queryByRole('heading', { name: 'Equipment locations' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Equipment locations/ })).not.toBeInTheDocument();
   });
 });

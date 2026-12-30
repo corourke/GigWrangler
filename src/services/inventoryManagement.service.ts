@@ -6,6 +6,7 @@ import type { DbInventoryTracking } from '../utils/supabase/types';
 import { isRetired, recordKind, withItemFields, withAssetItem, type ItemRecord } from '../utils/equipmentItems';
 import { bucketsAt, currentRows, lotNow, lotPieces, whereabouts, type TrackingRow } from '../utils/locations';
 import { LOOSE_ITEMS_CARD, looseKitLabel } from '../utils/gigLooseKits';
+import { toEquipmentLine } from '../utils/equipmentLine';
 
 export interface GigWithTracking {
   id: string;
@@ -179,13 +180,13 @@ function formatUserName(user: { first_name?: string; last_name?: string; email?:
 /** The statuses that mean equipment is out: every scanning status but the one that means back in the warehouse. */
 export const OUT_STATUSES = Array.from(new Set(SCANNING_MODES.map((m) => m.resultingStatus))).filter((st) => st !== RETURNED_STATUS);
 
-/**
- * What is still out, line by line, as Locations reads it (newest row wins across gigs, a lot by its pieces): a unit or lot on its
- * own, and a container's own row. A line inside a container goes with the case; a logical kit's own row isn't a piece.
- */
+/** A unit or lot on its own and a container's own row are what a person moves; a line inside a container goes with the case, and a logical kit's own row isn't a piece. */
+const movable = (l: LocationItem) => (l.asset_id ? !l.is_container : l.is_container);
+
+/** What is still out, line by line, as Locations reads it (newest row wins across gigs, a lot by its pieces). */
 async function getOutLines(organizationId: string, gigId?: string): Promise<LocationItem[]> {
   const lines = await getItemsByLocation(organizationId, { status: OUT_STATUSES, ...(gigId ? { gigId } : {}) });
-  return lines.filter((l) => (l.asset_id ? !l.is_container : l.is_container));
+  return lines.filter(movable);
 }
 
 /** Pieces still out at each gig, any gig status (E3): Out on gigs and the Locations gig filter list the gigs it names. */
@@ -201,26 +202,129 @@ export async function getEquipmentOutByGig(organizationId: string): Promise<Map<
   }
 }
 
+/** A line of equipment at a gig that a person can set the status and location of (E2). */
+export interface EquipmentLine {
+  gig_id: string;
+  gig_title: string | null;
+  kit_id: string | null;
+  kit_name: string | null;
+  is_container: boolean;
+  asset_id: string | null;
+  name: string;
+  tag_number: string | null;
+  /** The pieces this line stands for at the gig. */
+  quantity: number;
+  /** A lot's size ("4 of 10"); null for a unit, a case or an untouched kit. */
+  lot_of: number | null;
+  /** Null: never scanned or set at this gig. */
+  status: string | null;
+  location: string | null;
+}
+
+/**
+ * Set the status and location of lines at their gigs (E2: a kit, everything at a gig, or lines picked in Locations; also Mark
+ * all returned). One new row per line, at the gig, kit and record it is for and the pieces it has there: a lot's other
+ * pieces, at other places, are not touched. Returns the pieces set.
+ */
+export async function setEquipmentLines(params: {
+  organizationId: string;
+  lines: Pick<EquipmentLine, 'gig_id' | 'kit_id' | 'asset_id' | 'quantity'>[];
+  status: string;
+  location?: string | null;
+  notes?: string | null;
+  createdBy: string;
+}): Promise<number> {
+  if (params.lines.length === 0) return 0;
+  const supabase = getSupabase();
+  try {
+    const now = new Date().toISOString();
+    const rows = params.lines.map((l) => ({
+      organization_id: params.organizationId, gig_id: l.gig_id, kit_id: l.kit_id || null, asset_id: l.asset_id ?? null,
+      status: params.status, location: params.location || null, notes: params.notes || null, scanned_at: now,
+      scanned_by: params.createdBy, quantity: Math.max(1, Math.floor(Number(l.quantity)) || 1),
+    }));
+    const { error } = await (supabase.from('inventory_tracking') as any).insert(rows);
+    if (error) throw error;
+    return rows.reduce((n, r) => n + r.quantity, 0);
+  } catch (err) {
+    return handleApiError(err, 'set the equipment’s location');
+  }
+}
+
+/**
+ * Everything at a gig that can be set (E2): its tracked lines, and the units, lots and cases of its assigned kits that were
+ * never scanned there (as "Not tracked", at the pieces the kit holds). A case's contents go with the case.
+ */
+export async function getGigEquipmentLines(organizationId: string, gigId: string): Promise<EquipmentLine[]> {
+  const supabase = getSupabase();
+  try {
+    const [tracked, gigRes, assignRes] = await Promise.all([
+      getItemsByLocation(organizationId, { gigId }),
+      (supabase.from('gigs') as any).select('title').eq('id', gigId).single(),
+      // includes gig-loose kits: the gig's own loose items are equipment at the gig
+      (supabase.from('gig_kit_assignments') as any)
+        .select('kit_id, kit:kits!inner(id, name, is_container, loose_for_gig_id)').eq('gig_id', gigId),
+    ]);
+    if (assignRes.error) throw assignRes.error;
+    const title: string | null = gigRes.data?.title ?? null;
+    const kits = ((assignRes.data ?? []) as { kit_id: string; kit: { id: string; name: string; is_container: boolean; loose_for_gig_id: string | null } }[])
+      .map((a) => ({ id: a.kit_id, name: a.kit.loose_for_gig_id ? looseKitLabel(title ?? '') : a.kit.name, is_container: a.kit.is_container }));
+    const kitName = new Map(kits.map((k) => [k.id, k.name]));
+
+    const lines: EquipmentLine[] = tracked.filter(movable).map((t) => {
+      const line = toEquipmentLine(t);
+      return line.kit_id && kitName.has(line.kit_id) ? { ...line, kit_name: kitName.get(line.kit_id)!, name: line.asset_id ? line.name : kitName.get(line.kit_id)! } : line;
+    });
+    const has = (kitId: string, assetId: string | null) => lines.some((l) => l.kit_id === kitId && l.asset_id === assetId);
+
+    const looseIds = kits.filter((k) => !k.is_container).map((k) => k.id);
+    const cache: any[] = [];
+    if (looseIds.length > 0) {
+      const { data, error } = await (supabase.from('kit_flattened_cache') as any)
+        .select('kit_id, asset_id, total_quantity, asset:assets(id, tag_number, status, retired_on, quantity, item:equipment_items(manufacturer_model))')
+        .in('kit_id', looseIds);
+      if (error) throw error;
+      cache.push(...(data ?? []));
+    }
+
+    for (const kit of kits) {
+      if (kit.is_container) {
+        if (!has(kit.id, null)) {
+          lines.push({ gig_id: gigId, gig_title: title, kit_id: kit.id, kit_name: kit.name, is_container: true, asset_id: null, name: kit.name,
+            tag_number: null, quantity: 1, lot_of: null, status: null, location: null });
+        }
+        continue;
+      }
+      for (const row of cache.filter((c) => c.kit_id === kit.id)) {
+        const asset = row.asset;
+        if (!asset || isRetired(asset) || has(kit.id, row.asset_id)) continue;
+        const lot = recordKind({ ...asset, quantity: asset.quantity }) === 'lot';
+        lines.push({ gig_id: gigId, gig_title: title, kit_id: kit.id, kit_name: kit.name, is_container: false, asset_id: row.asset_id,
+          name: asset.item?.manufacturer_model ?? 'Item', tag_number: asset.tag_number ?? null,
+          quantity: Math.max(1, Number(row.total_quantity ?? 1) || 1), lot_of: lot ? Number(asset.quantity ?? 1) : null, status: null, location: null });
+      }
+    }
+
+    // The gig's kits in the order they are assigned, then anything tracked under another; each kit's lines by name.
+    const order = new Map(kits.map((k, i) => [k.id, i]));
+    return lines.sort((a, b) => (order.get(a.kit_id ?? '') ?? 999) - (order.get(b.kit_id ?? '') ?? 999)
+      || (a.is_container === b.is_container ? a.name.localeCompare(b.name) : a.is_container ? -1 : 1));
+  } catch (err) {
+    return handleApiError(err, 'get the gig’s equipment');
+  }
+}
+
 /**
  * Mark everything still out at a gig as back in the warehouse (Out on gigs: Mark all returned): one return row per line, at
  * the pieces that line has there, as a return scan writes it. Returns how many pieces were marked.
  */
 export async function returnAllEquipmentForGig(params: { organizationId: string; gigId: string; createdBy: string }): Promise<number> {
-  const supabase = getSupabase();
   try {
-    const { organizationId, gigId, createdBy } = params;
-    const lines = await getOutLines(organizationId, gigId);
-    if (lines.length === 0) return 0;
-    const now = new Date().toISOString();
+    const lines = await getOutLines(params.organizationId, params.gigId);
     const location = SCANNING_MODES.find((m) => m.resultingStatus === RETURNED_STATUS)?.locationLabel ?? null;
-    const rows = lines.map((l) => ({
-      organization_id: organizationId, gig_id: gigId, kit_id: l.kit_id || null, asset_id: l.asset_id ?? null,
-      status: RETURNED_STATUS, location, notes: null, scanned_at: now, scanned_by: createdBy,
-      quantity: Math.max(1, Number(l.quantity ?? 1) || 1),
-    }));
-    const { error } = await (supabase.from('inventory_tracking') as any).insert(rows);
-    if (error) throw error;
-    return rows.reduce((n, r) => n + r.quantity, 0);
+    return await setEquipmentLines({
+      organizationId: params.organizationId, lines: lines.map(toEquipmentLine), status: RETURNED_STATUS, location, createdBy: params.createdBy,
+    });
   } catch (err) {
     return handleApiError(err, 'mark the equipment returned');
   }

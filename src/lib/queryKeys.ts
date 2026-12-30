@@ -205,6 +205,8 @@ export const queryKeys = {
   itemWhereabouts: (itemId: string, orgId: string) => ['assets', orgId, 'item', itemId, 'whereabouts'] as const,
   reportGigs: (orgId: string, showAll: boolean) => ['gigs', orgId, 'reportPicker', { showAll }] as const,
   activeGigsWithTracking: (orgId: string) => ['gigs', orgId, 'activeWithTracking'] as const,
+  /** A gig's equipment lines, for setting where they are: under the organization's equipment keys, so a tracking change refreshes it. */
+  gigEquipmentLines: (gigId: string, orgId: string) => ['assets', orgId, 'gigLines', gigId] as const,
   gigReturns: (gigId: string, orgId: string) => ['gig', gigId, 'returns', orgId] as const,
   gigPackingList: (gigId: string, orgId: string) => ['gig', gigId, 'packingList', orgId] as const,
 
