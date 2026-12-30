@@ -156,6 +156,17 @@ The cards across the top count everything in the kit, through every nested kit:
 
 ![The Main PA: 4 Top / 2 Sub kit page: Edit, Duplicate and Delete, the Lines, Pieces, Pieces to check off, Total Value and Rental Value cards, Equipment in Kit and Kit Structure](../../../assets/screenshots/equipment/kits-kit-page.png)
 
+### Tracking
+
+The **Tracking** card shows where the kit is, for everyone who can open the page:
+
+- **Now**: the kit's status and location, "at" the gig it's out for, and "Last scanned" with the date and time. A kit never scanned reads "Not tracked yet". A kit back in the warehouse is at no gig.
+- **Where its pieces are** (not for a case, which travels as one): each unit and lot in the kit with its latest status, location and gig, "Not tracked" if it's never been scanned, and **Not with the kit** when it was last scanned with another kit.
+- **Gigs**: the kit's upcoming gigs, each with where the kit is for it, such as "On Site @ Stage", or "Not scanned for this gig".
+- **History**: the kit's scans, newest first: when, what ("Whole kit", or a unit or lot), the status and location, the gig, who and any notes. The latest 10 show; **Show all 24** shows the rest.
+
+![A kit page's Tracking card: the kit's current status and location, where its pieces are, its upcoming gigs and its scan history](../../../assets/screenshots/equipment/kits-tracking.png)
+
 ### Equipment in Kit
 
 **Equipment in Kit** lists every unit, lot and item in the kit and everything nested in it, with **Quantity**, **Unit Value** and **Total Value**. If two nested kits ask for the same thing, it's one row with the total. A specific unit shows its serial number in **Serial Number**, and an "any" line shows **Any**.

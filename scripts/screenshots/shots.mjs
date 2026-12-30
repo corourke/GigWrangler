@@ -882,6 +882,37 @@ export const shots = [
       return { x: 0, y: 56, width: 1200, height: t.y + t.height + 36 - 56 };
     },
   },
+  // #595: the kit page's Tracking card (the Full Band package is out at Harvest Gala in the demo data).
+  {
+    id: 'equipment/kits-tracking',
+    page: 'equipment/kits.md',
+    user: 'admin',
+    sources: ['src/components/KitDetailScreen.tsx'],
+    viewport: { width: 1200, height: 2400 },
+    prepare: async (page, ctx) => {
+      await page.goto(`${ctx.base}/kits/de000000-0000-4000-8000-000500000004`);
+      await page.getByText('Where its pieces are', { exact: true }).waitFor();
+      await page.waitForTimeout(1500);
+    },
+    target: (page) => cardOf(page, 'Tracking'),
+    pad: 8,
+  },
+  // #589: Items filtered to units and lots not in a kit, with the Kits column.
+  {
+    id: 'equipment/overview-items-not-in-a-kit',
+    page: 'equipment/overview.md',
+    user: 'admin',
+    sources: ['src/components/AssetListScreen.tsx'],
+    viewport: { width: 1200, height: 1100 },
+    prepare: async (page, ctx) => {
+      await page.goto(`${ctx.base}/equipment`);
+      await page.getByRole('tab', { name: 'Items' }).click();
+      await page.getByRole('button', { name: 'Not in a kit (or only partly)' }).click();
+      await page.getByText('Kits', { exact: true }).first().waitFor();
+      await page.waitForTimeout(1500);
+    },
+    clip: async () => ({ x: 0, y: 94, width: 1200, height: 800 }),
+  },
   {
     id: 'equipment/kits-kit-page',
     page: 'equipment/kits.md',
