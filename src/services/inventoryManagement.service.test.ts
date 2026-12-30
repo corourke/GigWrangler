@@ -14,6 +14,7 @@ vi.mock('../config/inventoryWorkflow', () => ({
     { id: 'unload', label: 'Unload', resultingStatus: 'In Warehouse', description: '', locationLabel: 'Warehouse' },
   ],
   RETURNED_STATUS: 'In Warehouse',
+  NOT_RETURNED_STATUS: 'Not Returned',
 }));
 
 function makeQueryChain(result: { data: any; error: any }) {
@@ -1844,10 +1845,13 @@ describe('inventoryManagement.service', () => {
       { id: 'u1', manufacturer_model: 'Amp', tag_number: 'A-1', serial_number: null, quantity: 1, status: 'Active' },
       { id: 'u2', manufacturer_model: 'Amp', tag_number: 'A-2', serial_number: null, quantity: 1, status: 'Active' },
       { id: 'lot', manufacturer_model: 'Cable', tag_number: null, serial_number: null, quantity: 10, status: 'Active' },
+      { id: 'lot2', manufacturer_model: 'Tape', tag_number: null, serial_number: null, quantity: 6, status: 'Active' },
     ];
     const rows = [
       tracked('r1', 'gig-cancelled', 'u1', 'Checked Out', '2026-10-01T10:00:00Z'),
       tracked('r2', 'gig-cancelled', 'lot', 'On Site', '2026-10-01T10:00:00Z', 4),
+      // Two left at the gig on Unload: still out, and flagged on purpose.
+      tracked('r5', 'gig-cancelled', 'lot2', 'Not Returned', '2026-10-01T10:00:00Z', 2),
       tracked('r3', 'gig-done', 'u2', 'Checked Out', '2026-10-01T10:00:00Z'),
       tracked('r4', 'gig-done', 'u2', 'In Warehouse', '2026-10-02T10:00:00Z'),
     ];
@@ -1862,11 +1866,11 @@ describe('inventoryManagement.service', () => {
       });
     };
 
-    it('counts the pieces still out for each gig: a lot by its pieces, nothing that came back', async () => {
+    it('counts the pieces still out for each gig: a lot by its pieces, pieces left at the gig as Not Returned too, nothing that came back', async () => {
       const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
       mockTables();
       const out = await getEquipmentOutByGig('org-1');
-      expect(Object.fromEntries(out)).toEqual({ 'gig-cancelled': 5 });
+      expect(Object.fromEntries(out)).toEqual({ 'gig-cancelled': { out: 7, notReturned: 2 } });
     });
 
     it('lists a cancelled gig with equipment out beside the gigs in the usual window, and says which is which', async () => {
@@ -1876,9 +1880,9 @@ describe('inventoryManagement.service', () => {
         [{ id: 'gig-cancelled', title: 'Old Fair', start: '2026-05-01T00:00:00Z', end: '2026-05-01T04:00:00Z', status: 'Cancelled' }],
       ]);
       const result = await getActiveGigsWithTracking('org-1');
-      expect(result.map((g) => [g.id, g.status, g.in_window, g.out_count])).toEqual([
-        ['gig-window', 'Booked', true, 0],
-        ['gig-cancelled', 'Cancelled', false, 5],
+      expect(result.map((g) => [g.id, g.status, g.in_window, g.out_count, g.not_returned_count])).toEqual([
+        ['gig-window', 'Booked', true, 0, 0],
+        ['gig-cancelled', 'Cancelled', false, 7, 2],
       ]);
     });
 
@@ -1904,7 +1908,7 @@ describe('inventoryManagement.service', () => {
       expect(result[0].in_window).toBe(true);
     });
 
-    it('marks everything out at a gig as returned to the warehouse, each line at the pieces it has', async () => {
+    it('marks what is out at a gig as returned to the warehouse, each line at the pieces it has, and skips what was left at the gig as Not Returned', async () => {
       const { returnAllEquipmentForGig } = await import('./inventoryManagement.service');
       const write = makeQueryChain({ data: null, error: null });
       let trackingCalls = 0;
@@ -1917,6 +1921,7 @@ describe('inventoryManagement.service', () => {
       expect(count).toBe(5);
       const written = write.insert.mock.calls[0][0] as any[];
       expect(written).toHaveLength(2);
+      expect(written.map((w) => w.asset_id)).not.toContain('lot2');
       expect(written).toEqual(expect.arrayContaining([
         expect.objectContaining({ gig_id: 'gig-cancelled', asset_id: 'u1', status: 'In Warehouse', location: 'Warehouse', quantity: 1, scanned_by: 'user-1', organization_id: 'org-1' }),
         expect.objectContaining({ gig_id: 'gig-cancelled', asset_id: 'lot', status: 'In Warehouse', location: 'Warehouse', quantity: 4 }),

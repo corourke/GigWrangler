@@ -306,7 +306,7 @@ describe('InventorySummaryDashboard', () => {
   describe('equipment still out, by gig (E3)', () => {
     const outGig = (over: Record<string, unknown> = {}) => ({
       ...mockGig, id: 'gig-old', title: 'Old Fair', start: '2026-03-01T08:00:00Z', end: '2026-03-02T22:00:00Z', status: 'Cancelled',
-      in_window: false, out_count: 5, kit_assignments: [], ...over,
+      in_window: false, out_count: 5, not_returned_count: 0, kit_assignments: [], ...over,
     });
     const windowGig = { ...mockGig, in_window: true, out_count: 0 };
 
@@ -374,6 +374,22 @@ describe('InventorySummaryDashboard', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Mark returned' }));
       await waitFor(() => expect(returnAllEquipmentForGig).toHaveBeenCalledWith({ organizationId: 'org-1', gigId: 'gig-old', createdBy: 'user-1' }));
       expect(toast.success).toHaveBeenCalledWith('Marked 5 pieces returned');
+    });
+
+    it('says how many left at the gig as Not Returned are not included, and counts them as still out', async () => {
+      (getActiveGigsWithTracking as any).mockResolvedValue([outGig({ out_count: 7, not_returned_count: 2 })]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      expect(await screen.findByText('7 pieces still out')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Mark all returned for Old Fair' }));
+      expect(await screen.findByText('Mark 5 pieces returned to Warehouse?')).toBeInTheDocument();
+      expect(screen.getByText('2 left at the gig as Not Returned are not included. They stay in the gig’s Not returned section.')).toBeInTheDocument();
+    });
+
+    it('has no Mark all returned when everything out was left at the gig on purpose', async () => {
+      (getActiveGigsWithTracking as any).mockResolvedValue([outGig({ out_count: 2, not_returned_count: 2 })]);
+      render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+      expect(await screen.findByText('2 pieces still out')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Mark all returned/ })).not.toBeInTheDocument();
     });
 
     it('Cancel leaves everything as it is', async () => {

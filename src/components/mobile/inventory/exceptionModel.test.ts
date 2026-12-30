@@ -1,0 +1,128 @@
+import { describe, it, expect } from 'vitest';
+import { RETURNED_STATUS, NOT_RETURNED_STATUS } from '../../../config/inventoryWorkflow';
+import { outCandidates, allocate, adjustSplit, planRecords, anySlotNotes, type ExceptionCandidate } from './exceptionModel';
+
+const lot = (id: string, out: number, createdAt = '2026-01-01T00:00:00Z'): ExceptionCandidate => ({ id, label: `lot ${id}`, out, isLot: true, createdAt });
+const unit = (id: string, createdAt = '2026-01-01T00:00:00Z'): ExceptionCandidate => ({ id, label: `unit ${id}`, out: 1, isLot: false, createdAt });
+
+describe('outCandidates: what is still out under a line', () => {
+  const row = (asset_id: string, status: string, quantity: number) => ({ gig_id: 'g', kit_id: 'k', asset_id, status, quantity, scanned_at: '2026-10-01T10:00:00Z', scanned_by: 'u' });
+  const list = (tracking: any[]) => ({ tracking });
+  const records = [{ id: 'a', quantity: 11 }, { id: 'b', quantity: 1, tag_number: 'T-1' }, { id: 'c', quantity: 5 }];
+
+  it('lists each record whose newest row under the kit is out, with the pieces that row holds', () => {
+    const c = outCandidates(list([row('a', 'On Site', 8), row('b', 'Checked Out', 1)]), 'k', records);
+    expect(c.map((x) => [x.id, x.out, x.isLot])).toEqual([['a', 8, true], ['b', 1, false]]);
+  });
+
+  it('leaves out a record already back, one left at the gig, and one never scanned', () => {
+    const c = outCandidates(list([row('a', RETURNED_STATUS, 8), row('b', NOT_RETURNED_STATUS, 1)]), 'k', records);
+    expect(c).toEqual([]);
+  });
+
+  it('names a tagged unit by its tag', () => {
+    const c = outCandidates(list([row('b', 'On Site', 1)]), 'k', [{ id: 'b', quantity: 1, tag_number: 'T-1' }], 'DI box');
+    expect(c[0].label).toBe('DI box (T-1)');
+  });
+
+  it('only reads rows under that kit', () => {
+    expect(outCandidates(list([{ ...row('a', 'On Site', 8), kit_id: 'other' }]), 'k', records)).toEqual([]);
+  });
+});
+
+describe('allocate: which records the problem pieces come from', () => {
+  it('one record has no choice to make', () => {
+    expect(allocate([lot('a', 11)], { missing: 1, maintenance: 0, left: 0 })).toEqual({ a: { missing: 1, maintenance: 0, left: 0 } });
+  });
+
+  it('takes from the record with the most pieces out first, oldest first on a tie', () => {
+    const c = [lot('small', 3), lot('big-new', 8, '2026-03-01T00:00:00Z'), lot('big-old', 8, '2026-02-01T00:00:00Z')];
+    expect(allocate(c, { missing: 10, maintenance: 0, left: 0 })).toEqual({
+      'big-old': { missing: 8, maintenance: 0, left: 0 },
+      'big-new': { missing: 2, maintenance: 0, left: 0 },
+      small: { missing: 0, maintenance: 0, left: 0 },
+    });
+  });
+
+  it('prefers whole units when the count fits them, rather than splitting a lot', () => {
+    const c = [lot('cables', 10), unit('u-new', '2026-05-01T00:00:00Z'), unit('u-old', '2026-02-01T00:00:00Z')];
+    expect(allocate(c, { missing: 2, maintenance: 0, left: 0 })).toEqual({
+      'u-old': { missing: 1, maintenance: 0, left: 0 },
+      'u-new': { missing: 1, maintenance: 0, left: 0 },
+      cables: { missing: 0, maintenance: 0, left: 0 },
+    });
+  });
+
+  it('uses the lot once there are more pieces than units', () => {
+    const c = [lot('cables', 10), unit('u1')];
+    expect(allocate(c, { missing: 3, maintenance: 0, left: 0 })).toEqual({
+      cables: { missing: 3, maintenance: 0, left: 0 },
+      u1: { missing: 0, maintenance: 0, left: 0 },
+    });
+  });
+
+  it('never gives a record more than it has out, across missing, maintenance and left together', () => {
+    const c = [lot('a', 4), lot('b', 3)];
+    const a = allocate(c, { missing: 3, maintenance: 2, left: 2 });
+    for (const x of c) expect(a[x.id].missing + a[x.id].maintenance + a[x.id].left).toBeLessThanOrEqual(x.out);
+    expect(Object.values(a).reduce((n, v) => n + v.missing, 0)).toBe(3);
+    expect(Object.values(a).reduce((n, v) => n + v.maintenance, 0)).toBe(2);
+    expect(Object.values(a).reduce((n, v) => n + v.left, 0)).toBe(2);
+  });
+});
+
+describe('adjustSplit: the steppers always add up to what is out', () => {
+  const start = { missing: 0, maintenance: 0, back: 11 };
+
+  it('missing takes from Back home', () => {
+    expect(adjustSplit(start, 'missing', 1, 11)).toEqual({ missing: 1, maintenance: 0, back: 10 });
+  });
+  it('maintenance takes from Back home too, keeping missing', () => {
+    expect(adjustSplit({ missing: 1, maintenance: 0, back: 10 }, 'maintenance', 1, 11)).toEqual({ missing: 1, maintenance: 1, back: 9 });
+  });
+  it('lowering Back home leaves the difference at the gig', () => {
+    const s = adjustSplit(start, 'back', 8, 11);
+    expect(s).toEqual({ missing: 0, maintenance: 0, back: 8 });
+    expect(11 - s.missing - s.maintenance - s.back).toBe(3);
+  });
+  it('Back home can not be raised past what the others leave', () => {
+    expect(adjustSplit({ missing: 2, maintenance: 1, back: 5 }, 'back', 20, 11).back).toBe(8);
+  });
+  it('a count can not go below zero or above what is out', () => {
+    expect(adjustSplit(start, 'missing', -3, 11).missing).toBe(0);
+    expect(adjustSplit(start, 'missing', 99, 11)).toEqual({ missing: 11, maintenance: 0, back: 0 });
+  });
+  it('raising missing keeps the pieces already left at the gig left', () => {
+    const s = adjustSplit({ missing: 0, maintenance: 0, back: 8 }, 'missing', 1, 11);
+    expect(s).toEqual({ missing: 1, maintenance: 0, back: 8 });
+    expect(11 - s.missing - s.maintenance - s.back).toBe(2);
+  });
+});
+
+describe('planRecords: what to write for each record', () => {
+  it('gives each record its missing, maintenance and left, and the rest back', () => {
+    const c = [lot('a', 8), lot('b', 3)];
+    const plan = planRecords(c, { a: { missing: 1, maintenance: 0, left: 2 }, b: { missing: 0, maintenance: 1, left: 0 } });
+    expect(plan).toEqual([
+      { id: 'a', out: 8, missing: 1, maintenance: 0, left: 2, back: 5 },
+      { id: 'b', out: 3, missing: 0, maintenance: 1, left: 0, back: 2 },
+    ]);
+  });
+});
+
+describe('anySlotNotes: a line already handled says so', () => {
+  const row = (asset_id: string, status: string, quantity: number) => ({ gig_id: 'g', kit_id: 'k', asset_id, status, quantity, scanned_at: '2026-10-01T10:00:00Z', scanned_by: 'u' });
+
+  it('counts the pieces left at the gig and those flagged for maintenance', () => {
+    const list = {
+      tracking: [row('a', NOT_RETURNED_STATUS, 2), row('b', RETURNED_STATUS, 3)],
+      item_records: { item: [{ id: 'a', quantity: 11, maintenance_pending: true, maintenance_pending_quantity: 1 }, { id: 'b', quantity: 3 }] },
+    };
+    expect(anySlotNotes(list, { kit_id: 'k', item_id: 'item', item_name: 'XLR', quantity: 11 })).toEqual({ left: 2, maintenance: 1 });
+  });
+
+  it('is empty for an untouched line', () => {
+    const list = { tracking: [row('a', 'On Site', 11)], item_records: { item: [{ id: 'a', quantity: 11 }] } };
+    expect(anySlotNotes(list, { kit_id: 'k', item_id: 'item', item_name: 'XLR', quantity: 11 })).toEqual({ left: 0, maintenance: 0 });
+  });
+});
