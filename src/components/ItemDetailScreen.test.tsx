@@ -139,13 +139,90 @@ describe('ItemDetailScreen (#182)', () => {
     expect(props.onViewAsset).toHaveBeenCalledWith('k12-1')
   })
 
-  it('shows the kits that use the item, both kinds of line', async () => {
+  // #616: the kits are a column of the units and lots table, not a card of their own.
+  it('shows the kits in a Used in kits column of the units and lots, not in a card of their own', async () => {
     render(<ItemDetailScreen {...props} />)
-    const kits = (await screen.findByRole('heading', { name: /^Used in kits/ })).closest('[data-slot="card"]') as HTMLElement
-    expect(await within(kits).findByText('Main PA: K12.2 Pair')).toBeInTheDocument()
-    expect(within(kits).getByText('2 × any')).toBeInTheDocument()
-    expect(within(kits).getByText('Monitor Pair, Side Fill')).toBeInTheDocument()
-    expect(within(kits).getByText('DSL-0105')).toBeInTheDocument()
+    const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
+    expect(within(units).getByRole('columnheader', { name: 'Used in kits' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Used in kits/ })).not.toBeInTheDocument()
+    // The named unit: its kit is a link.
+    const named = (await within(units).findByText('DSL-0105')).closest('tr') as HTMLElement
+    expect(within(named).getByRole('button', { name: 'Monitor Pair, Side Fill' })).toBeInTheDocument()
+    // "2 × any" reaches the two oldest units, marked (any) with its note.
+    const first = within(units).getByText('DSL-0101').closest('tr') as HTMLElement
+    expect(within(first).getByRole('button', { name: 'Main PA: K12.2 Pair' })).toBeInTheDocument()
+    const note = within(first).getByText('(any)')
+    expect(note).toHaveAttribute('title', 'Counted by item, not tied to this unit or lot')
+    // A unit in no kit has a dash.
+    const none = within(units).getByText('DSL-0103').closest('tr') as HTMLElement
+    expect(within(none).queryByRole('button', { name: /Main PA|Monitor/ })).not.toBeInTheDocument()
+  })
+
+  it('a kit link opens the kit and does not open the unit', async () => {
+    const ue = userEvent.setup()
+    vi.clearAllMocks()
+    render(<ItemDetailScreen {...props} />)
+    const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
+    const named = (await within(units).findByText('DSL-0105')).closest('tr') as HTMLElement
+    await ue.click(within(named).getByRole('button', { name: 'Monitor Pair, Side Fill' }))
+    expect(props.onViewKit).toHaveBeenCalledWith('side')
+    expect(props.onViewAsset).not.toHaveBeenCalled()
+  })
+
+  it('names the number of kits in the table summary', async () => {
+    render(<ItemDetailScreen {...props} />)
+    const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
+    expect(await within(units).findByText(/in 2 kits/)).toBeInTheDocument()
+  })
+
+  it('more than three kits show three and "+N more", all named in its title', async () => {
+    vi.mocked(getItemKitLines).mockResolvedValueOnce([1, 2, 3, 4, 5].map((n) => (
+      { id: `m${n}`, quantity: 1, asset_id: 'k12-1', equipment_item_id: null, kit: { id: `kit-${n}`, name: `Kit ${n}`, tag_number: null, is_container: false, loose: false } })) as never)
+    render(<ItemDetailScreen {...props} />)
+    const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
+    const row = (await within(units).findByText('DSL-0101')).closest('tr') as HTMLElement
+    expect(within(row).getAllByRole('button', { name: /^Kit \d$/ })).toHaveLength(3)
+    expect(within(row).getByText('+2 more')).toHaveAttribute('title', 'Kit 4, Kit 5')
+  })
+
+  describe('the Columns picker on the units and lots table', () => {
+    const units = async () => (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
+    beforeEach(() => { localStorage.clear() })
+
+    it('shows every column by default, including Used in kits', async () => {
+      render(<ItemDetailScreen {...props} />)
+      const card = await units()
+      for (const name of ['Tag #', 'Serial #', 'Qty', 'Status', 'Location', 'Used in kits', 'Purchase', 'Cost', 'Replacement', 'Recovery']) {
+        expect(within(card).getByRole('columnheader', { name })).toBeInTheDocument()
+      }
+    })
+
+    it('offers the optional columns, not Tag # or Qty, and hides one when unticked', async () => {
+      const ue = userEvent.setup()
+      render(<ItemDetailScreen {...props} />)
+      const card = await units()
+      await ue.click(within(card).getByRole('button', { name: /Columns/ }))
+      expect(screen.getByRole('checkbox', { name: 'Used in kits' })).toBeChecked()
+      expect(screen.queryByRole('checkbox', { name: 'Tag #' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('checkbox', { name: 'Qty' })).not.toBeInTheDocument()
+      await ue.click(screen.getByRole('checkbox', { name: 'Used in kits' }))
+      expect(within(card).queryByRole('columnheader', { name: 'Used in kits' })).not.toBeInTheDocument()
+      expect(within(card).getByRole('columnheader', { name: 'Tag #' })).toBeInTheDocument()
+    })
+
+    it('remembers the choice in this browser', async () => {
+      const ue = userEvent.setup()
+      const { unmount } = render(<ItemDetailScreen {...props} />)
+      const card = await units()
+      await ue.click(within(card).getByRole('button', { name: /Columns/ }))
+      await ue.click(screen.getByRole('checkbox', { name: 'Recovery' }))
+      expect(localStorage.getItem('gw.columns.item-units')).toContain('recovery')
+      unmount()
+      render(<ItemDetailScreen {...props} />)
+      const again = await units()
+      expect(within(again).queryByRole('columnheader', { name: 'Recovery' })).not.toBeInTheDocument()
+      expect(within(again).getByRole('columnheader', { name: 'Used in kits' })).toBeInTheDocument()
+    })
   })
 
   it('adds a unit or lot to this item', async () => {
@@ -258,17 +335,16 @@ describe('ItemDetailScreen: delete an empty item (#516)', () => {
   describe('a line in a gig\'s loose items', () => {
     const looseLine = { id: 'l9', quantity: 1, asset_id: null, equipment_item_id: 'item-k12', kit: { id: 'hidden', name: 'Loose items (Spring Gala)', tag_number: null, is_container: false, loose: true } }
 
-    it('is named by its gig, is not a link, and is left out of the count of kits', async () => {
+    it('is left out of the column and the count of kits', async () => {
       vi.mocked(getItemKitLines).mockResolvedValue([
         { id: 'l1', quantity: 2, asset_id: null, equipment_item_id: 'item-k12', kit: { id: 'pa', name: 'Main PA', tag_number: null, is_container: false, loose: false } },
         looseLine,
       ] as never)
       render(<ItemDetailScreen {...props} onViewKit={vi.fn()} />)
-      const kits = (await screen.findByRole('heading', { name: /^Used in kits/ })).closest('[data-slot="card"]') as HTMLElement
-      expect(await within(kits).findByText('Loose items (Spring Gala)')).toBeInTheDocument()
-      expect(within(kits).queryByRole('button', { name: 'Loose items (Spring Gala)' })).not.toBeInTheDocument()
-      expect(within(kits).getByRole('button', { name: 'Main PA' })).toBeInTheDocument()
-      expect(within(kits).getByText('1 kit')).toBeInTheDocument()
+      const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
+      expect(await within(units).findAllByRole('button', { name: 'Main PA' })).not.toHaveLength(0)
+      expect(within(units).queryByText('Loose items (Spring Gala)')).not.toBeInTheDocument()
+      expect(within(units).getByText(/in 1 kit\b/)).toBeInTheDocument()
     })
 
     it('blocks deleting the item, and the Delete button says which gig', async () => {
