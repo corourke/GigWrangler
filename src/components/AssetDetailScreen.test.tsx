@@ -1,6 +1,6 @@
 import { renderWithQuery as render } from '../test/renderWithQuery'
 import { describe, it, expect, vi } from 'vitest'
-import {screen, fireEvent } from '@testing-library/react'
+import {screen, fireEvent, within } from '@testing-library/react'
 import AssetDetailScreen from './AssetDetailScreen'
 import { getAsset } from '../services/asset.service'
 import { undoWriteOff } from '../services/writeOff.service'
@@ -57,17 +57,17 @@ describe('AssetDetailScreen page header (#39, #182)', () => {
     expect(await screen.findByText('Lot of 20')).toBeInTheDocument()
   })
 
-  // Per-lot notes: the record's own notes show beside the item's, each labelled.
-  it('shows the lot\'s own notes beside the item\'s notes', async () => {
+  // The record's own notes only: the item's notes stay on the item page.
+  it('shows the record\'s own notes, not the item\'s', async () => {
     vi.mocked(getAsset).mockResolvedValue({
       id: 'asset-1', equipment_item_id: 'item-1', manufacturer_model: 'XLR Cable', category: 'Audio', status: 'Active', quantity: 20,
       description: 'Left spool, 50 ft', item_notes: 'Balanced, 3-pin',
     } as any)
     render(<AssetDetailScreen {...props} />)
     expect(await screen.findByText('Left spool, 50 ft')).toBeInTheDocument()
-    expect(screen.getByText('Balanced, 3-pin')).toBeInTheDocument()
-    expect(screen.getByText('Item notes')).toBeInTheDocument()
-    expect(screen.getByText('Notes')).toBeInTheDocument()
+    expect(screen.queryByText('Balanced, 3-pin')).not.toBeInTheDocument()
+    expect(screen.queryByText('Item notes')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Notes')).toHaveLength(1)
   })
 
   it('keeps Back in the same place when the asset fails to load', async () => {
@@ -153,5 +153,59 @@ describe('AssetDetailScreen: dispose of or write off pieces', () => {
     render(<AssetDetailScreen {...props} />)
     expect(await screen.findByText(DISPOSAL_LOCKED_MESSAGE)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo disposal' })).toBeDisabled()
+  })
+})
+
+// The equipment record page layout (#615): a Details card of every field, a Financial card of fixed rows; each fact once.
+describe('AssetDetailScreen: the equipment record page layout (#615)', () => {
+  const unit = {
+    id: 'asset-1', equipment_item_id: 'item-1', manufacturer_model: 'Amp Model A', category: 'Audio', status: 'Active',
+    tag_number: 'A-1', serial_number: 'SN-100', description: 'Rack mounted', quantity: 1,
+    acquisition_date: '2026-03-05', vendor: 'Example Supply', item_price: 120, item_cost: 100, replacement_value: 150,
+  }
+  const card = (title: string) => screen.getByRole('heading', { name: title }).closest('[data-slot="card"]') as HTMLElement
+
+  it('has a Details card and a Financial card', async () => {
+    vi.mocked(getAsset).mockResolvedValue(unit as any)
+    render(<AssetDetailScreen {...props} />)
+    await screen.findByRole('heading', { name: 'Details' })
+    const details = card('Details')
+    for (const label of ['Manufacturer & model', 'Serial number', 'Inventory tag ID', 'Retired on', 'Notes']) expect(details).toHaveTextContent(label)
+    expect(details).toHaveTextContent('SN-100')
+    expect(details).toHaveTextContent('A-1')
+    const financial = card('Financial')
+    for (const label of ['Acquisition date', 'Vendor', 'Quantity', 'Item price', 'Item cost', 'Replacement value', 'Recovery period']) expect(financial).toHaveTextContent(label)
+    expect(financial).toHaveTextContent('Example Supply')
+    expect(financial).toHaveTextContent('$150.00')
+    expect(screen.queryByRole('heading', { name: 'Asset Information' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Financial Information' })).not.toBeInTheDocument()
+  })
+
+  it('shows every Details field, an empty one as a dash, and the Financial rows as dashes too', async () => {
+    vi.mocked(getAsset).mockResolvedValue({ id: 'asset-1', equipment_item_id: 'item-1', manufacturer_model: 'Amp Model A', category: 'Audio', status: 'Active' } as any)
+    render(<AssetDetailScreen {...props} />)
+    await screen.findByRole('heading', { name: 'Details' })
+    const details = card('Details')
+    for (const label of ['Serial number', 'Inventory tag ID', 'Retired on', 'Notes']) expect(details).toHaveTextContent(label)
+    expect(within(details).getAllByText('—').length).toBeGreaterThanOrEqual(4)
+    expect(within(card('Financial')).getAllByText('—').length).toBeGreaterThanOrEqual(5)
+    expect(screen.queryByText('No notes.')).not.toBeInTheDocument()
+  })
+
+  it('says the tag ID and the status once each; the status is in the header', async () => {
+    vi.mocked(getAsset).mockResolvedValue(unit as any)
+    render(<AssetDetailScreen {...props} />)
+    await screen.findByRole('heading', { name: 'Details' })
+    expect(screen.getAllByText('A-1')).toHaveLength(1)
+    expect(within(card('Details')).queryByText('Status')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Active')).toHaveLength(1)
+  })
+
+  it('puts the Details card on the wide left and Financial on the right, as the item page does', async () => {
+    vi.mocked(getAsset).mockResolvedValue(unit as any)
+    render(<AssetDetailScreen {...props} />)
+    await screen.findByRole('heading', { name: 'Details' })
+    expect(card('Details').className).toContain('lg:col-span-2')
+    expect(card('Financial').className).not.toContain('lg:col-span-2')
   })
 })

@@ -80,7 +80,7 @@ describe('ItemDetailScreen (#182)', () => {
 
   it('counts what is owned and available from the units', async () => {
     render(<ItemDetailScreen {...props} />)
-    const inventory = (await screen.findByRole('heading', { name: 'Inventory' })).closest('section')!
+    const inventory = (await screen.findByRole('heading', { name: 'Inventory' })).closest('[data-slot="card"]') as HTMLElement
     expect(within(inventory).getByTestId('owned')).toHaveTextContent('6')
     expect(within(inventory).getByTestId('available')).toHaveTextContent('5')
     expect(within(inventory).getByTestId('in-maintenance')).toHaveTextContent('1')
@@ -90,7 +90,7 @@ describe('ItemDetailScreen (#182)', () => {
   it('shows every piece in container kits, but takes only the Active ones out of available (#230 follow-up)', async () => {
     vi.mocked(getContainerPieces).mockResolvedValueOnce({ all: new Map([['item-k12', 2]]), active: new Map([['item-k12', 1]]) })
     render(<ItemDetailScreen {...props} />)
-    const inventory = (await screen.findByRole('heading', { name: 'Inventory' })).closest('section')!
+    const inventory = (await screen.findByRole('heading', { name: 'Inventory' })).closest('[data-slot="card"]') as HTMLElement
     await waitFor(() => expect(within(inventory).getByTestId('available')).toHaveTextContent('4'))
     expect(within(inventory).getByText('In container kits').nextSibling).toHaveTextContent('2')
   })
@@ -102,7 +102,7 @@ describe('ItemDetailScreen (#182)', () => {
         { ...item.records[0], id: 'split', tag_number: null, serial_number: null, quantity: 2, status: 'Missing', retired_on: '2026-10-09' }],
     } as any)
     render(<ItemDetailScreen {...props} />)
-    const inventory = (await screen.findByRole('heading', { name: 'Inventory' })).closest('section')!
+    const inventory = (await screen.findByRole('heading', { name: 'Inventory' })).closest('[data-slot="card"]') as HTMLElement
     expect(within(inventory).getByTestId('owned')).toHaveTextContent('6')
     expect(within(inventory).getByText('2 missing')).toBeInTheDocument()
     expect(screen.getByText('Lot of 2 · Missing')).toBeInTheDocument()
@@ -129,7 +129,7 @@ describe('ItemDetailScreen (#182)', () => {
   it('lists the units with tag, serial, status and replacement value, and opens one', async () => {
     const ue = userEvent.setup()
     render(<ItemDetailScreen {...props} />)
-    const units = (await screen.findByRole('heading', { name: 'Units and lots' })).closest('section')!
+    const units = (await screen.findByRole('heading', { name: 'Units and lots' })).closest('[data-slot="card"]') as HTMLElement
     const row = (await within(units).findByText('DSL-0104')).closest('tr')!
     expect(within(row).getByText('GAA213404')).toBeInTheDocument()
     expect(within(row).getByText('Maintenance')).toBeInTheDocument()
@@ -141,7 +141,7 @@ describe('ItemDetailScreen (#182)', () => {
 
   it('shows the kits that use the item, both kinds of line', async () => {
     render(<ItemDetailScreen {...props} />)
-    const kits = (await screen.findByRole('heading', { name: 'Used in kits' })).closest('section')!
+    const kits = (await screen.findByRole('heading', { name: 'Used in kits' })).closest('[data-slot="card"]') as HTMLElement
     expect(await within(kits).findByText('Main PA: K12.2 Pair')).toBeInTheDocument()
     expect(within(kits).getByText('2 × any')).toBeInTheDocument()
     expect(within(kits).getByText('Monitor Pair, Side Fill')).toBeInTheDocument()
@@ -264,7 +264,7 @@ describe('ItemDetailScreen: delete an empty item (#516)', () => {
         looseLine,
       ] as never)
       render(<ItemDetailScreen {...props} onViewKit={vi.fn()} />)
-      const kits = (await screen.findByRole('heading', { name: 'Used in kits' })).closest('section')!
+      const kits = (await screen.findByRole('heading', { name: 'Used in kits' })).closest('[data-slot="card"]') as HTMLElement
       expect(await within(kits).findByText('Loose items (Spring Gala)')).toBeInTheDocument()
       expect(within(kits).queryByRole('button', { name: 'Loose items (Spring Gala)' })).not.toBeInTheDocument()
       expect(within(kits).getByRole('button', { name: 'Main PA' })).toBeInTheDocument()
@@ -344,5 +344,27 @@ describe('ItemDetailScreen: an item that is gone (#523)', () => {
     vi.mocked(getItem).mockRejectedValue(new Error('Network down'))
     render(<ItemDetailScreen {...props} />)
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+})
+
+// The record-page layout (#615): the shared card and field styles, a Details card that shows every field.
+describe('ItemDetailScreen: the equipment record page layout (#615)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('has a Details card (descriptive) and an Inventory card (quantities), as cards', async () => {
+    render(<ItemDetailScreen {...props} />)
+    const details = (await screen.findByRole('heading', { name: 'Details' })).closest('[data-slot="card"]') as HTMLElement
+    for (const label of ['Manufacturer & model', 'Category', 'Type', 'Insurance class', 'Notes']) expect(details).toHaveTextContent(label)
+    expect(screen.getByRole('heading', { name: 'Inventory' }).closest('[data-slot="card"]')).not.toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Item' })).not.toBeInTheDocument()
+  })
+
+  it('shows every Details field, an empty one as a dash, never "None"', async () => {
+    vi.mocked(getItem).mockResolvedValueOnce({ ...item, type: null, insurance_class: null, description: null } as any)
+    render(<ItemDetailScreen {...props} />)
+    const details = (await screen.findByRole('heading', { name: 'Details' })).closest('[data-slot="card"]') as HTMLElement
+    for (const label of ['Type', 'Insurance class', 'Notes']) expect(details).toHaveTextContent(label)
+    expect(within(details).getAllByText('—')).toHaveLength(3)
+    expect(screen.queryByText('None')).not.toBeInTheDocument()
   })
 })
