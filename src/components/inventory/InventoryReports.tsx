@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { format } from 'date-fns';
 import { formatInTimeZone } from '../../utils/dateUtils';
-import { AlertTriangle, Printer, SlidersHorizontal } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, MapPin, Printer, SlidersHorizontal } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -27,6 +28,9 @@ import {
 import { Checkbox } from '../ui/checkbox';
 import { Label } from '../ui/label';
 import { LocationCombobox } from './LocationCombobox';
+import SetLocationDialog from './SetLocationDialog';
+import { invalidateAfterTrackingChange } from '../../lib/queryKeys';
+import { allLines, groupLines, rowBlockedReason, rowLines } from '../../utils/packingSetLocation';
 import { TrackingStatusBadge } from './TrackingStatusBadge';
 import { LineExtras } from './LineExtras';
 import { piecesOf } from './piecesOf';
@@ -34,6 +38,7 @@ import { packedPieces } from '../../utils/packingSummary';
 import { loadPackingColumns, savePackingColumns, type PackingColumn } from '../../utils/packingColumns';
 import { useConflictFlags, useManifest, usePackingListRows, useReportGigs } from './useInventoryReportsData';
 import type {
+  EquipmentLine,
   GigOption,
   ManifestLine,
   PackingListRow,
@@ -493,9 +498,12 @@ function PackingListTab({
   onLoaded,
   columns,
   onColumnsChange,
+  setLocation,
 }: {
   organizationId: string;
   organizationName: string;
+  /** Set location from the list: given to Admins and Managers on a gig the organization is active on. */
+  setLocation?: { userId: string };
   /** The columns to show, when the page keeps the choice (#245: the printout matches the screen). */
   columns?: ReadonlySet<PackingColumn>;
   onColumnsChange?: (columns: Set<PackingColumn>) => void;
@@ -508,7 +516,11 @@ function PackingListTab({
   onLoaded?: () => void;
 }) {
   const gigId = fixedGig.id;
+  const queryClient = useQueryClient();
   const { rows, loading, fetched } = usePackingListRows(organizationId, gigId);
+  // The lines to set, and what to call the dialog (Set location, E2).
+  const [target, setTarget] = useState<{ title: string; lines: EquipmentLine[] } | null>(null);
+  const gigRef = { id: gigId, title: fixedGig.title ?? null };
   // Set once, when the first answer (rows or an error) arrives.
   const [loaded, setLoaded] = useState(false);
   if (fetched && !loaded) setLoaded(true);
@@ -609,6 +621,13 @@ function PackingListTab({
       </div>
 
       <div className="flex flex-wrap gap-3 items-end justify-end no-print">
+        {setLocation && allLines(rows, gigRef).length > 0 && (
+          <Button variant="outline" size="sm" className="gap-2 shrink-0"
+            onClick={() => setTarget({ title: `Set location for all equipment at ${selectedGigTitle}`, lines: allLines(rows, gigRef) })}>
+            <MapPin className="h-4 w-4" />
+            Set location for all
+          </Button>
+        )}
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="outline" size="sm" className="gap-2 shrink-0">
@@ -682,6 +701,7 @@ function PackingListTab({
                   {show('location') && <TableHead>Location</TableHead>}
                   {show('scanned_by') && <TableHead>Scanned By</TableHead>}
                   {show('notes') && <TableHead>Notes</TableHead>}
+                  {setLocation && <TableHead className="w-px no-print"><span className="sr-only">Set location</span></TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -753,6 +773,23 @@ function PackingListTab({
                           {row ? row.notes ?? '—' : blankCell}
                         </TableCell>
                       )}
+                      {setLocation && (
+                        <TableCell className="no-print w-px whitespace-nowrap p-1 text-right">
+                          {(() => {
+                            // A line sets itself; a kit's own line sets everything packed under it.
+                            const lines = row ? rowLines(row, gigRef) : groupLines(rows, line.kitId!, gigRef);
+                            const blocked = row ? rowBlockedReason(row) : null;
+                            const name = line.name;
+                            return (
+                              <Button type="button" variant="ghost" size="sm" aria-label={`Set location: ${name}`}
+                                disabled={!!blocked || lines.length === 0} title={blocked ?? undefined}
+                                onClick={() => setTarget({ title: `Set location: ${name}`, lines })}>
+                                <MapPin className="h-3.5 w-3.5" />
+                              </Button>
+                            );
+                          })()}
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })}
@@ -760,6 +797,17 @@ function PackingListTab({
             </Table>
           )}
         </div>
+      )}
+      {setLocation && (
+        <SetLocationDialog
+          open={!!target}
+          title={target?.title ?? ''}
+          organizationId={organizationId}
+          userId={setLocation.userId}
+          lines={target?.lines ?? []}
+          onClose={() => setTarget(null)}
+          onDone={() => { void invalidateAfterTrackingChange(queryClient, { organizationId }); }}
+        />
       )}
     </div>
   );
@@ -795,7 +843,9 @@ export function PackingList({
   onLoaded,
   columns,
   onColumnsChange,
+  setLocation,
 }: InventoryReportsProps & {
+  setLocation?: { userId: string };
   gig: GigOption;
   hidePrintButton?: boolean;
   onLoaded?: () => void;
@@ -813,6 +863,7 @@ export function PackingList({
       onLoaded={onLoaded}
       columns={columns}
       onColumnsChange={onColumnsChange}
+      setLocation={setLocation}
     />
   );
 }
