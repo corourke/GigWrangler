@@ -1935,6 +1935,53 @@ describe('inventoryManagement.service', () => {
     });
   });
 
+  // #598: the write-off leaves no closing tracking row for a whole unit or lot, so the readers skip a record that is written off.
+  describe('a record written off as missing is not out anywhere', () => {
+    const tracked = (id: string, gig_id: string, asset_id: string, status: string, quantity = 1) => ({
+      id, gig_id, kit_id: 'k1', asset_id, status, location: 'Stage', quantity, scanned_at: '2026-10-01T10:00:00Z', created_at: '2026-10-01T10:00:00Z',
+      scanned_by: 'user-1', notes: null, scanned_by_user: null, kit: { name: 'Rack', is_container: false, tag_number: null }, gig: { title: gig_id },
+    });
+    const assetRows = [
+      { id: 'u1', manufacturer_model: 'Amp', tag_number: 'A-1', serial_number: null, quantity: 1, status: 'Missing', retired_on: '2026-10-02' },
+      { id: 'u2', manufacturer_model: 'Amp', tag_number: 'A-2', serial_number: null, quantity: 1, status: 'Active', retired_on: null },
+      { id: 'lot', manufacturer_model: 'Cable', tag_number: null, serial_number: null, quantity: 10, status: 'Missing', retired_on: null },
+    ];
+    const rows = [
+      tracked('r1', 'gig-a', 'u1', 'Checked Out'),
+      tracked('r2', 'gig-a', 'u2', 'Checked Out'),
+      tracked('r3', 'gig-a', 'lot', 'On Site', 10),
+    ];
+    const mockTables = (write?: any) => {
+      let trackingCalls = 0;
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'assets') return makeQueryChain({ data: assetRows, error: null });
+        if (table === 'inventory_tracking') return write && trackingCalls++ > 0 ? write : makeQueryChain({ data: rows, error: null });
+        return makeQueryChain({ data: [], error: null });
+      });
+    };
+
+    it('Out on gigs counts only the live unit', async () => {
+      const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
+      mockTables();
+      expect(Object.fromEntries(await getEquipmentOutByGig('org-1'))).toEqual({ 'gig-a': { out: 1, notReturned: 0 } });
+    });
+
+    it('Locations lists no written-off record at the gig', async () => {
+      const { getItemsByLocation } = await import('./inventoryManagement.service');
+      mockTables();
+      const lines = await getItemsByLocation('org-1', { gigId: 'gig-a' });
+      expect(lines.map((l) => l.asset_id)).toEqual(['u2']);
+    });
+
+    it('Mark all returned does not write a return for it', async () => {
+      const { returnAllEquipmentForGig } = await import('./inventoryManagement.service');
+      const write = makeQueryChain({ data: null, error: null });
+      mockTables(write);
+      await expect(returnAllEquipmentForGig({ organizationId: 'org-1', gigId: 'gig-a', createdBy: 'user-1' })).resolves.toBe(1);
+      expect((write.insert.mock.calls[0][0] as any[]).map((w) => w.asset_id)).toEqual(['u2']);
+    });
+  });
+
   // E4: a kit's own Tracking card: where it is, where its pieces are, its gigs and its history.
   describe('getKitTrackingDetail', () => {
     const kitRow = (id: string, over: Record<string, unknown>) => ({

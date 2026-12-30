@@ -113,7 +113,8 @@ const setList = (list: () => any) => {
 
 const openProblems = async (user: ReturnType<typeof userEvent.setup>, name = "20' XLR") => {
   await user.click(await screen.findByText(UNLOAD.label))
-  await user.click(await screen.findByRole('button', { name: `Problems with ${name}` }))
+  await user.click(await screen.findByRole('button', { name: 'Problems' }))
+  await user.click(await screen.findByText(name))
   return screen.findByRole('dialog', { name: `Problems: ${name}` })
 }
 const more = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, field: string, n = 1) => {
@@ -136,12 +137,49 @@ describe('Unload exceptions', () => {
   })
 
   describe('the normal row', () => {
-    it('has no Problems button outside Unload', async () => {
+    it('has no Problems control outside Unload', async () => {
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await screen.findByText("20' XLR")
-      expect(screen.queryByRole('button', { name: /^Problems with/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Problems' })).not.toBeInTheDocument()
       await userEvent.setup().click(screen.getByText(PACK_OUT.label))
+      expect(screen.queryByRole('button', { name: 'Problems' })).not.toBeInTheDocument()
+    })
+
+    it('on Unload, a row is the same as on any other mode: no extra button, same classes', async () => {
+      const user = userEvent.setup()
+      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+      await user.click(await screen.findByText(UNLOAD.label))
+      const row = (await screen.findByText("20' XLR")).closest('div.rounded-lg') as HTMLElement
+      expect(row.className).toBe('flex items-stretch rounded-lg border text-sm transition-all bg-muted/20 border-border/50')
+      expect(within(row).getAllByRole('button')).toHaveLength(1)
       expect(screen.queryByRole('button', { name: /^Problems with/ })).not.toBeInTheDocument()
+    })
+
+    it('there is one Problems control, in the header beside Finish unload, and a Viewer has none', async () => {
+      const user = userEvent.setup()
+      const { unmount } = render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+      await user.click(await screen.findByText(UNLOAD.label))
+      expect(screen.getAllByRole('button', { name: 'Problems' })).toHaveLength(1)
+      unmount()
+      auth.role = 'Viewer'
+      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+      await userEvent.setup().click(await screen.findByText(UNLOAD.label))
+      await screen.findByRole('button', { name: 'Finish unload' })
+      expect(screen.queryByRole('button', { name: 'Problems' })).not.toBeInTheDocument()
+    })
+
+    it('Problems turns on a mode where tapping a row opens its sheet; Done leaves it', async () => {
+      const user = userEvent.setup()
+      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+      await user.click(await screen.findByText(UNLOAD.label))
+      await user.click(await screen.findByText("20' XLR"))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Problems' }))
+      expect(screen.getByText('Tap a line to report a problem with it.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Done' }))
+      await user.click(screen.getByText("20' XLR"))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tap a line to report a problem with it.')).not.toBeInTheDocument()
     })
 
     it('on Unload, ticking the line still brings all of it back at once', async () => {
@@ -153,13 +191,14 @@ describe('Unload exceptions', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    it('has a Problems button only while pieces are still out', async () => {
+    it('tapping a line with nothing still out opens nothing', async () => {
       setList(() => withAny([out('lot-x', 11, UNLOAD.resultingStatus)]))
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
-      await screen.findByText("20' XLR")
-      expect(screen.queryByRole('button', { name: /^Problems with/ })).not.toBeInTheDocument()
+      await user.click(await screen.findByRole('button', { name: 'Problems' }))
+      await user.click(await screen.findByText("20' XLR"))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
 
@@ -401,19 +440,24 @@ describe('Unload exceptions', () => {
       setList(() => withLotAndUnit([out('xlr', 10, 'On Site', 'top'), out('k12', 1, 'On Site', 'top')]))
     })
 
-    it('a lot row and a unit row each have the button on Unload', async () => {
+    it('a lot row and a unit row each open the sheet in the Problems mode', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
-      expect(await screen.findByRole('button', { name: 'Problems with XLR Cable' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Problems with K12 Speaker' })).toBeInTheDocument()
+      await user.click(await screen.findByRole('button', { name: 'Problems' }))
+      await user.click(await screen.findByText('XLR Cable'))
+      expect(await screen.findByRole('dialog', { name: 'Problems: XLR Cable' })).toBeInTheDocument()
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+      await user.click(screen.getByText('K12 Speaker'))
+      expect(await screen.findByRole('dialog', { name: 'Problems: K12 Speaker' })).toBeInTheDocument()
     })
 
     it('a lot: 9 back and 1 missing writes the one piece off', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(await screen.findByRole('button', { name: 'Problems with XLR Cable' }))
+      await user.click(await screen.findByRole('button', { name: 'Problems' }))
+      await user.click(await screen.findByText('XLR Cable'))
       const dialog = await screen.findByRole('dialog', { name: 'Problems: XLR Cable' })
       expect(within(dialog).getByText('10 still out at the gig')).toBeInTheDocument()
       await more(user, dialog, 'Missing')
@@ -426,7 +470,8 @@ describe('Unload exceptions', () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(await screen.findByRole('button', { name: 'Problems with K12 Speaker' }))
+      await user.click(await screen.findByRole('button', { name: 'Problems' }))
+      await user.click(await screen.findByText('K12 Speaker'))
       const dialog = await screen.findByRole('dialog', { name: 'Problems: K12 Speaker' })
       await more(user, dialog, 'To maintenance')
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
@@ -444,7 +489,7 @@ describe('Unload exceptions', () => {
   })
 
   describe('a line already handled', () => {
-    it('shows what was left at the gig and what is flagged for maintenance, and no Problems button', async () => {
+    it('shows what was left at the gig and what is flagged for maintenance, and tapping it opens nothing', async () => {
       setList(() => withAny(
         [out('lot-x', 2, 'Not Returned')],
         [{ id: 'lot-x', quantity: 11, maintenance_pending: true, maintenance_pending_quantity: 1 }]))
@@ -453,7 +498,9 @@ describe('Unload exceptions', () => {
       await user.click(await screen.findByText(UNLOAD.label))
       expect(await screen.findByText('2 left at the gig')).toBeInTheDocument()
       expect(screen.getByText('1 to maintenance')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /^Problems with/ })).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Problems' }))
+      await user.click(screen.getByText("20' XLR"))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
     it('Finish unload does not list it again, so nothing is written off twice', async () => {
@@ -465,6 +512,57 @@ describe('Unload exceptions', () => {
       expect(screen.getByText('Everything is back.')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Done' }))
       expect(writeOffPieces).not.toHaveBeenCalled()
+    })
+  })
+  describe('the sheet fits a phone screen', () => {
+    it('is capped at the screen height, scrolls its body, and keeps Apply and Cancel in view', async () => {
+      const user = userEvent.setup()
+      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+      const dialog = await openProblems(user)
+      await more(user, dialog, 'To maintenance')
+      expect(dialog.className).toContain('max-h-[85dvh]')
+      const body = within(dialog).getByTestId('exception-body')
+      expect(body.className).toContain('overflow-y-auto')
+      expect(body.contains(within(dialog).getByRole('button', { name: 'Apply' }))).toBe(false)
+      expect(body.contains(within(dialog).getByRole('button', { name: 'Cancel' }))).toBe(false)
+    })
+  })
+
+  describe('a record already written off as missing', () => {
+    const withMissing = (retire: boolean) => ({
+      gig_id: 'gig-1', gig_title: 'Warehouse Check-In', top_level_kit_ids: ['top'], hierarchy_edges: [],
+      kits: [{ kit_id: 'top', kit: { id: 'top', name: 'Stage Box', is_container: false,
+        direct_assets: [
+          { asset_id: 'k12', quantity: 1, asset: { id: 'k12', manufacturer_model: 'K12 Speaker', tag_number: 'K12-1', status: 'Missing', retired_on: retire ? '2026-10-10' : null } },
+          { asset_id: 'di', quantity: 1, asset: { id: 'di', manufacturer_model: 'DI Box', tag_number: 'DI-1', status: 'Active' } },
+        ],
+        assets: [{ asset_id: 'k12', quantity: 1 }, { asset_id: 'di', quantity: 1 }] } }],
+      tracking: [out('k12', 1, 'Checked Out', 'top'), out('di', 1, UNLOAD.resultingStatus, 'top')],
+    })
+
+    it('shows Missing, not Checked Out, and opens no sheet', async () => {
+      setList(() => withMissing(true))
+      const user = userEvent.setup()
+      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+      await user.click(await screen.findByText(UNLOAD.label))
+      const row = (await screen.findByText('K12 Speaker')).closest('div.rounded-lg') as HTMLElement
+      expect(within(row).getByText('Missing')).toBeInTheDocument()
+      expect(within(row).queryByText('Checked Out')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Problems' }))
+      await user.click(screen.getByText('K12 Speaker'))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('is not listed by Finish unload, whether or not the database also dated it', async () => {
+      for (const retire of [true, false]) {
+        setList(() => withMissing(retire))
+        const user = userEvent.setup()
+        const { unmount } = render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+        await user.click(await screen.findByText(UNLOAD.label))
+        await user.click(await screen.findByRole('button', { name: 'Finish unload' }))
+        expect(screen.getByText('Everything is back.')).toBeInTheDocument()
+        unmount()
+      }
     })
   })
 })
