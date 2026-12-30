@@ -897,19 +897,19 @@ export const shots = [
       return { x: 0, y: 56, width: 1200, height: t.y + t.height + 36 - 56 };
     },
   },
-  // #595: the kit page's Tracking card (the Full Band package is out at Harvest Gala in the demo data).
+  // #610: the kit page's Details, with the summary line and Tracking (the Full Band package is out at Harvest Gala in the demo data).
   {
-    id: 'equipment/kits-tracking',
+    id: 'equipment/kits-details',
     page: 'equipment/kits.md',
     user: 'admin',
-    sources: ['src/components/KitDetailScreen.tsx'],
+    sources: ['src/components/KitDetailScreen.tsx', 'src/components/kit/KitTrackingCard.tsx'],
     viewport: { width: 1200, height: 2400 },
     prepare: async (page, ctx) => {
       await page.goto(`${ctx.base}/kits/de000000-0000-4000-8000-000500000004`);
-      await page.getByText('Where its pieces are', { exact: true }).waitFor();
+      await page.getByTestId('kit-tracking-now').waitFor();
       await page.waitForTimeout(1500);
     },
-    target: (page) => cardOf(page, 'Tracking'),
+    target: (page) => cardOf(page, 'Details'),
     pad: 8,
   },
   // #589: Items filtered to units and lots not in a kit, with the Kits column.
@@ -932,7 +932,7 @@ export const shots = [
     id: 'equipment/kits-kit-page',
     page: 'equipment/kits.md',
     user: 'admin',
-    sources: ['src/components/KitDetailScreen.tsx'],
+    sources: ['src/components/KitDetailScreen.tsx', 'src/components/kit/KitTrackingCard.tsx'],
     viewport: { width: 1200, height: 1700 },
     prepare: async (page, ctx) => {
       await page.goto(`${ctx.base}/kits/de000000-0000-4000-8000-000500000002`);
