@@ -147,20 +147,20 @@ The menu works from the keyboard too: Enter or Space opens it, the arrow keys mo
 
 Open a kit from the list to see its page. The header shows the name, its category and **Items** or **Container**. Admins and Managers see **Edit** and **Duplicate**. Admins also see **Delete**.
 
-**Details** shows what you set on the kit's edit page, only the fields that have a value: **Category**, **Description**, **Tags**, **Tag Number** and **Rental Value** (a rental value of $0 isn't shown).
+Below the header, as on an [item's or unit's page](/equipment/overview/#item-unit-and-lot-pages), are two cards. Every field is always shown; an empty one reads "—".
 
-Under them, one line counts everything in the kit, through every nested kit, such as "17 components · 62 pieces · $17,974.00 total value" for the Full Band Sound Package. A component is each unit, lot or item once; a lot counts all its pieces. The next line says how the kit is checked off:
+- **Details**, on the left: **Category**, **Description**, **Tags** and **Tag Number**, as set on the kit's edit page.
+- **Contents**, on the right, counts everything in the kit, through every nested kit: **Components** (each unit, lot or item once), **Pieces** (a lot counts all its pieces), **Total value** of the contents, and the kit's own **Rental value**. For the Full Band Sound Package that's 17 components, 62 pieces and $17,974.00. Under them, a line says how the kit is checked off:
+  - "Counted as items: 29 pieces to check off.": what you'd pick up, with a container counted as one piece.
+  - "Counted as a container: checked off as one sealed piece." for a container.
 
-- "Counted as items: 29 pieces to check off.": what you'd pick up, with a container counted as one piece.
-- "Counted as a container: checked off as one sealed piece." for a container.
-
-![The Main PA: 4 Top / 2 Sub kit page: Edit, Duplicate and Delete, Details (Audio, a description, the PA tag, KIT-002, $1,100.00), "5 components · 17 pieces · $7,421.00 total value", "Counted as items: 17 pieces to check off.", Tracking "Not tracked yet", Equipment in Kit and Kit Structure](../../../assets/screenshots/equipment/kits-kit-page.png)
+![The Main PA: 4 Top / 2 Sub kit page: Edit, Duplicate and Delete; Details with Audio, a description, the PA tag and KIT-002; Contents with 5 components, 17 pieces, $7,421.00 total value, $1,100.00 rental value, "Counted as items: 17 pieces to check off." and Tracking "Not tracked yet"; then Equipment in Kit and Kit Structure](../../../assets/screenshots/equipment/kits-kit-page.png)
 
 ### Tracking
 
-**Tracking**, at the bottom of **Details**, is one line for everyone who can open the page: the kit's status, its location and "at" the gig it's out for, such as **Checked Out**, "Staging Area", "at Harvest Gala Dinner & Dance". A kit back in the warehouse is at no gig. A kit never scanned reads "Not tracked yet". To see where each piece is, use [Locations](/equipment/location-explorer/) or the gig's [packing list](/equipment/inventory-reports/#packing-list).
+**Tracking**, at the bottom of **Contents**, is one line for everyone who can open the page: the kit's status, its location and "at" the gig it's out for, such as **Checked Out**, "Staging Area", "at Harvest Gala Dinner & Dance". A kit back in the warehouse is at no gig. A kit never scanned reads "Not tracked yet". To see where each piece is, use [Locations](/equipment/location-explorer/) or the gig's [packing list](/equipment/inventory-reports/#packing-list).
 
-![The Full Band Sound Package kit page's Details: Audio, its description, the Band and Sound tags, KIT-004 and $2,200.00 rental value, "17 components · 62 pieces · $17,974.00 total value", "Counted as items: 29 pieces to check off.", and Tracking: Checked Out, Staging Area, at Harvest Gala Dinner & Dance](../../../assets/screenshots/equipment/kits-details.png)
+![The Full Band Sound Package kit page's Details (Audio, its description, the Band and Sound tags, KIT-004) and Contents (17 components, 62 pieces, $17,974.00 total value, $2,200.00 rental value, "Counted as items: 29 pieces to check off.", and Tracking: Checked Out, Staging Area, at Harvest Gala Dinner & Dance)](../../../assets/screenshots/equipment/kits-details.png)
 
 ### Equipment in Kit
 

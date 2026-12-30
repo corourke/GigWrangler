@@ -87,7 +87,7 @@
     ],
     "anchor": "2026-12-15",
     "taken": "2026-12-30",
-    "appCommit": "62d7ab3b"
+    "appCommit": "512764dc"
   },
   "equipment/kits-editor": {
     "page": "equipment/kits.md",
@@ -108,7 +108,7 @@
     ],
     "anchor": "2026-12-15",
     "taken": "2026-12-30",
-    "appCommit": "62d7ab3b"
+    "appCommit": "512764dc"
   },
   "equipment/kits-list": {
     "page": "equipment/kits.md",

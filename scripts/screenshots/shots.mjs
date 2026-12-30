@@ -882,7 +882,7 @@ export const shots = [
       return { x: 0, y: 56, width: 1200, height: t.y + t.height + 36 - 56 };
     },
   },
-  // #610: the kit page's Details, with the summary line and Tracking (the Full Band package is out at Harvest Gala in the demo data).
+  // #610, #617: the kit page's Details and Contents, with Tracking (the Full Band package is out at Harvest Gala in the demo data).
   {
     id: 'equipment/kits-details',
     page: 'equipment/kits.md',
@@ -894,8 +894,13 @@ export const shots = [
       await page.getByTestId('kit-tracking-now').waitFor();
       await page.waitForTimeout(1500);
     },
-    target: (page) => cardOf(page, 'Details'),
-    pad: 8,
+    // #617: the Details and Contents cards side by side.
+    clip: async (page) => {
+      const d = await box(gigSection(page, /^Details/));
+      const c = await box(gigSection(page, /^Contents/));
+      const x = Math.min(d.x, c.x) - 8, y = Math.min(d.y, c.y) - 8;
+      return { x, y, width: Math.max(d.x + d.width, c.x + c.width) + 8 - x, height: Math.max(d.y + d.height, c.y + c.height) + 8 - y };
+    },
   },
   // #589: Items filtered to units and lots not in a kit, with the Kits column.
   {
