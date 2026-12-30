@@ -30,6 +30,8 @@ The bar at the top totals the gigs on screen:
 - **Costs** and **You owe** for money out;
 - **Net**.
 
+A **Cancelled** gig counts only the money that actually changed hands: **Booked** is what was received, **Costs** is what was paid, **Owed to you** and **You owe** are 0, and **Net** is received less paid. When the list includes a cancelled gig, a note under the bar says "Cancelled gigs count only money received or paid."
+
 Each gig shows:
 - **Money in**: received and owed. Like the bar, a gig shows money owed only once it's marked Completed or Settled.
 - **Costs**: paid, owed, and staff booked.
