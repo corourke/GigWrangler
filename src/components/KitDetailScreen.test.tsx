@@ -159,7 +159,7 @@ describe('KitDetailScreen', () => {
     } as any)
     const { unmount } = render(<KitDetailScreen {...mockProps} />)
     const full = await details()
-    for (const label of ['Category', 'Description', 'Tags', 'Tag Number']) expect(full).toHaveTextContent(label)
+    expect(full.textContent).toMatch(/Category.*Description.*Tags.*Tag Number/)
     for (const value of ['Production', 'Front of house rack', 'audio', 'touring', 'KIT-07']) expect(full).toHaveTextContent(value)
     expect(row(await contents(), 'Rental value')).toHaveTextContent('$250.00')
     unmount()
