@@ -35,6 +35,15 @@ export default function GigAccountingSummaryBar({ summaries }: GigAccountingSumm
     let profit = 0;
 
     for (const s of summaries) {
+      if (s.gigStatus === 'Cancelled') {
+        // A cancelled gig counts only money that moved (a kept fee, a deposit): its unpaid contract and
+        // expected costs are gone. Its row in the list still shows its own figures.
+        contractAmount += s.received;
+        received += s.received;
+        totalCosts += s.actualCosts;
+        profit += s.received - s.actualCosts;
+        continue;
+      }
       contractAmount += s.contractAmount;
       received += s.received;
       outstandingRevenue += owedToYou(s);
@@ -46,26 +55,33 @@ export default function GigAccountingSummaryBar({ summaries }: GigAccountingSumm
     return { contractAmount, received, outstandingRevenue, totalCosts, paymentsToMake, profit };
   }, [summaries]);
 
+  const hasCancelled = summaries.some((s) => s.gigStatus === 'Cancelled');
+
   return (
-    <div className="flex flex-wrap gap-3">
-      <MetricCard label="Booked" value={totals.contractAmount} />
-      <MetricCard label="Received" value={totals.received} />
-      <MetricCard
-        label="Owed to you"
-        value={totals.outstandingRevenue}
-        valueClassName={totals.outstandingRevenue > 0 ? 'text-amber-600' : 'text-green-600'}
-      />
-      <MetricCard label="Costs" value={totals.totalCosts} />
-      <MetricCard
-        label="You owe"
-        value={totals.paymentsToMake}
-        valueClassName={totals.paymentsToMake > 0 ? 'text-red-600' : 'text-green-600'}
-      />
-      <MetricCard
-        label="Net"
-        value={totals.profit}
-        valueClassName={totals.profit >= 0 ? 'text-green-600' : 'text-red-600'}
-      />
+    <div className="space-y-1">
+      <div className="flex flex-wrap gap-3">
+        <MetricCard label="Booked" value={totals.contractAmount} />
+        <MetricCard label="Received" value={totals.received} />
+        <MetricCard
+          label="Owed to you"
+          value={totals.outstandingRevenue}
+          valueClassName={totals.outstandingRevenue > 0 ? 'text-amber-600' : 'text-green-600'}
+        />
+        <MetricCard label="Costs" value={totals.totalCosts} />
+        <MetricCard
+          label="You owe"
+          value={totals.paymentsToMake}
+          valueClassName={totals.paymentsToMake > 0 ? 'text-red-600' : 'text-green-600'}
+        />
+        <MetricCard
+          label="Net"
+          value={totals.profit}
+          valueClassName={totals.profit >= 0 ? 'text-green-600' : 'text-red-600'}
+        />
+      </div>
+      {hasCancelled && (
+        <p className="text-xs text-muted-foreground">Cancelled gigs count only money received or paid.</p>
+      )}
     </div>
   );
 }
