@@ -415,7 +415,7 @@ export function InventorySummaryDashboard({
   if (gigs.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 gap-2">
-        <span className="text-sm text-muted-foreground">No active gigs with kit assignments found.</span>
+        <span className="text-sm text-muted-foreground">No equipment is out on any gig.</span>
       </div>
     );
   }
