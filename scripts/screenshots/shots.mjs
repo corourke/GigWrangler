@@ -922,7 +922,7 @@ export const shots = [
     prepare: async (page, ctx) => {
       await page.goto(`${ctx.base}/equipment`);
       await page.getByRole('tab', { name: 'Items' }).click();
-      await page.getByRole('button', { name: 'Not in a kit (or only partly)' }).click();
+      await page.getByRole('button', { name: 'Not Kitted' }).click();
       await page.getByText('Kits', { exact: true }).first().waitFor();
       await page.waitForTimeout(1500);
     },
