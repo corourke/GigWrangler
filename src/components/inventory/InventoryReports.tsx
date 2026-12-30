@@ -448,6 +448,15 @@ interface PackingLine {
   loose?: boolean;
 }
 
+/** The Location column: a line's own place; an "Any" line has none, so it names where the units packed for it are, once each. */
+function locationOf(row: PackingListRow): string {
+  if (row.kind === 'any') {
+    const places = [...new Set((row.packed_units ?? []).map((u) => u.location).filter((l): l is string => !!l))];
+    return places.length > 0 ? places.join(', ') : '—';
+  }
+  return row.location ?? '—';
+}
+
 /** An "any" line's progress (#185): "1 of 2" when scanned, "7 counted · 3 short" when counted. */
 function anyProgress(row: PackingListRow): string {
   const packed = row.packed ?? 0;
@@ -760,7 +769,7 @@ function PackingListTab({
                       )}
                       {show('location') && (
                         <TableCell className="text-xs text-muted-foreground">
-                          {row ? row.location ?? '—' : blankCell}
+                          {row ? locationOf(row) : blankCell}
                         </TableCell>
                       )}
                       {show('scanned_by') && (

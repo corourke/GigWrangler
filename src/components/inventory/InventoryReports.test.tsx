@@ -436,3 +436,26 @@ describe('ManifestReport: labelled fields (A19)', () => {
     expect(screen.getByLabelText('Gig (optional)')).toHaveAttribute('role', 'combobox');
   });
 });
+
+// An "Any" line has no place of its own: its Location column names where the units packed for it are.
+describe('PackingList: the Location of an "Any" line', () => {
+  const anyRow = (packed_units: NonNullable<PackingListRow['packed_units']>): PackingListRow => ({
+    kit_id: 'kit-lighting', kit_name: 'Lighting Kit', is_container: false, kind: 'any', item_id: 'item-xlr', asset_id: null, asset_name: "20' XLR",
+    tag_number: null, quantity: 4, packed: packed_units.reduce((n, u) => n + u.quantity, 0), packed_units, ...lighting, ...blank,
+  })
+  const unit = (asset_id: string, location: string | null) => ({ asset_id, tag_number: null, serial_number: null, quantity: 2, status: 'On Site', location })
+
+  it('shows the place of the packed units, once each', async () => {
+    (getPackingListReport as any).mockResolvedValue([anyRow([unit('a', 'Stage'), unit('b', 'Stage'), unit('c', 'Dock')])])
+    await renderPackingListTab({ columns: new Set(['location']) as any })
+    const row = (await screen.findByText("20' XLR")).closest('tr') as HTMLElement
+    expect(row).toHaveTextContent('Stage, Dock')
+  })
+
+  it('shows a dash when nothing is packed or the packed units have no place', async () => {
+    (getPackingListReport as any).mockResolvedValue([anyRow([unit('a', null)])])
+    await renderPackingListTab({ columns: new Set(['location']) as any })
+    const row = (await screen.findByText("20' XLR")).closest('tr') as HTMLElement
+    expect(row.querySelectorAll('td')[4]).toHaveTextContent('—')
+  })
+})
