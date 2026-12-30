@@ -52,12 +52,29 @@ describe('Set location on the packing list', () => {
     expect(cell.parentElement!.lastElementChild).toBe(cell)
   })
 
-  it('an "Any" line with nothing packed is disabled and says to scan or count it on the phone', async () => {
+  it('an "Any" line with nothing packed is disabled', async () => {
     await show({ userId: 'user-1' })
-    const button = screen.getByRole('button', { name: "Set location: 20' XLR" })
-    expect(button).toBeDisabled()
-    expect(button).toHaveAttribute('title', 'Scan or count these on the phone first')
+    expect(screen.getByRole('button', { name: "Set location: 20' XLR" })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Set location: Gaff Tape' })).toBeEnabled()
+  })
+
+  // A disabled button gets no pointer events, so the hint sits on a wrapper that does.
+  it('says to scan or count it on the phone when the disabled pin is hovered', async () => {
+    const user = userEvent.setup()
+    await show({ userId: 'user-1' })
+    const trigger = screen.getByRole('button', { name: "Set location: 20' XLR" }).closest('[data-slot="tooltip-trigger"]') as HTMLElement
+    expect(trigger).not.toBeNull()
+    await user.hover(trigger)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Scan or count these on the phone first')
+  })
+
+  it('says it on keyboard focus too, and an enabled pin has no hint', async () => {
+    await show({ userId: 'user-1' })
+    const trigger = screen.getByRole('button', { name: "Set location: 20' XLR" }).closest('[data-slot="tooltip-trigger"]') as HTMLElement
+    expect(trigger).toHaveAttribute('tabindex', '0')
+    trigger.focus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Scan or count these on the phone first')
+    expect(screen.getByRole('button', { name: 'Set location: Amp' }).closest('[data-slot="tooltip-trigger"]')).toBeNull()
   })
 
   it('a line opens the dialog "Set location: <line>" with just that line', async () => {
