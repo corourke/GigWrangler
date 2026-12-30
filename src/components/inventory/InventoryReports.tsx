@@ -780,13 +780,23 @@ function PackingListTab({
                             const lines = row ? rowLines(row, gigRef) : groupLines(rows, line.kitId!, gigRef);
                             const blocked = row ? rowBlockedReason(row) : null;
                             const name = line.name;
-                            return (
+                            const pin = (
                               <Button type="button" variant="ghost" size="sm" aria-label={`Set location: ${name}`}
-                                disabled={!!blocked || lines.length === 0} title={blocked ?? undefined}
+                                disabled={!!blocked || lines.length === 0}
                                 onClick={() => setTarget({ title: `Set location: ${name}`, lines })}>
                                 <MapPin className="h-3.5 w-3.5" />
                               </Button>
                             );
+                            // A disabled button gets no pointer events, so the hint sits on a wrapper that does (hover and keyboard focus).
+                            return blocked ? (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the focus stop for the hint: the disabled button inside can't take focus */}
+                                  <span tabIndex={0} className="inline-flex">{pin}</span>
+                                </TooltipTrigger>
+                                <TooltipContent>{blocked}</TooltipContent>
+                              </Tooltip>
+                            ) : pin;
                           })()}
                         </TableCell>
                       )}
