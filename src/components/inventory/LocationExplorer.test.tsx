@@ -76,6 +76,10 @@ import {
 import { getItems } from '../../services/equipmentItem.service';
 import { LocationExplorer } from './LocationExplorer';
 
+vi.mock('./SetLocationDialog', () => ({
+  default: ({ open, title, lines }: any) => (open ? <div role="dialog" aria-label={title}>{lines.map((l: any) => <span key={`${l.kit_id}${l.asset_id}`}>{l.name}</span>)}</div> : null),
+}));
+
 
 
 const mockGigs = [
@@ -493,5 +497,49 @@ describe('LocationExplorer', () => {
 
     await screen.findByText('Manual Tracking Override');
     expect(screen.getByTestId('select-item-gig-1')).toHaveTextContent('Summer Festival');
+  });
+});
+
+// E2: set the status and location of several lines at once (Admin and Manager).
+describe('LocationExplorer: set location for selected lines', () => {
+  const another = { ...mockItems[0], asset_id: 'asset-2', asset_name: 'Monitor', tag_number: 'MN-001' };
+  const search = async (props: any = mockPropsAdmin) => {
+    (getActiveGigsWithTracking as any).mockResolvedValue(mockGigs);
+    (getItemsByLocation as any).mockResolvedValue([mockItems[0], another, mockItems[1]]);
+    render(<LocationExplorer {...props} />);
+    fireEvent.change(screen.getByPlaceholderText('Filter by location...'), { target: { value: 'x' } });
+    await screen.findByText('Main Speaker');
+  };
+
+  it('has a checkbox on each unit or lot line and on a case, and none for people who cannot override', async () => {
+    await search();
+    expect(screen.getByRole('checkbox', { name: 'Select Main Speaker' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select Monitor' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select Lighting Rig B' })).toBeInTheDocument();
+  });
+
+  it('has no checkboxes for a Staff member', async () => {
+    await search({ organizationId: 'org-1', userId: 'user-1', userRole: 'Staff' });
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('ticking lines offers "Set location… (N)", and the dialog opens with just those lines', async () => {
+    await search();
+    expect(screen.queryByRole('button', { name: /^Set location…/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Main Speaker' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Lighting Rig B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set location… (2)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Set location for 2 selected lines' });
+    expect(dialog).toHaveTextContent('Main Speaker');
+    expect(dialog).toHaveTextContent('Lighting Rig B');
+    expect(dialog).not.toHaveTextContent('Monitor');
+  });
+
+  it('Clear drops the selection', async () => {
+    await search();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Main Speaker' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(screen.queryByRole('button', { name: /^Set location…/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select Main Speaker' })).not.toBeChecked();
   });
 });
