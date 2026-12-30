@@ -13,6 +13,9 @@ import { Alert, AlertDescription } from './ui/alert';
 import { EditSaveStatus } from './gig/edit/GigEditParts';
 import GigSection from './gig/view/GigSection';
 import { RecordField } from './layout/RecordField';
+import ColumnsPicker from './gig/view/ColumnsPicker';
+import { useColumnVisibility, type ColumnDef } from './gig/view/useColumnVisibility';
+import { usedInKits, type UsedKit } from '../utils/usedInKits';
 import { KindPill, StatusBadge } from './equipment/ItemsTable';
 import { TrackingStatusBadge } from './inventory/TrackingStatusBadge';
 import { deleteEquipmentItem, type ItemFields } from '../services/equipmentItem.service';
@@ -42,8 +45,26 @@ interface ItemDetailScreenProps {
 const money = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
 const wholeMoney = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
 
+/** How many kits a row names before "+N more". */
+const KITS_SHOWN = 3;
+
 const unitLabel = (r: Pick<DbAsset, 'tag_number' | 'serial_number' | 'quantity'>) =>
   r.tag_number?.trim() || (r.serial_number?.trim() ? `SN ${r.serial_number}` : `Lot of ${r.quantity ?? 1}`);
+
+/** The units and lots table's columns: Kind, Tag # and Qty always show; the rest can be hidden (Columns), none hidden to start. */
+const UNIT_COLUMNS: readonly ColumnDef[] = [
+  { key: 'kind', label: 'Kind', required: true },
+  { key: 'tag', label: 'Tag #', required: true },
+  { key: 'serial', label: 'Serial #' },
+  { key: 'qty', label: 'Qty', required: true },
+  { key: 'status', label: 'Status' },
+  { key: 'location', label: 'Location' },
+  { key: 'kits', label: 'Used in kits' },
+  { key: 'purchase', label: 'Purchase' },
+  { key: 'cost', label: 'Cost' },
+  { key: 'replacement', label: 'Replacement' },
+  { key: 'recovery', label: 'Recovery' },
+];
 
 /**
  * The item page (#182): what an item is, shared by all its units and lots;
@@ -65,6 +86,9 @@ export default function ItemDetailScreen({
 
   // An item with nothing left in it can be deleted (#516). The database checks again and says why not.
   // A gig's loose items are not a saved kit: listed, but not counted among the kits.
+  const columns = useColumnVisibility('item-units', UNIT_COLUMNS);
+  const show = columns.isVisible;
+  const kitsOf = useMemo(() => (item ? usedInKits(item.id, item.records, kitLines) : new Map<string, UsedKit[]>()), [item, kitLines]);
   const realKitCount = new Set(kitLines.filter((l) => !l.kit?.loose).map((l) => l.kit?.id)).size;
   const deleteBlocked = !item ? null
     : item.records.length > 0 ? `Move or delete its ${item.records.length} units or lots first.`
@@ -287,8 +311,8 @@ export default function ItemDetailScreen({
 
           <GigSection
             title="Units and lots"
-            summary={[summary.units && `${summary.units} ${summary.units === 1 ? 'unit' : 'units'}`, summary.lots && `${summary.lots} ${summary.lots === 1 ? 'lot' : 'lots'}`].filter(Boolean).join(' · ')}
-            actions={!editing && addButton('ghost')}
+            summary={[summary.units && `${summary.units} ${summary.units === 1 ? 'unit' : 'units'}`, summary.lots && `${summary.lots} ${summary.lots === 1 ? 'lot' : 'lots'}`, realKitCount > 0 && `in ${plural(realKitCount, 'kit')}`].filter(Boolean).join(' · ')}
+            actions={<>{<ColumnsPicker columns={UNIT_COLUMNS} isVisible={columns.isVisible} toggle={columns.toggle} />}{!editing && addButton('ghost')}</>}
             className="lg:col-span-3"
           >
             <div className="rounded-md border bg-white overflow-x-auto">
@@ -297,20 +321,22 @@ export default function ItemDetailScreen({
                   <tr className="border-b bg-muted/30 text-left text-xs font-semibold">
                     <th className="px-3 py-2.5"><span className="sr-only">Kind</span></th>
                     <th className="px-3 py-2.5">Tag #</th>
-                    <th className="px-3 py-2.5">Serial #</th>
+                    {show('serial') && <th className="px-3 py-2.5">Serial #</th>}
                     <th className="px-3 py-2.5 text-right">Qty</th>
-                    <th className="px-3 py-2.5">Status</th>
-                    <th className="px-3 py-2.5">Location</th>
-                    <th className="px-3 py-2.5">Purchase</th>
-                    <th className="px-3 py-2.5 text-right">Cost</th>
-                    <th className="px-3 py-2.5 text-right">Replacement</th>
-                    <th className="px-3 py-2.5">Recovery</th>
+                    {show('status') && <th className="px-3 py-2.5">Status</th>}
+                    {show('location') && <th className="px-3 py-2.5">Location</th>}
+                    {show('kits') && <th className="px-3 py-2.5">Used in kits</th>}
+                    {show('purchase') && <th className="px-3 py-2.5">Purchase</th>}
+                    {show('cost') && <th className="px-3 py-2.5 text-right">Cost</th>}
+                    {show('replacement') && <th className="px-3 py-2.5 text-right">Replacement</th>}
+                    {show('recovery') && <th className="px-3 py-2.5">Recovery</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {records.map((r) => {
                     const t = tracking.get(r.id);
                     const kind = recordKind(r);
+                    const inKits = kitsOf.get(r.id) ?? [];
                     return (
                       <tr key={r.id} onClick={() => onViewAsset(r.id)} className="cursor-pointer border-b last:border-0 hover:bg-muted/30">
                         <td className="px-3 py-2 w-16"><KindPill kind={kind} /></td>
@@ -321,55 +347,48 @@ export default function ItemDetailScreen({
                             <span className="inline-flex items-center gap-1.5 font-sans text-[13px] font-medium text-amber-900"><Layers className="h-3.5 w-3.5 text-amber-700" aria-hidden />{`Lot of ${r.quantity ?? 1}${r.status === 'Missing' ? ' · Missing' : ''}`}</span>
                           ) : <span className="text-muted-foreground">—</span>}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap font-mono text-[13px] text-gray-700">{r.serial_number || <span className="text-muted-foreground">—</span>}</td>
+                        {show('serial') && <td className="px-3 py-2 whitespace-nowrap font-mono text-[13px] text-gray-700">{r.serial_number || <span className="text-muted-foreground">—</span>}</td>}
                         <td className="px-3 py-2 text-right tabular-nums">{r.quantity ?? 1}</td>
-                        <td className="px-3 py-2"><StatusBadge status={r.status} /></td>
-                        <td className="px-3 py-2">
-                          {t ? (
-                            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                              <TrackingStatusBadge status={t.status} />
-                              {t.location && <span className="text-xs">{t.location}</span>}
-                            </span>
-                          ) : <span className="text-xs text-muted-foreground">Not tracked</span>}
-                        </td>
-                        <td className="px-3 py-2 text-xs whitespace-nowrap">{[r.vendor, r.acquisition_date].filter(Boolean).join(' · ') || '—'}</td>
-                        <td className="px-3 py-2 text-right text-xs tabular-nums">{r.item_cost != null ? money(Number(r.item_cost)) : '—'}</td>
-                        <td className="px-3 py-2 text-right text-xs tabular-nums">{r.replacement_value != null ? wholeMoney(Number(r.replacement_value)) : '—'}</td>
-                        <td className="px-3 py-2 text-xs whitespace-nowrap">{r.recovery_period || '—'}</td>
+                        {show('status') && <td className="px-3 py-2"><StatusBadge status={r.status} /></td>}
+                        {show('location') && (
+                          <td className="px-3 py-2">
+                            {t ? (
+                              <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                                <TrackingStatusBadge status={t.status} />
+                                {t.location && <span className="text-xs">{t.location}</span>}
+                              </span>
+                            ) : <span className="text-xs text-muted-foreground">Not tracked</span>}
+                          </td>
+                        )}
+                        {show('kits') && (
+                          <td className="px-3 py-2 text-xs">
+                            {inKits.length === 0 ? <span className="text-muted-foreground">—</span> : (
+                              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                {inKits.slice(0, KITS_SHOWN).map((k) => (
+                                  <span key={k.id} className="inline-flex items-center gap-1">
+                                    {onViewKit ? (
+                                      <button type="button" className="p-0 text-left text-xs font-medium hover:text-sky-700 hover:underline" onClick={(e) => { e.stopPropagation(); onViewKit(k.id); }}>{k.name}</button>
+                                    ) : <span className="font-medium">{k.name}</span>}
+                                    {k.any && <span className="text-muted-foreground" title="Counted by item, not tied to this unit or lot">(any)</span>}
+                                  </span>
+                                ))}
+                                {inKits.length > KITS_SHOWN && (
+                                  <span className="text-muted-foreground" title={inKits.slice(KITS_SHOWN).map((k) => k.name).join(', ')}>{`+${inKits.length - KITS_SHOWN} more`}</span>
+                                )}
+                              </span>
+                            )}
+                          </td>
+                        )}
+                        {show('purchase') && <td className="px-3 py-2 text-xs whitespace-nowrap">{[r.vendor, r.acquisition_date].filter(Boolean).join(' · ') || '—'}</td>}
+                        {show('cost') && <td className="px-3 py-2 text-right text-xs tabular-nums">{r.item_cost != null ? money(Number(r.item_cost)) : '—'}</td>}
+                        {show('replacement') && <td className="px-3 py-2 text-right text-xs tabular-nums">{r.replacement_value != null ? wholeMoney(Number(r.replacement_value)) : '—'}</td>}
+                        {show('recovery') && <td className="px-3 py-2 text-xs whitespace-nowrap">{r.recovery_period || '—'}</td>}
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-          </GigSection>
-
-          <GigSection title="Used in kits" summary={realKitCount ? plural(realKitCount, 'kit') : undefined} className="lg:col-span-3">
-            {kitLines.length === 0 ? (
-              <p className="text-sm italic text-muted-foreground">Not in any kit</p>
-            ) : (
-              <table className="w-full text-sm">
-                <tbody>
-                  {kitLines.map((line) => {
-                    const record = line.asset_id ? item.records.find((r) => r.id === line.asset_id) : null;
-                    return (
-                      <tr key={line.id} className="border-b border-border/40 last:border-0">
-                        <td className="py-1.5 pr-3 font-semibold">
-                          {line.kit && onViewKit && !line.kit.loose ? (
-                            <button type="button" className="hover:text-sky-700 hover:underline" onClick={() => onViewKit(line.kit!.id)}>{line.kit.name}</button>
-                          ) : line.kit?.name}
-                        </td>
-                        <td className="py-1.5 pr-3 font-mono text-xs text-muted-foreground">{line.kit?.tag_number}</td>
-                        <td className="py-1.5 pr-3">
-                          {line.equipment_item_id ? `${line.quantity} × any` : record ? unitLabel(record) : 'a specific unit'}
-                        </td>
-                        <td className="py-1.5 text-xs text-muted-foreground">{line.kit?.is_container ? 'Container' : 'Items'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
           </GigSection>
         </div>
       </div>
