@@ -1,4 +1,4 @@
-// A14: the database is reached only through src/services. Used by eslint.config.js (the rule)
+// A14: the database is reached only through src/services. Used by eslint.config.mjs (the rule)
 // and src/test/dbAccess.test.ts (which keeps the allowlist exact).
 
 /**

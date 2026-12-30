@@ -149,7 +149,7 @@ Then set their secrets. The full list, with what breaks when each one is missing
 
 1. `npm ci`
 2. `npm run typecheck` — TypeScript strict mode against the root `tsconfig.json`
-3. `npm run lint` — ESLint flat config (`eslint.config.js`)
+3. `npm run lint` — ESLint flat config (`eslint.config.mjs`)
 4. `npm run test:run` — full Vitest suite
 5. `npm run build` — production Vite build
 

@@ -111,7 +111,7 @@ Called once a day by a `pg_cron` + `pg_net` job, not by users. It checks Supabas
 - **Vitest 4** with **jsdom** — `npm run test:run` in CI.
 - **@testing-library/react** + **user-event** — component tests driven through the DOM rather than through internals.
 - Test files are co-located (`*.test.ts[x]`). The include glob is repo-wide, so edge-function tests under `supabase/functions/server/lib/pure/` run in the same suite as frontend tests.
-- **ESLint 10** flat config (`eslint.config.js`) and **TypeScript strict mode**, both gating CI and `deploy_prod.sh`.
+- **ESLint 10** flat config (`eslint.config.mjs`) and **TypeScript strict mode**, both gating CI and `deploy_prod.sh`.
 
 See [testing.md](../development/testing.md).
 
