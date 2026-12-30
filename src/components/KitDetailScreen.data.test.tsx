@@ -12,6 +12,12 @@ import { getKit, getKitComponentTree, getKitFlattenedContents, getKitFlattenedIt
 import { getEntityActivity } from '../services/activityLog.service'
 
 
+vi.mock('./kit/KitTrackingCard', () => ({
+  default: (p: { kitId: string; isContainer: boolean; assets: { id: string; label: string }[] }) => (
+    <div data-testid="kit-tracking-card" data-kit={p.kitId} data-container={String(p.isContainer)}>{p.assets.map((a) => a.label).join('|')}</div>
+  ),
+}))
+
 vi.mock('../services/kit.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/kit.service')>()
   return {

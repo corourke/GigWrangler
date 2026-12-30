@@ -9,6 +9,12 @@ import { getBackInHeaderSlot } from '../test/pageFrame'
 
 
 
+vi.mock('./kit/KitTrackingCard', () => ({
+  default: (p: { kitId: string; isContainer: boolean; assets: { id: string; label: string }[] }) => (
+    <div data-testid="kit-tracking-card" data-kit={p.kitId} data-container={String(p.isContainer)}>{p.assets.map((a) => a.label).join('|')}</div>
+  ),
+}))
+
 // countInventoryItems/maxTreeDepth are plain, pure functions — keep the real
 // implementations so these tests actually exercise the container-aware
 // counting logic, not a hand-rolled stand-in that could drift from it.
@@ -223,5 +229,13 @@ describe('KitDetailScreen: labelled toggle (A19)', () => {
     render(<KitDetailScreen {...mockProps} />)
     const box = await screen.findByLabelText('Show container contents')
     expect(box).toHaveAttribute('role', 'checkbox')
+  })
+
+  it('shows the kit’s Tracking card with its units and lots (E4)', async () => {
+    render(<KitDetailScreen organization={makeOrganization()} user={makeUser()} userRole="Viewer" kitId="kit-1" onBack={vi.fn()} onEdit={vi.fn()} onSwitchOrganization={vi.fn()} onLogout={vi.fn()} />)
+    const card = await screen.findByTestId('kit-tracking-card')
+    expect(card).toHaveAttribute('data-kit', 'kit-1')
+    expect(card).toHaveAttribute('data-container', 'false')
+    expect(card).toHaveTextContent('LED Par Light|Cable Snake')
   })
 })

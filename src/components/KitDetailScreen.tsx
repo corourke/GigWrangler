@@ -22,6 +22,7 @@ import { countInventoryItems, maxTreeDepth, type KitComponentTreeNode } from '..
 import { useKitDetailData, type FlattenedItemRow } from './kit/useKitDetailData';
 import { pieceValue, summarizeItem } from '../utils/equipmentItems';
 import ActivityFeed from './ActivityFeed';
+import KitTrackingCard from './kit/KitTrackingCard';
 import { History } from 'lucide-react';
 
 interface KitDetailScreenProps {
@@ -324,6 +325,16 @@ export default function KitDetailScreen({
             <p className="text-3xl text-gray-900">{formatCurrency(kit.rental_value || 0)}</p>
           </Card>
         </div>
+
+        <KitTrackingCard
+          organizationId={organization.id}
+          kitId={kitId}
+          isContainer={!!kit.is_container}
+          assets={flattenedAssets.map((row) => ({
+            id: row.asset_id,
+            label: `${row.asset?.manufacturer_model || 'Unknown Asset'}${row.asset?.tag_number ? ` (#${row.asset.tag_number})` : ''}`,
+          }))}
+        />
 
         {/* Flattened Assets Table */}
         <Card className="p-6">
