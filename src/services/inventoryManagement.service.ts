@@ -191,7 +191,7 @@ export const OUT_STATUSES = [
 /** A unit or lot on its own and a container's own row are what a person moves; a line inside a container goes with the case, and a logical kit's own row isn't a piece. */
 const movable = (l: LocationItem) => (l.asset_id ? !l.is_container : l.is_container);
 
-/** A line still out at a gig: what that gig's own newest row for a (kit, unit or lot) says is there. */
+/** A line still out at a gig: where its newest row (anywhere) puts it, at the pieces that row holds. */
 interface OutLine { gig_id: string; kit_id: string | null; asset_id: string | null; quantity: number; status: string }
 
 /**
@@ -207,35 +207,17 @@ async function readTrackingRows<T>(organizationId: string, select: string, narro
 }
 
 /**
- * What is still out at each gig, by that gig's own rows: for each (gig, kit, unit or lot) the newest row, and if its status is not
- * In Warehouse it is out, at the pieces that row holds. This is the gig page's reading of "what is out here", and it does not
- * depend on where the same unit was scanned at some other gig since. A unit or lot on its own and a case's own row are lines; a
- * line inside a case goes with the case, and a logical kit's own row is not a piece. A retired record is not out.
+ * What is still out, line by line, by Locations' rule (the one rule both views share): a unit's newest row anywhere, and a lot by
+ * its pieces, decides where it is; it is out if that is not In Warehouse, and it belongs to the gig of that newest row. A later
+ * return of the same unit at another gig therefore puts it home, here as in Locations. A unit or lot on its own and a case's own
+ * row are lines; a line inside a case goes with the case, and a logical kit's own row is not a piece.
  */
 async function readOutLines(organizationId: string, gigId?: string): Promise<OutLine[]> {
-  const rows = (await readTrackingRows<DbInventoryTracking & { kit?: { is_container?: boolean } | null }>(
-    organizationId,
-    'id, gig_id, kit_id, asset_id, status, quantity, scanned_at, created_at, kit:kit_id(is_container)',
-    (q) => (gigId ? q.eq('gig_id', gigId) : q),
-  )).filter((r) => !gigId || r.gig_id === gigId);
-  const kitIsCase = new Map(rows.filter((r) => r.kit_id).map((r) => [r.kit_id as string, !!r.kit?.is_container]));
-  const lines = getLatestByKey(rows as DbInventoryTracking[])
-    .filter((r) => OUT_STATUSES.includes(r.status))
-    .filter((r) => (r.asset_id ? !kitIsCase.get(r.kit_id ?? '') : !!r.kit_id && !!kitIsCase.get(r.kit_id)));
-  const assetIds = [...new Set(lines.map((l) => l.asset_id).filter((id): id is string => !!id))];
-  const retired = new Set<string>();
-  if (assetIds.length > 0) {
-    const supabase = getSupabase();
-    const records = await inChunks(assetIds, async (chunk) => {
-      const { data, error } = await (supabase.from('assets') as any).select('id, status, retired_on').in('id', chunk);
-      if (error) throw error;
-      return (data ?? []) as { id: string; status: string; retired_on: string | null }[];
-    });
-    for (const r of records) if (isRetired(r)) retired.add(r.id);
-  }
-  return lines
-    .filter((l) => !l.asset_id || !retired.has(l.asset_id))
-    .map((l) => ({ gig_id: l.gig_id, kit_id: l.kit_id ?? null, asset_id: l.asset_id ?? null, status: l.status, quantity: Math.max(1, Number((l as any).quantity ?? 1) || 1) }));
+  const lines = await getItemsByLocation(organizationId, { status: OUT_STATUSES, ...(gigId ? { gigId } : {}) });
+  return lines.filter(movable).map((l) => ({
+    gig_id: l.gig_id, kit_id: l.kit_id || null, asset_id: l.asset_id ?? null, status: l.status,
+    quantity: Math.max(1, Number(l.quantity ?? 1) || 1),
+  }));
 }
 
 /** Pieces still out at each gig, any gig status (E3), and how many of them were left at the gig as Not Returned. */

@@ -2187,47 +2187,64 @@ describe('inventoryManagement.service', () => {
       return chain;
     };
 
-    it('lists the three past gigs and their 12 pieces, even past one page of rows and with a later return of the same units elsewhere', async () => {
+    it('on a real organization’s shape nothing is out: the twelve units were last scanned back In Warehouse at another gig, past a page of older rows', async () => {
       const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
       const t = trackingTable(allRows);
       const seen: string[][] = [];
       mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? t.make() : assetsTable(seen)()));
       const out = await getEquipmentOutByGig('org-1');
-      expect(Object.fromEntries(out)).toEqual({
-        'gig-s1': { out: 4, notReturned: 0 }, 'gig-s2': { out: 4, notReturned: 0 }, 'gig-s3': { out: 4, notReturned: 0 },
-      });
-      // Every read of the tracking rows is paged.
+      expect(Object.fromEntries(out)).toEqual({});
+      // Every read of the tracking rows is paged, so the rows past the first thousand are seen.
       expect(t.requests.every((r) => r.ranged)).toBe(true);
     });
 
-    it('is not misled by a later return of the same unit at another gig: out at a gig is that gig’s own newest row for it', async () => {
+    it('a unit whose newest row anywhere is out at a past gig is listed against that gig', async () => {
       const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
-      mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? trackingTable([...laterReturn, ...outRows]).make() : assetsTable([])()));
+      // The same twelve units, but no later return: each one's newest row is still out at its own gig.
+      mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? trackingTable([...filler, ...outRows]).make() : assetsTable([])()));
       const out = await getEquipmentOutByGig('org-1');
-      expect([...out.keys()].sort()).toEqual(settled);
-      expect(out.has('gig-cancelled')).toBe(false);
+      expect(Object.fromEntries(out)).toEqual({
+        'gig-s1': { out: 4, notReturned: 0 }, 'gig-s2': { out: 4, notReturned: 0 }, 'gig-s3': { out: 4, notReturned: 0 },
+      });
     });
 
-    it('leaves out a retired record that still has an out row, and asks about records a page of ids at a time', async () => {
+    it('a unit out at one gig and later seen out at another belongs to the later gig only', async () => {
+      const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
+      const rows = [row('r-a', 'gig-s1', 'kit-0', 'moved', 'In Transit', '2026-06-01T10:00:00Z'), row('r-b', 'gig-s2', 'kit-1', 'moved', 'Checked Out', '2026-06-05T10:00:00Z')];
+      mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? trackingTable(rows).make() : assetsTable([])()));
+      const out = await getEquipmentOutByGig('org-1');
+      expect(Object.fromEntries(out)).toEqual({ 'gig-s2': { out: 1, notReturned: 0 } });
+    });
+
+    it('asks about records a page of ids at a time, however many are out', async () => {
       const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
       const many = Array.from({ length: 230 }, (_, i) => row(`m-${i}`, 'gig-big', 'kit-big', `big${i}`, 'On Site', '2026-06-01T10:00:00Z'));
       const t = trackingTable(many);
       const seen: string[][] = [];
-      mockSupabase.from.mockImplementation((table: string) => {
-        if (table === 'inventory_tracking') return t.make();
-        const chain = assetsTable(seen)();
-        const originalThen = chain.then;
-        chain.then = (resolve: any, reject: any) => originalThen((r: any) => resolve({ ...r, data: r.data.map((a: any) => (a.id === 'big7' ? { ...a, status: 'Missing', retired_on: '2026-10-01' } : a)) }), reject);
-        return chain;
-      });
+      mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? t.make() : assetsTable(seen)()));
       const out = await getEquipmentOutByGig('org-1');
-      expect(out.get('gig-big')).toEqual({ out: 229, notReturned: 0 });
+      expect(out.get('gig-big')).toEqual({ out: 230, notReturned: 0 });
       expect(Math.max(...seen.map((ids) => ids.length))).toBeLessThanOrEqual(100);
     });
 
-    it('lists only gigs that really have equipment out: a planned gig in the usual window is left off, the three past gigs are on', async () => {
+    it('lists no gig at all on that shape: a planned gig in the usual window is left off and the past gigs have nothing out', async () => {
       const { getActiveGigsWithTracking } = await import('./inventoryManagement.service');
       const t = trackingTable(allRows);
+      let gigsCall = 0;
+      const gigRows = [[{ id: 'gig-planned', title: 'Next Month', start: '2026-12-31T00:00:00Z', end: '2026-12-31T04:00:00Z', status: 'Booked' }], []];
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'inventory_tracking') return t.make();
+        if (table === 'gig_participants') return makeQueryChain({ data: [...settled, 'gig-planned', 'gig-cancelled'].map((gig_id) => ({ gig_id })), error: null });
+        if (table === 'gigs') return makeQueryChain({ data: gigRows[Math.min(gigsCall++, 1)], error: null });
+        if (table === 'assets') return assetsTable([])();
+        return makeQueryChain({ data: [], error: null });
+      });
+      expect(await getActiveGigsWithTracking('org-1')).toEqual([]);
+    });
+
+    it('lists the past gigs whose units really are still out, and leaves off the planned one', async () => {
+      const { getActiveGigsWithTracking } = await import('./inventoryManagement.service');
+      const t = trackingTable([...filler, ...outRows]);
       let gigsCall = 0;
       const gigRows = [
         [{ id: 'gig-planned', title: 'Next Month', start: '2026-12-31T00:00:00Z', end: '2026-12-31T04:00:00Z', status: 'Booked' }],
@@ -2235,7 +2252,7 @@ describe('inventoryManagement.service', () => {
       ];
       mockSupabase.from.mockImplementation((table: string) => {
         if (table === 'inventory_tracking') return t.make();
-        if (table === 'gig_participants') return makeQueryChain({ data: [...settled, 'gig-planned', 'gig-cancelled'].map((gig_id) => ({ gig_id })), error: null });
+        if (table === 'gig_participants') return makeQueryChain({ data: [...settled, 'gig-planned'].map((gig_id) => ({ gig_id })), error: null });
         if (table === 'gigs') return makeQueryChain({ data: gigRows[Math.min(gigsCall++, 1)], error: null });
         if (table === 'assets') return assetsTable([])();
         return makeQueryChain({ data: [], error: null });
@@ -2261,7 +2278,7 @@ describe('inventoryManagement.service', () => {
 
     it('Mark all returned writes a return for each line out at that gig, from its own rows', async () => {
       const { returnAllEquipmentForGig } = await import('./inventoryManagement.service');
-      const t = trackingTable(allRows);
+      const t = trackingTable([...filler, ...outRows]);
       const write = makeQueryChain({ data: null, error: null });
       mockSupabase.from.mockImplementation((table: string) => {
         if (table === 'inventory_tracking') {
