@@ -91,11 +91,14 @@ When you count fewer than went out, GigWrangler asks about the rest:
 ### When not everything came back
 
 Tapping a line's check still brings everything back at once. When some pieces didn't
-come back, or need repair, tap **⋯** at the right of the line instead ("Problems with
-*item*"). It's there only in **Unload**, and only while pieces are still out. On a lot's
-counter, **Some didn't come back?** opens the same sheet.
+come back, or need repair, tap **Problems** at the top, beside **Finish unload**
+(Staff, Managers and Admins; Viewers don't have it). "Tap a line to report a problem
+with it." appears, and lines with pieces still out get a light outline: tap one to
+open its sheet. The button reads **Done** while this is on; tap it to go back to normal
+unloading. On a lot's counter, **Some didn't come back?** opens the same sheet.
 
-**Problems:** *item* shows how many are "still out at the gig", and splits them:
+**Problems:** *item* shows how many are "still out at the gig", and splits them (on a
+small screen the sheet scrolls, and **Apply** and **Cancel** stay in view):
 
 - **Back home**: what came back.
 - **Missing**: lost, and written off. Only Admins and Managers see it, and it needs a
@@ -119,6 +122,10 @@ shows how many came back, such as "Any · 9 / 11", and "2 left at the gig" or "1
 maintenance". Sending to maintenance works offline and is sent later; marking missing
 doesn't. If marking missing fails, you see "Could not mark them missing. Try again, or
 leave them at the gig.", and nothing else on that line is marked back.
+
+A unit or lot written off as missing shows a **Missing** badge on its line. It's
+handled: it has no sheet, isn't listed by **Finish unload**, and no longer counts as
+out on **Out on gigs** or **Locations**.
 
 ### Finishing
 
