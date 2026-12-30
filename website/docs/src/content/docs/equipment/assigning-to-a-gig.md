@@ -147,7 +147,7 @@ now back at the **Warehouse**.
 
 ## Equipment still out
 
-**Equipment → Out on gigs** ("Equipment still out, by gig") lists every gig your organization has equipment still out at, whatever its date or status. Gigs outside the usual range (past ones, and cancelled ones) come first, in their own section, **Past or cancelled gigs with equipment out**, so nothing out there is forgotten. Each shows its status, with a red **Cancelled** badge for a cancelled gig, and how much is still out, such as "6 pieces still out". A cancelled gig adds "This gig was cancelled. Equipment still out needs to come back."
+**Equipment → Out on gigs** ("Equipment still out, by gig") lists only the gigs your organization really has equipment still out at, whatever their date or status. A gig whose equipment is only planned, or all back, isn't listed; with none out anywhere you see "No equipment is out on any gig." Each gig is judged by its own latest scans, so a unit that went on to another gig and came back from there still shows as out at the first gig if it was never returned from it. Gigs outside the usual range (past ones, and cancelled ones) come first, in their own section, **Past or cancelled gigs with equipment out**, so nothing out there is forgotten. **Track a gig** at the top still opens the scanner for any gig. Each shows its status, with a red **Cancelled** badge for a cancelled gig, and how much is still out, such as "6 pieces still out". A cancelled gig adds "This gig was cancelled. Equipment still out needs to come back."
 
 Pieces left at the gig as **Not Returned** count as still out here, as on the gig's **Not returned** list and on **Locations**.
 
