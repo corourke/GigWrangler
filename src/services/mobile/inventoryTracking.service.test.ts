@@ -692,6 +692,24 @@ describe('inventoryTrackingService', () => {
     ])
   })
 
+  // #598: a record written off as missing is handled, though the write-off leaves no closing row for a whole unit.
+  it('getStillOut leaves out a unit or lot written off as missing', () => {
+    const row = (kit_id: string, asset_id: string, status: string, quantity: number) =>
+      ({ gig_id: 'gig-1', kit_id, asset_id, status, quantity, scanned_at: '2026-10-09T10:00:00.000Z', scanned_by: 'u' })
+    const packingList = {
+      top_level_kit_ids: ['top'],
+      hierarchy_edges: [],
+      kits: [{ kit: { id: 'top', is_container: false, direct_assets: [
+        { asset_id: 'k12', quantity: 1, asset: { id: 'k12', status: 'Missing', retired_on: '2026-10-10' } },
+        { asset_id: 'xlr', quantity: 10, asset: { id: 'xlr', status: 'Missing' } },
+        { asset_id: 'di', quantity: 1, asset: { id: 'di', status: 'Active' } },
+      ] } }],
+      extra_assets: { loose: { id: 'loose', status: 'Missing', retired_on: '2026-10-10' } },
+      tracking: [row('top', 'k12', 'Checked Out', 1), row('top', 'xlr', 'On Site', 10), row('top', 'di', 'On Site', 1), row('top', 'loose', 'On Site', 1)],
+    }
+    expect(inventoryTrackingService.getStillOut(packingList)).toEqual([{ kit_id: 'top', asset_id: 'di', quantity: 1 }])
+  })
+
   // #185: a unit tracked at the gig that isn't on the list is an extra. There is no swap (Cameron,
   // 10-10): an extra never stands in for a listed unit.
   describe('extras', () => {

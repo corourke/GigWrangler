@@ -1,6 +1,6 @@
 import { getSupabase, listAllRecords, fetchAllPages, inChunks } from './base/dataAccess';
 import { handleApiError } from '../utils/api-error-utils';
-import { SCANNING_MODES, RETURNED_STATUS } from '../config/inventoryWorkflow';
+import { SCANNING_MODES, RETURNED_STATUS, NOT_RETURNED_STATUS } from '../config/inventoryWorkflow';
 import { getKitComponentTree, flattenToScanUnits, type KitComponentTreeNode } from './kit.service';
 import type { DbInventoryTracking } from '../utils/supabase/types';
 import { isRetired, recordKind, withItemFields, withAssetItem, type ItemRecord } from '../utils/equipmentItems';
@@ -16,8 +16,10 @@ export interface GigWithTracking {
   status: string;
   /** In the usual window (Booked or DateHold, ended within a week, starting within two). Others are listed because equipment is still out on them (E3). */
   in_window: boolean;
-  /** Pieces still out at this gig, counted as Locations counts them. */
+  /** Pieces still out at this gig, counted as Locations counts them: those left at the gig as Not Returned are out too. */
   out_count: number;
+  /** Of those, the pieces left at the gig on purpose (Not Returned): Mark all returned leaves them for the Not returned section. */
+  not_returned_count: number;
   kit_assignments: KitAssignmentWithTracking[];
 }
 
@@ -177,8 +179,14 @@ function formatUserName(user: { first_name?: string; last_name?: string; email?:
   return full || user.email || null;
 }
 
-/** The statuses that mean equipment is out: every scanning status but the one that means back in the warehouse. */
-export const OUT_STATUSES = Array.from(new Set(SCANNING_MODES.map((m) => m.resultingStatus))).filter((st) => st !== RETURNED_STATUS);
+/**
+ * The statuses that mean equipment is out: every scanning status but the one that means back in the warehouse, and Not Returned
+ * (pieces left at the gig on Unload), so "still out" agrees with the gig's Not returned section.
+ */
+export const OUT_STATUSES = [
+  ...Array.from(new Set(SCANNING_MODES.map((m) => m.resultingStatus))).filter((st) => st !== RETURNED_STATUS),
+  NOT_RETURNED_STATUS,
+];
 
 /** A unit or lot on its own and a container's own row are what a person moves; a line inside a container goes with the case, and a logical kit's own row isn't a piece. */
 const movable = (l: LocationItem) => (l.asset_id ? !l.is_container : l.is_container);
@@ -212,12 +220,15 @@ async function readOutLines(organizationId: string, gigId?: string): Promise<Out
   }));
 }
 
-/** Pieces still out at each gig, any gig status (E3): Out on gigs and the Locations gig filter list the gigs it names. */
-export async function getEquipmentOutByGig(organizationId: string): Promise<Map<string, number>> {
+/** Pieces still out at each gig, any gig status (E3), and how many of them were left at the gig as Not Returned. */
+export async function getEquipmentOutByGig(organizationId: string): Promise<Map<string, { out: number; notReturned: number }>> {
   try {
-    const out = new Map<string, number>();
+    const out = new Map<string, { out: number; notReturned: number }>();
     for (const line of await readOutLines(organizationId)) {
-      out.set(line.gig_id, (out.get(line.gig_id) ?? 0) + line.quantity);
+      const entry = out.get(line.gig_id) ?? { out: 0, notReturned: 0 };
+      entry.out += line.quantity;
+      if (line.status === NOT_RETURNED_STATUS) entry.notReturned += line.quantity;
+      out.set(line.gig_id, entry);
     }
     return out;
   } catch (err) {
@@ -343,7 +354,8 @@ export async function getGigEquipmentLines(organizationId: string, gigId: string
  */
 export async function returnAllEquipmentForGig(params: { organizationId: string; gigId: string; createdBy: string }): Promise<number> {
   try {
-    const lines = await readOutLines(params.organizationId, params.gigId);
+    // Pieces left at the gig on purpose (Not Returned) are not cleared in one tap: they stay in the gig's Not returned section.
+    const lines = (await readOutLines(params.organizationId, params.gigId)).filter((l) => l.status !== NOT_RETURNED_STATUS);
     const location = SCANNING_MODES.find((m) => m.resultingStatus === RETURNED_STATUS)?.locationLabel ?? null;
     return await setEquipmentLines({
       organizationId: params.organizationId, lines, status: RETURNED_STATUS, location, createdBy: params.createdBy,
@@ -390,7 +402,7 @@ export async function getActiveGigsWithTracking(
 
     // Gigs outside that window, any status or date, that still have equipment out (E3). Only a failed look-up is
     // left out: the usual gigs still list.
-    let outByGig = new Map<string, number>();
+    let outByGig = new Map<string, { out: number; notReturned: number }>();
     try {
       outByGig = await getEquipmentOutByGig(organizationId);
     } catch (err) {
@@ -407,7 +419,7 @@ export async function getActiveGigsWithTracking(
     }
     // Only gigs that really have equipment still out: one that is just planned, or whose equipment is all back, is left off
     // (Out on gigs is where to see what is out; "Track a gig" opens the scanning panel for any gig).
-    const gigs = [...(windowGigs ?? []), ...extraGigs].filter((g: any) => !onlyWithEquipmentOut || (outByGig.get(g.id) ?? 0) > 0);
+    const gigs = [...(windowGigs ?? []), ...extraGigs].filter((g: any) => !onlyWithEquipmentOut || (outByGig.get(g.id)?.out ?? 0) > 0);
     if (gigs.length === 0) return [];
 
     const activeGigIds = gigs.map((g: any) => g.id);
@@ -493,7 +505,8 @@ export async function getActiveGigsWithTracking(
         end: gig.end,
         status: gig.status,
         in_window: inWindow.has(gig.id),
-        out_count: outByGig.get(gig.id) ?? 0,
+        out_count: outByGig.get(gig.id)?.out ?? 0,
+        not_returned_count: outByGig.get(gig.id)?.notReturned ?? 0,
         kit_assignments: gigAssignments.map((a: any) => ({
           kit_id: a.kit_id,
           kit: {
@@ -597,22 +610,24 @@ export async function getItemsByLocation(
 
     // Where things are now (newest row wins, across gigs), then the filters: filtering the
     // rows first would let an older row that matches stand in for a newer one that doesn't.
-    const records = await readTrackingRows<any>(
+    const allRecords = await readTrackingRows<any>(
       organizationId,
       'id, gig_id, kit_id, asset_id, status, location, scanned_at, quantity, scanned_by, notes, created_at, scanned_by_user:users!scanned_by(first_name, last_name, email), kit:kit_id(name, is_container, tag_number), gig:gig_id(title)',
     );
 
     // A page of ids at a time: a long list makes the request URL too long.
-    const assets = await inChunks([...new Set(records.filter((r) => r.asset_id).map((r) => r.asset_id as string))], async (chunk) => {
+    const assets = await inChunks([...new Set(allRecords.filter((r) => r.asset_id).map((r) => r.asset_id as string))], async (chunk) => {
       const { data, error: assetsError } = await supabase
         .from('assets')
-        .select('id, tag_number, serial_number, quantity, equipment_item_id, status, maintenance_location, maintenance_pending, item:equipment_items(manufacturer_model)')
+        .select('id, tag_number, serial_number, quantity, equipment_item_id, status, retired_on, maintenance_location, maintenance_pending, item:equipment_items(manufacturer_model)')
         .in('id', chunk);
       if (assetsError) throw assetsError;
       return (data ?? []) as any[];
     });
 
     const assetMap = new Map((assets ?? []).map((a: any) => [a.id, withItemFields(a)]));
+    // A record written off as missing (or otherwise gone) is not anywhere: the write-off of a whole unit or lot leaves no closing row.
+    const records = allRecords.filter((r) => !r.asset_id || !assetMap.has(r.asset_id) || !isRetired(assetMap.get(r.asset_id)));
     const statuses = filters.status ? [filters.status].flat() : null;
     const containers = new Set(records.filter((r) => r.kit_id && r.kit?.is_container).map((r) => r.kit_id as string));
     const isLot = (id: string) => assetMap.has(id) && recordKind(assetMap.get(id)) === 'lot';

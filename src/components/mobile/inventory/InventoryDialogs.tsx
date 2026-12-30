@@ -11,6 +11,7 @@ import { Label } from '../../ui/label';
 import { Textarea } from '../../ui/textarea';
 import type { InventoryScreen } from './useInventoryScreen';
 import { scannedByName, formatScannedAt } from './inventoryModel';
+import { ExceptionSheet } from './ExceptionSheet';
 
 export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
   const {
@@ -31,6 +32,11 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
     setAddSearch,
     shortReturn,
     setShortReturn,
+    exception,
+    exceptionCandidates,
+    openException,
+    closeException,
+    applyException,
     finishing,
     setFinishing,
     userRole,
@@ -86,12 +92,34 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
               </p>
             </div>
           ) : null}
+          {counter && selectedMode.resultingStatus === RETURNED_STATUS ? (
+            <Button
+              variant="ghost"
+              className="h-9 text-sm text-sky-700"
+              onClick={() => {
+                const { kitId, assetId, name, line } = counter;
+                setCounter(null);
+                openException(kitId, name, exceptionCandidates(kitId, [{ id: assetId, quantity: line }], name));
+              }}
+            >
+              Some didn't come back?
+            </Button>
+          ) : null}
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" className="h-11" onClick={() => setCounter(null)}>Cancel</Button>
             <Button className="h-11" onClick={() => void confirmCounter()}>Confirm</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ExceptionSheet
+        state={exception}
+        canMissing={canManage(userRole) && navigator.onLine}
+        missingNeedsConnection={canManage(userRole) && !navigator.onLine}
+        canMaintenance={isStaffOrAbove(userRole)}
+        onClose={closeException}
+        onApply={applyException}
+      />
 
       <Dialog open={shortReturn !== null} onOpenChange={(open) => (!open ? setShortReturn(null) : undefined)}>
         <DialogContent className="sm:max-w-sm">

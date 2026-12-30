@@ -14,6 +14,7 @@ vi.mock('../config/inventoryWorkflow', () => ({
     { id: 'unload', label: 'Unload', resultingStatus: 'In Warehouse', description: '', locationLabel: 'Warehouse' },
   ],
   RETURNED_STATUS: 'In Warehouse',
+  NOT_RETURNED_STATUS: 'Not Returned',
 }));
 
 function makeQueryChain(result: { data: any; error: any }) {
@@ -1845,10 +1846,13 @@ describe('inventoryManagement.service', () => {
       { id: 'u1', manufacturer_model: 'Amp', tag_number: 'A-1', serial_number: null, quantity: 1, status: 'Active' },
       { id: 'u2', manufacturer_model: 'Amp', tag_number: 'A-2', serial_number: null, quantity: 1, status: 'Active' },
       { id: 'lot', manufacturer_model: 'Cable', tag_number: null, serial_number: null, quantity: 10, status: 'Active' },
+      { id: 'lot2', manufacturer_model: 'Tape', tag_number: null, serial_number: null, quantity: 6, status: 'Active' },
     ];
     const rows = [
       tracked('r1', 'gig-cancelled', 'u1', 'Checked Out', '2026-10-01T10:00:00Z'),
       tracked('r2', 'gig-cancelled', 'lot', 'On Site', '2026-10-01T10:00:00Z', 4),
+      // Two left at the gig on Unload: still out, and flagged on purpose.
+      tracked('r5', 'gig-cancelled', 'lot2', 'Not Returned', '2026-10-01T10:00:00Z', 2),
       tracked('r3', 'gig-done', 'u2', 'Checked Out', '2026-10-01T10:00:00Z'),
       tracked('r4', 'gig-done', 'u2', 'In Warehouse', '2026-10-02T10:00:00Z'),
     ];
@@ -1863,11 +1867,11 @@ describe('inventoryManagement.service', () => {
       });
     };
 
-    it('counts the pieces still out for each gig: a lot by its pieces, nothing that came back', async () => {
+    it('counts the pieces still out for each gig: a lot by its pieces, pieces left at the gig as Not Returned too, nothing that came back', async () => {
       const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
       mockTables();
       const out = await getEquipmentOutByGig('org-1');
-      expect(Object.fromEntries(out)).toEqual({ 'gig-cancelled': 5 });
+      expect(Object.fromEntries(out)).toEqual({ 'gig-cancelled': { out: 7, notReturned: 2 } });
     });
 
     it('lists a cancelled gig with equipment out, and leaves off a gig in the usual window that has nothing out', async () => {
@@ -1877,8 +1881,8 @@ describe('inventoryManagement.service', () => {
         [{ id: 'gig-cancelled', title: 'Old Fair', start: '2026-05-01T00:00:00Z', end: '2026-05-01T04:00:00Z', status: 'Cancelled' }],
       ]);
       const result = await getActiveGigsWithTracking('org-1');
-      expect(result.map((g) => [g.id, g.status, g.in_window, g.out_count])).toEqual([
-        ['gig-cancelled', 'Cancelled', false, 5],
+      expect(result.map((g) => [g.id, g.status, g.in_window, g.out_count, g.not_returned_count])).toEqual([
+        ['gig-cancelled', 'Cancelled', false, 7, 2],
       ]);
     });
 
@@ -1904,7 +1908,7 @@ describe('inventoryManagement.service', () => {
       expect(result[0].in_window).toBe(true);
     });
 
-    it('marks everything out at a gig as returned to the warehouse, each line at the pieces it has', async () => {
+    it('marks what is out at a gig as returned to the warehouse, each line at the pieces it has, and skips what was left at the gig as Not Returned', async () => {
       const { returnAllEquipmentForGig } = await import('./inventoryManagement.service');
       const write = makeQueryChain({ data: null, error: null });
       let trackingCalls = 0;
@@ -1917,6 +1921,7 @@ describe('inventoryManagement.service', () => {
       expect(count).toBe(5);
       const written = write.insert.mock.calls[0][0] as any[];
       expect(written).toHaveLength(2);
+      expect(written.map((w) => w.asset_id)).not.toContain('lot2');
       expect(written).toEqual(expect.arrayContaining([
         expect.objectContaining({ gig_id: 'gig-cancelled', asset_id: 'u1', status: 'In Warehouse', location: 'Warehouse', quantity: 1, scanned_by: 'user-1', organization_id: 'org-1' }),
         expect.objectContaining({ gig_id: 'gig-cancelled', asset_id: 'lot', status: 'In Warehouse', location: 'Warehouse', quantity: 4 }),
@@ -1927,6 +1932,53 @@ describe('inventoryManagement.service', () => {
       const { returnAllEquipmentForGig } = await import('./inventoryManagement.service');
       mockTables();
       await expect(returnAllEquipmentForGig({ organizationId: 'org-1', gigId: 'gig-done', createdBy: 'user-1' })).resolves.toBe(0);
+    });
+  });
+
+  // #598: the write-off leaves no closing tracking row for a whole unit or lot, so the readers skip a record that is written off.
+  describe('a record written off as missing is not out anywhere', () => {
+    const tracked = (id: string, gig_id: string, asset_id: string, status: string, quantity = 1) => ({
+      id, gig_id, kit_id: 'k1', asset_id, status, location: 'Stage', quantity, scanned_at: '2026-10-01T10:00:00Z', created_at: '2026-10-01T10:00:00Z',
+      scanned_by: 'user-1', notes: null, scanned_by_user: null, kit: { name: 'Rack', is_container: false, tag_number: null }, gig: { title: gig_id },
+    });
+    const assetRows = [
+      { id: 'u1', manufacturer_model: 'Amp', tag_number: 'A-1', serial_number: null, quantity: 1, status: 'Missing', retired_on: '2026-10-02' },
+      { id: 'u2', manufacturer_model: 'Amp', tag_number: 'A-2', serial_number: null, quantity: 1, status: 'Active', retired_on: null },
+      { id: 'lot', manufacturer_model: 'Cable', tag_number: null, serial_number: null, quantity: 10, status: 'Missing', retired_on: null },
+    ];
+    const rows = [
+      tracked('r1', 'gig-a', 'u1', 'Checked Out'),
+      tracked('r2', 'gig-a', 'u2', 'Checked Out'),
+      tracked('r3', 'gig-a', 'lot', 'On Site', 10),
+    ];
+    const mockTables = (write?: any) => {
+      let trackingCalls = 0;
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'assets') return makeQueryChain({ data: assetRows, error: null });
+        if (table === 'inventory_tracking') return write && trackingCalls++ > 0 ? write : makeQueryChain({ data: rows, error: null });
+        return makeQueryChain({ data: [], error: null });
+      });
+    };
+
+    it('Out on gigs counts only the live unit', async () => {
+      const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
+      mockTables();
+      expect(Object.fromEntries(await getEquipmentOutByGig('org-1'))).toEqual({ 'gig-a': { out: 1, notReturned: 0 } });
+    });
+
+    it('Locations lists no written-off record at the gig', async () => {
+      const { getItemsByLocation } = await import('./inventoryManagement.service');
+      mockTables();
+      const lines = await getItemsByLocation('org-1', { gigId: 'gig-a' });
+      expect(lines.map((l) => l.asset_id)).toEqual(['u2']);
+    });
+
+    it('Mark all returned does not write a return for it', async () => {
+      const { returnAllEquipmentForGig } = await import('./inventoryManagement.service');
+      const write = makeQueryChain({ data: null, error: null });
+      mockTables(write);
+      await expect(returnAllEquipmentForGig({ organizationId: 'org-1', gigId: 'gig-a', createdBy: 'user-1' })).resolves.toBe(1);
+      expect((write.insert.mock.calls[0][0] as any[]).map((w) => w.asset_id)).toEqual(['u2']);
     });
   });
 
@@ -2199,7 +2251,7 @@ describe('inventoryManagement.service', () => {
       mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? trackingTable([...filler, ...outRows]).make() : assetsTable([])()));
       const out = await getEquipmentOutByGig('org-1');
       expect(Object.fromEntries(out)).toEqual({
-        'gig-s1': 4, 'gig-s2': 4, 'gig-s3': 4,
+        'gig-s1': { out: 4, notReturned: 0 }, 'gig-s2': { out: 4, notReturned: 0 }, 'gig-s3': { out: 4, notReturned: 0 },
       });
     });
 
@@ -2208,7 +2260,7 @@ describe('inventoryManagement.service', () => {
       const rows = [row('r-a', 'gig-s1', 'kit-0', 'moved', 'In Transit', '2026-06-01T10:00:00Z'), row('r-b', 'gig-s2', 'kit-1', 'moved', 'Checked Out', '2026-06-05T10:00:00Z')];
       mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? trackingTable(rows).make() : assetsTable([])()));
       const out = await getEquipmentOutByGig('org-1');
-      expect(Object.fromEntries(out)).toEqual({ 'gig-s2': 1 });
+      expect(Object.fromEntries(out)).toEqual({ 'gig-s2': { out: 1, notReturned: 0 } });
     });
 
     it('asks about records a page of ids at a time, however many are out', async () => {
@@ -2218,7 +2270,7 @@ describe('inventoryManagement.service', () => {
       const seen: string[][] = [];
       mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? t.make() : assetsTable(seen)()));
       const out = await getEquipmentOutByGig('org-1');
-      expect(out.get('gig-big')).toEqual(230);
+      expect(out.get('gig-big')).toEqual({ out: 230, notReturned: 0 });
       expect(Math.max(...seen.map((ids) => ids.length))).toBeLessThanOrEqual(100);
     });
 

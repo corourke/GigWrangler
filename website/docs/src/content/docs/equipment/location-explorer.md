@@ -62,7 +62,10 @@ Use the filters at the top to narrow the list:
   moved on to another gig isn't listed. Besides the current gigs (including one you've
   just unloaded), older and cancelled gigs that still have equipment out are offered
   too, a cancelled one as "*gig* (Cancelled)".
-- **Status Filter:** select a status to hide or show it. All four are on to start with.
+- **Status Filter:** select a status to hide or show it: the four scan statuses and
+  **Not Returned** (red), for pieces [left at a gig](/mobile/field-inventory/#when-not-everything-came-back)
+  when it was unloaded. All five are on to start with, so Locations, Out on gigs and the
+  gig's **Not returned** list show the same pieces.
 
 The filters look at where things are now, not at older records. If nothing matches,
 you'll see "No items found matching the selected filters."

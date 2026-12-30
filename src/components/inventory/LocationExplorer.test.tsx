@@ -161,6 +161,25 @@ describe('LocationExplorer', () => {
     expect(screen.getByText('In Warehouse')).toBeInTheDocument();
   });
 
+  // Pieces left at a gig on Unload are still out: Locations offers the status, and asks for it by default, so it agrees with Out on gigs.
+  it('offers Not Returned as a status, on by default', async () => {
+    render(<LocationExplorer organizationId="org-1" />);
+    expect(screen.getByText('Not Returned')).toBeInTheDocument();
+    await waitFor(() => expect(getItemsByLocation).toHaveBeenCalled());
+    const statuses = (getItemsByLocation as any).mock.calls.at(-1)[1].status as string[];
+    expect(statuses).toEqual(expect.arrayContaining(['Checked Out', 'In Transit', 'On Site', 'In Warehouse', 'Not Returned']));
+  });
+
+  it('lists a piece left at its gig as Not Returned, with the default filters', async () => {
+    (getItemsByLocation as any).mockImplementation(async (_org: string, f: any) =>
+      (f.status as string[]).includes('Not Returned')
+        ? [{ kit_id: 'k1', kit_name: 'Rack', is_container: false, asset_id: 'a1', asset_name: 'Left Amp', tag_number: null, status: 'Not Returned',
+            location: null, gig_id: 'gig-1', gig_title: 'Summer Festival', scanned_at: '2026-06-01T09:00:00Z', scanned_by_name: null, quantity: 2 }]
+        : []);
+    render(<LocationExplorer organizationId="org-1" />);
+    expect(await screen.findByText('Left Amp')).toBeInTheDocument();
+  });
+
   it('renders gig options from active gigs', async () => {
     render(<LocationExplorer organizationId="org-1" />);
 
@@ -202,6 +221,7 @@ describe('LocationExplorer', () => {
     fireEvent.click(screen.getByText('In Transit'));
     fireEvent.click(screen.getByText('Checked Out'));
     fireEvent.click(screen.getByText('In Warehouse'));
+    fireEvent.click(screen.getByText('Not Returned'));
 
     await waitFor(() => {
       expect(screen.getByText(/Apply filters above/i)).toBeInTheDocument();

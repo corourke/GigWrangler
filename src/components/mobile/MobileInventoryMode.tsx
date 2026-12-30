@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { Card, CardContent } from '../ui/card';
 import { Barcode, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench } from 'lucide-react';
 import { RETURNED_STATUS, SCANNING_MODES } from '../../config/inventoryWorkflow';
@@ -14,7 +14,9 @@ import { useInventoryScreen } from './inventory/useInventoryScreen';
 import { InventoryDialogs } from './inventory/InventoryDialogs';
 import EditListSheet from './inventory/EditListSheet';
 import { canManage } from '../../utils/permissions';
+import { isRetired } from '../../utils/equipmentItems';
 import { OfflineBadge } from './OfflineBadge';
+import { anySlotNotes } from './inventory/exceptionModel';
 import { useIsOffline } from './useIsOffline';
 import { type MobileInventoryModeProps, getLatestTrackingRecordForItem, getDisplayedTrackingRecord, isKitFullyScanned, type AnySlot } from './inventory/inventoryModel';
 
@@ -56,9 +58,17 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
     openCounter,
     openFinishUnload,
     handleAnyToggle,
+    exceptionCandidates,
+    openException,
+    canReportProblems,
+    problemsMode,
+    setProblemsMode,
     handleModeSelect,
     handleScan,
   } = screen;
+
+  // Problems with a line (#598): on Unload, in a mode the person turns on from the header.
+  const problemsOn = problemsMode && canReportProblems && selectedMode.resultingStatus === RETURNED_STATUS;
 
   const stats = useMemo(
     () => inventoryTrackingService.getScanProgress(packingList, selectedMode.resultingStatus),
@@ -275,7 +285,17 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
               ))}
             </datalist>
             {selectedMode.resultingStatus === RETURNED_STATUS ? (
-              <Button variant="outline" className="mt-2 w-full h-10" onClick={openFinishUnload}>Finish unload</Button>
+              <>
+                <div className="mt-2 flex gap-2">
+                  <Button variant="outline" className="flex-1 h-10" onClick={openFinishUnload}>Finish unload</Button>
+                  {canReportProblems ? (
+                    <Button variant={problemsOn ? 'default' : 'outline'} className="h-10" aria-pressed={problemsOn} onClick={() => setProblemsMode(!problemsMode)}>
+                      {problemsOn ? 'Done' : 'Problems'}
+                    </Button>
+                  ) : null}
+                </div>
+                {problemsOn ? <p className="mt-1.5 text-xs text-muted-foreground">Tap a line to report a problem with it.</p> : null}
+              </>
             ) : null}
           </div>
         </div>
@@ -462,9 +482,18 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                             ? Number((assetTracking as any).quantity ?? line) || line
                             : 0;
                           const isAssetChecked = piecesHere >= line;
+                          // Unload only, and only while pieces are still out: a way to say some did not come back (#598).
+                          const writtenOff = isRetired(asset);
+                          const problemCandidates = problemsOn && !writtenOff && !isAssetChecked
+                            ? exceptionCandidates(trackKitId, [{ id: assetId, quantity: asset.quantity ?? line, tag_number: assetTag }], assetName)
+                            : [];
 
                           return (
-                            <div key={assetId} className={cn('flex items-stretch rounded-lg border text-sm transition-all', isAssetChecked ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50')}>
+                            <div
+                              key={assetId}
+                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isAssetChecked ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', problemCandidates.length > 0 && 'cursor-pointer ring-1 ring-sky-300')}
+                              {...(problemCandidates.length > 0 ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(trackKitId, assetName, problemCandidates); } } : {})}
+                            >
                               <button
                                 aria-label={`${isAssetChecked ? 'Uncheck' : 'Check'} ${assetName}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
@@ -482,7 +511,7 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                                   <span className="text-[10px] text-muted-foreground">
                                     {isLotLine && piecesHere > 0 && piecesHere < line ? `${piecesHere} / ${line}` : `Qty: ${line}`}
                                   </span>
-                                  <TrackingStatusBadge status={assetTracking?.status} />
+                                  <TrackingStatusBadge status={writtenOff ? 'Missing' : assetTracking?.status} />
                                   {asset?.status === 'Maintenance' ? (
                                     <Badge variant="outline" className="text-[10px] py-0 h-4 px-1.5 font-normal border-orange-200 bg-orange-50 text-orange-700 gap-1">
                                       <Wrench className="w-3 h-3" />
@@ -555,8 +584,16 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                         {anySlots.map((slot) => {
                           const filled = packingList ? inventoryTrackingService.getAnySlotFilled(packingList, slot, selectedMode.resultingStatus) : 0;
                           const isFull = filled >= slot.quantity;
+                          const slotCandidates = problemsOn && !isFull
+                            ? exceptionCandidates(slot.kit_id, packingList?.item_records?.[slot.item_id] || [], slot.item_name)
+                            : [];
+                          const handled = anySlotNotes(packingList, slot);
                           return (
-                            <div key={`any-${slot.item_id}`} className={cn('flex items-stretch rounded-lg border text-sm transition-all', isFull ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50')}>
+                            <div
+                              key={`any-${slot.item_id}`}
+                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isFull ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', slotCandidates.length > 0 && 'cursor-pointer ring-1 ring-sky-300')}
+                              {...(slotCandidates.length > 0 ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(slot.kit_id, slot.item_name, slotCandidates); } } : {})}
+                            >
                               <button
                                 aria-label={`${isFull ? 'Uncheck' : 'Check'} ${slot.item_name}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
@@ -568,7 +605,11 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                               </button>
                               <div className="flex-1 min-w-0 py-2.5 pr-2.5">
                                 <p className="font-medium leading-tight truncate">{slot.item_name}</p>
-                                <span className="text-[10px] text-muted-foreground">Any · {Math.min(filled, slot.quantity)} / {slot.quantity}</span>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-[10px] text-muted-foreground">Any · {Math.min(filled, slot.quantity)} / {slot.quantity}</span>
+                                  {handled.left > 0 ? <span className="text-[10px] text-amber-700">{`${handled.left} left at the gig`}</span> : null}
+                                  {handled.maintenance > 0 ? <span className="text-[10px] text-amber-700">{`${handled.maintenance} to maintenance`}</span> : null}
+                                </div>
                               </div>
                             </div>
                           );

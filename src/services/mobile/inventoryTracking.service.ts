@@ -2,7 +2,7 @@ import { idbStore } from '../../utils/idb/store';
 import { offlineSyncService } from './offlineSync.service';
 import { getSupabase } from '../base/dataAccess';
 import { NOT_RETURNED_STATUS, RETURNED_STATUS } from '../../config/inventoryWorkflow';
-import { isAvailable, recordKind, withItemFields } from '../../utils/equipmentItems';
+import { isAvailable, isRetired, recordKind, withItemFields } from '../../utils/equipmentItems';
 import { placementOf, type TrackingRow } from '../../utils/locations';
 import { pickLots } from '../../utils/pickLots';
 
@@ -354,11 +354,27 @@ const getKitProgress = (packingList: any, kitId: string, status: string) => prog
 type StillOut = { kit_id: string | null; asset_id: string | null; quantity: number };
 
 /**
+ * The units and lots on the list that were written off (missing, or otherwise gone): their status or a retirement date says so.
+ * A write-off of a whole unit or lot leaves no closing tracking row, so what is "out" has to skip them.
+ */
+const getWrittenOff = (packingList: any): Set<string> => {
+  const gone = new Set<string>();
+  const see = (a: any) => { if (a?.id && isRetired(a)) gone.add(a.id); };
+  for (const assignment of packingList?.kits || []) {
+    for (const l of [...(assignment.kit?.direct_assets || []), ...(assignment.kit?.assets || [])]) see(l.asset);
+  }
+  for (const records of Object.values(packingList?.item_records || {})) for (const r of records as any[]) see(r);
+  for (const a of Object.values(packingList?.extra_assets || {})) see(a);
+  return gone;
+};
+
+/**
  * What's still out at the gig (#185), for Finish unload: every unit and lot whose newest row in
  * its kit isn't a return or a partial return, with what that row says is there. A container is
  * one sealed unit (its own row), so its contents aren't listed apart from it.
  */
 const getStillOut = (packingList: any): StillOut[] => {
+  const gone = getWrittenOff(packingList);
   const roots: string[] = packingList?.top_level_kit_ids?.length
     ? packingList.top_level_kit_ids
     : (packingList?.kits || []).map((a: any) => a.kit?.id).filter(Boolean);
@@ -368,6 +384,7 @@ const getStillOut = (packingList: any): StillOut[] => {
   for (const root of roots) {
     for (const t of [...getCascadeTargets(packingList, root), ...getAnySlotTargets(packingList, root)]) {
       if (t.asset_id && getKitAssignment(packingList, t.kit_id)?.kit?.is_container) continue;
+      if (t.asset_id && gone.has(t.asset_id)) continue;
       const key = `${t.kit_id}|${t.asset_id ?? ''}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -377,11 +394,13 @@ const getStillOut = (packingList: any): StillOut[] => {
     }
   }
   for (const e of getExtras(packingList)) {
+    if (gone.has(e.asset_id)) continue;
     const latest = getLatestTrackingRecord(tracking, e.kit_id, e.asset_id);
     if (!latest || latest.status === RETURNED_STATUS || latest.status === NOT_RETURNED_STATUS) continue;
     out.push({ kit_id: e.kit_id, asset_id: e.asset_id, quantity: Math.max(1, Number(latest.quantity ?? 1) || 1) });
   }
   for (const l of getLoose(packingList)) {
+    if (gone.has(l.asset_id)) continue;
     if (l.status === RETURNED_STATUS || l.status === NOT_RETURNED_STATUS) continue;
     out.push({ kit_id: null, asset_id: l.asset_id, quantity: l.quantity });
   }
@@ -576,6 +595,7 @@ export const inventoryTrackingService = {
   getScanProgress,
   getKitProgress,
   getStillOut,
+  getWrittenOff,
   getExtras,
   getLoose,
 

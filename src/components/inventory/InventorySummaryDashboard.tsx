@@ -259,6 +259,8 @@ interface GigRowProps {
 function GigRow({ gig, conflictKitIds, canOverride, onOverride, onTrack, onMarkReturned }: GigRowProps) {
   const cancelled = gig.status === 'Cancelled';
   const outCount = gig.out_count ?? 0;
+  // Left at the gig on purpose (Not Returned): Mark all returned does not clear these.
+  const returnable = outCount - (gig.not_returned_count ?? 0);
   const [open, setOpen] = useState(false);
   const { total, onSite } = getGigProgress(gig);
   const progressPercent = total > 0 ? Math.round((onSite / total) * 100) : 0;
@@ -327,7 +329,7 @@ function GigRow({ gig, conflictKitIds, canOverride, onOverride, onTrack, onMarkR
           </div>
         </button>
       </CollapsibleTrigger>
-      {onMarkReturned && outCount > 0 && (
+      {onMarkReturned && returnable > 0 && (
         <Button
           variant="outline"
           size="sm"
@@ -389,6 +391,9 @@ export function InventorySummaryDashboard({
 
   const canOverride = userRole === 'Admin' || userRole === 'Manager';
 
+  const skipped = returning?.not_returned_count ?? 0;
+  const returningCount = (returning?.out_count ?? 0) - skipped;
+
   const markReturned = async () => {
     if (!returning) return;
     setBusy(true);
@@ -448,8 +453,12 @@ export function InventorySummaryDashboard({
       <AlertDialog open={!!returning} onOpenChange={(o) => { if (!o && !busy) setReturning(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{`Mark ${returning?.out_count === 1 ? '1 piece' : `${returning?.out_count ?? 0} pieces`} returned to Warehouse?`}</AlertDialogTitle>
-            <AlertDialogDescription>{`This writes a return for everything still out at ${returning?.title ?? 'this gig'}.`}</AlertDialogDescription>
+            <AlertDialogTitle>{`Mark ${returningCount === 1 ? '1 piece' : `${returningCount} pieces`} returned to Warehouse?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {skipped > 0
+                ? `${skipped} left at the gig as Not Returned ${skipped === 1 ? 'is' : 'are'} not included. They stay in the gig’s Not returned section.`
+                : `This writes a return for everything still out at ${returning?.title ?? 'this gig'}.`}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
