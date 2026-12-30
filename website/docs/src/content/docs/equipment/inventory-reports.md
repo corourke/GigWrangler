@@ -17,7 +17,7 @@ by kit, and how much of it is packed. To open it, open the gig and select the
 **Equipment** tab. The **Packing list** card is at the bottom, below the
 **Assigned Kits** card, the **Availability check** and **Not returned**.
 
-![A gig's packing list: Columns, "54 pieces · 6 packed", then each kit's lines with Tag #, Qty, Status and the last scan, including Any lines at "0 of 2" and the Mic Case with its contents](../../../assets/screenshots/equipment/inventory-reports-packing-list.png)
+![A gig's packing list: Set location for all and Columns, "54 pieces · 6 packed", then each kit's lines with Tag #, Qty, Status and the last scan, and a map pin at the end of each line (grayed out on the Any lines at "0 of 2"), down to the Mic Case with its contents](../../../assets/screenshots/equipment/inventory-reports-packing-list.png)
 
 Above the list, a line counts the pieces and how many are packed, such as
 "54 pieces · 6 packed". A piece is one thing you pick up: a unit, one cable from a
@@ -49,6 +49,8 @@ The columns are:
 - **Status**, **Last Scanned**, **Location**, **Scanned By** and **Notes**: the line's
   newest scan at this gig. A line that hasn't been scanned shows "Not scanned" under
   **Status**.
+- A map pin at the end of each line, for Admins and Managers: see
+  [Setting where gear is](#setting-where-gear-is).
 
 Select **Columns** to hide or show the last five columns. This browser remembers your
 choice for every packing list, and the printout uses the same columns.
@@ -106,6 +108,34 @@ The line's name is crossed out. Select the box again to undo it.
 Checks are a scratchpad for one packing pass. They aren't saved, and they clear when you
 reload the page or the list refreshes. To record that something is packed, scan it.
 :::
+
+### Setting where gear is
+
+When something moved without being scanned, Admins and Managers can set where it is from
+the packing list. (You don't see this if your organization is Inactive on the gig.)
+
+- **One line**: select the map pin at the end of the line ("Set location: XLR Cable,
+  50 ft"). A case is one line.
+- **A kit**: select the pin on the kit's heading ("Set location: Full Band Sound
+  Package"). It sets everything packed under the kit.
+- **The whole gig**: select **Set location for all**, beside **Columns** ("Set location
+  for all equipment at Harvest Gala Dinner & Dance").
+
+An "any" line can be set only for the units and lots packed for it. While nothing is
+packed for it, its pin is grayed out: "Scan or count these on the phone first". A line
+that's never been scanned can be set.
+
+The dialog says "Choose a status and where it is. Only the pieces listed change; other
+pieces of a lot, at other places, stay as they are." Choose a **Status** (Checked Out,
+In Transit, On Site or In Warehouse), a **Location** and any **Notes**. **What will
+change** lists every line first, such as "4 of 10 XLR Cable", with where it is now
+("Not tracked" if it's never been scanned or set) and where it will be, and a count
+like "3 lines · 12 pieces". Select **Set location**; you see "Set location for 12 pieces". The
+list reloads with the new status and location.
+
+Setting a location writes the same kind of record as a scan, at this gig, so it shows
+in each piece's history like a scan. Equipment that's never been scanned has no
+location until it's set through a gig like this. The pins aren't printed.
 
 ### Printing the packing list
 

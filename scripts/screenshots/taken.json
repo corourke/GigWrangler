@@ -1,14 +1,4 @@
 {
-  "equipment/assigning-to-a-gig-equipment-locations": {
-    "page": "equipment/assigning-to-a-gig.md",
-    "user": "admin",
-    "sources": [
-      "src/components/gig/GigEquipmentLocationSection.tsx"
-    ],
-    "anchor": "2026-12-15",
-    "taken": "2026-12-30",
-    "appCommit": "763970a6"
-  },
   "equipment/assigning-to-a-gig-equipment-table": {
     "page": "equipment/assigning-to-a-gig.md",
     "user": "admin",
@@ -81,11 +71,12 @@
     "sources": [
       "src/components/inventory/InventoryReports.tsx",
       "src/utils/packingColumns.ts",
+      "src/utils/packingSetLocation.ts",
       "src/components/gig/GigPage.tsx"
     ],
-    "anchor": "2026-10-07",
-    "taken": "2026-10-12",
-    "appCommit": "88c21fa"
+    "anchor": "2026-12-15",
+    "taken": "2026-12-30",
+    "appCommit": "1cff4ccd"
   },
   "equipment/kits-editor": {
     "page": "equipment/kits.md",

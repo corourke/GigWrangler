@@ -210,7 +210,6 @@ export const queryKeys = {
   /** A kit's Tracking card: refreshed by any tracking, kit or equipment change. */
   kitTracking: (kitId: string, orgId: string) => ['assets', orgId, 'kitTracking', kitId] as const,
   /** A gig's equipment lines, for setting where they are: under the organization's equipment keys, so a tracking change refreshes it. */
-  gigEquipmentLines: (gigId: string, orgId: string) => ['assets', orgId, 'gigLines', gigId] as const,
   gigReturns: (gigId: string, orgId: string) => ['gig', gigId, 'returns', orgId] as const,
   gigPackingList: (gigId: string, orgId: string) => ['gig', gigId, 'packingList', orgId] as const,
 
