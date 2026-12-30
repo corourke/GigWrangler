@@ -24,6 +24,7 @@ import { pieceValue, summarizeItem } from '../utils/equipmentItems';
 import ActivityFeed from './ActivityFeed';
 import KitTrackingCard from './kit/KitTrackingCard';
 import { History } from 'lucide-react';
+import { plural } from '../utils/plural';
 
 interface KitDetailScreenProps {
   organization: Organization;
@@ -279,62 +280,35 @@ export default function KitDetailScreen({
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        {(kit.tag_number || kit.description || (kit.tags && kit.tags.length > 0)) && (
-          <div className="mb-6 space-y-2">
-            {kit.tag_number && (
-              <div className="text-sm text-gray-600">
-                <span className="font-medium">Tag Number:</span> {kit.tag_number}
-              </div>
-            )}
-            {kit.description && <p className="text-gray-600">{kit.description}</p>}
+        {/* Details: what the edit page holds, only the fields with values; one summary line; and where the kit is. */}
+        <Card className="p-6 mb-4">
+          <h3 className="text-gray-900 mb-3">Details</h3>
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
+            {kit.category && <><dt className="text-gray-600">Category</dt><dd className="text-gray-900">{kit.category}</dd></>}
+            {kit.description && <><dt className="text-gray-600">Description</dt><dd className="text-gray-900">{kit.description}</dd></>}
             {kit.tags && kit.tags.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {kit.tags.map((tag: string) => (
-                  <Badge key={tag} variant="outline" className="text-xs">
-                    {tag}
-                  </Badge>
-                ))}
-              </div>
+              <>
+                <dt className="text-gray-600">Tags</dt>
+                <dd className="flex flex-wrap gap-2">
+                  {kit.tags.map((tag: string) => <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>)}
+                </dd>
+              </>
             )}
+            {kit.tag_number && <><dt className="text-gray-600">Tag Number</dt><dd className="text-gray-900">{kit.tag_number}</dd></>}
+            {!!kit.rental_value && <><dt className="text-gray-600">Rental Value</dt><dd className="text-gray-900">{formatCurrency(kit.rental_value)}</dd></>}
+          </dl>
+          <p data-testid="kit-summary-line" className="mt-4 text-sm text-gray-900">
+            {`${plural(flattenedAssets.length + flattenedItems.length, 'component')} · ${plural(getTotalItems(), 'piece')} · ${formatCurrency(getTotalValue())} total value`}
+          </p>
+          <p className="mt-1 text-xs text-gray-600">
+            {kit.is_container
+              ? 'Counted as a container: checked off as one sealed piece.'
+              : `Counted as items: ${plural(getInventoryItems(), 'piece')} to check off.`}
+          </p>
+          <div className="mt-4 border-t border-gray-200 pt-4">
+            <KitTrackingCard organizationId={organization.id} kitId={kitId} isContainer={!!kit.is_container} />
           </div>
-        )}
-
-
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mb-8">
-          <Card className="p-6">
-            <p className="text-sm text-gray-600 mb-1">Lines</p>
-            <p className="text-3xl text-gray-900">{flattenedAssets.length + flattenedItems.length}</p>
-            <p className="text-xs text-gray-500 mt-1">Each unit, lot or item once</p>
-          </Card>
-          <Card className="p-6">
-            <p className="text-sm text-gray-600 mb-1">Pieces</p>
-            <p className="text-3xl text-gray-900">{getTotalItems()}</p>
-          </Card>
-          <Card className="p-6">
-            <p className="text-sm text-gray-600 mb-1">Pieces to check off</p>
-            <p className="text-3xl text-gray-900">{getInventoryItems()}</p>
-            <p className="text-xs text-gray-500 mt-1">Containers count as one</p>
-          </Card>
-          <Card className="p-6">
-            <p className="text-sm text-gray-600 mb-1">Total Value</p>
-            <p className="text-3xl text-gray-900">{formatCurrency(getTotalValue())}</p>
-          </Card>
-          <Card className="p-6">
-            <p className="text-sm text-gray-600 mb-1">Rental Value</p>
-            <p className="text-3xl text-gray-900">{formatCurrency(kit.rental_value || 0)}</p>
-          </Card>
-        </div>
-
-        <KitTrackingCard
-          organizationId={organization.id}
-          kitId={kitId}
-          isContainer={!!kit.is_container}
-          assets={flattenedAssets.map((row) => ({
-            id: row.asset_id,
-            label: `${row.asset?.manufacturer_model || 'Unknown Asset'}${row.asset?.tag_number ? ` (#${row.asset.tag_number})` : ''}`,
-          }))}
-        />
+        </Card>
 
         {/* Flattened Assets Table */}
         <Card className="p-6">

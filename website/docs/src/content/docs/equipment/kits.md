@@ -11,7 +11,7 @@ A kit is a named package of gear that goes out together, such as "Main PA: 4 Top
 
 The list shows each kit's **Category**, **Tag #**, **Items** (its pieces), **Total Value**, **Rental Value** and **Tags**, and where it is: **Tracking Status**, **Last Location** and **Active Gig**. Admins and Managers can change a kit's category, tag number, rental value, tags and description right in the list.
 
-When a kit is out on a gig, **Tracking Status** shows the status most of its pieces have, such as **Checked Out**, and how many, such as "6 of 29". Hover over the count to see all of them, for example "Pieces at Harvest Gala Dinner & Dance: Checked Out 6 · Not packed 23". The count matches the kit page's **Pieces to check off**: nested kits and "any" lines are included, a lot counts its pieces, and a case counts as one. A kit at home, and a container, show only the status.
+When a kit is out on a gig, **Tracking Status** shows the status most of its pieces have, such as **Checked Out**, and how many, such as "6 of 29". Hover over the count to see all of them, for example "Pieces at Harvest Gala Dinner & Dance: Checked Out 6 · Not packed 23". The count matches the pieces to check off on the kit page ("Counted as items: 29 pieces to check off."): nested kits and "any" lines are included, a lot counts its pieces, and a case counts as one. A kit at home, and a container, show only the status.
 
 ![The Kits list: Tracking Status filter, Columns, and six kits with category, tag number, items, total and rental value, tags, tracking status, last location and active gig. Full Band Sound Package is Checked Out, 6 of 29, at the Harvest Gala Dinner & Dance](../../../assets/screenshots/equipment/kits-list.png)
 
@@ -121,7 +121,7 @@ A container is a kit for a case, box or tote that travels as one piece, such as 
 - **Items**: "Each line is confirmed when packed". The usual choice.
 - **Container**: "Checked off as one, by its tag". Give it a **Tag Number** that matches the label on the case.
 
-On a parent kit's page, **Pieces to check off** counts a container as one piece. The gear inside it is committed to the case, so other kits' "any" lines don't count it as available.
+On a parent kit's page, the pieces to check off count a container as one piece. The gear inside it is committed to the case, so other kits' "any" lines don't count it as available.
 
 On a gig's [packing list](/equipment/inventory-reports/), a container is one line, with its tag and what it holds listed under it. A nested **Items** kit isn't a line of its own: its gear is listed under the top kit. When [scanning on a phone](/mobile/field-inventory/), scanning a container's tag checks off the case and everything in it. Nested **Items** kits show indented under their parent, and are done when all their pieces are.
 
@@ -145,27 +145,22 @@ The menu works from the keyboard too: Enter or Space opens it, the arrow keys mo
 
 ## The kit page
 
-Open a kit from the list to see its page. The header shows the name, its category and **Items** or **Container**, with the tag number, description and tags under it. Admins and Managers see **Edit** and **Duplicate**. Admins also see **Delete**.
+Open a kit from the list to see its page. The header shows the name, its category and **Items** or **Container**. Admins and Managers see **Edit** and **Duplicate**. Admins also see **Delete**.
 
-The cards across the top count everything in the kit, through every nested kit:
+**Details** shows what you set on the kit's edit page, only the fields that have a value: **Category**, **Description**, **Tags**, **Tag Number** and **Rental Value** (a rental value of $0 isn't shown).
 
-- **Lines**: each unit, lot or item once.
-- **Pieces**: every piece. A lot counts its pieces.
-- **Pieces to check off**: what you'd pick up, with "Containers count as one".
-- **Total Value** of the contents, and the kit's own **Rental Value**.
+Under them, one line counts everything in the kit, through every nested kit, such as "17 components · 62 pieces · $17,974.00 total value" for the Full Band Sound Package. A component is each unit, lot or item once; a lot counts all its pieces. The next line says how the kit is checked off:
 
-![The Main PA: 4 Top / 2 Sub kit page: Edit, Duplicate and Delete, the Lines, Pieces, Pieces to check off, Total Value and Rental Value cards, Equipment in Kit and Kit Structure](../../../assets/screenshots/equipment/kits-kit-page.png)
+- "Counted as items: 29 pieces to check off.": what you'd pick up, with a container counted as one piece.
+- "Counted as a container: checked off as one sealed piece." for a container.
+
+![The Main PA: 4 Top / 2 Sub kit page: Edit, Duplicate and Delete, Details (Audio, a description, the PA tag, KIT-002, $1,100.00), "5 components · 17 pieces · $7,421.00 total value", "Counted as items: 17 pieces to check off.", Tracking "Not tracked yet", Equipment in Kit and Kit Structure](../../../assets/screenshots/equipment/kits-kit-page.png)
 
 ### Tracking
 
-The **Tracking** card shows where the kit is, for everyone who can open the page:
+**Tracking**, at the bottom of **Details**, is one line for everyone who can open the page: the kit's status, its location and "at" the gig it's out for, such as **Checked Out**, "Staging Area", "at Harvest Gala Dinner & Dance". A kit back in the warehouse is at no gig. A kit never scanned reads "Not tracked yet". To see where each piece is, use [Locations](/equipment/location-explorer/) or the gig's [packing list](/equipment/inventory-reports/#packing-list).
 
-- **Now**: the kit's status and location, "at" the gig it's out for, and "Last scanned" with the date and time. A kit never scanned reads "Not tracked yet". A kit back in the warehouse is at no gig.
-- **Where its pieces are** (not for a case, which travels as one): each unit and lot in the kit with its latest status, location and gig, "Not tracked" if it's never been scanned, and **Not with the kit** when it was last scanned with another kit.
-- **Gigs**: the kit's upcoming gigs, each with where the kit is for it, such as "On Site @ Stage", or "Not scanned for this gig".
-- **History**: the kit's scans, newest first: when, what ("Whole kit", or a unit or lot), the status and location, the gig, who and any notes. The latest 10 show; **Show all 24** shows the rest.
-
-![A kit page's Tracking card: the kit's current status and location, where its pieces are, its upcoming gigs and its scan history](../../../assets/screenshots/equipment/kits-tracking.png)
+![The Full Band Sound Package kit page's Details: Audio, its description, the Band and Sound tags, KIT-004 and $2,200.00 rental value, "17 components · 62 pieces · $17,974.00 total value", "Counted as items: 29 pieces to check off.", and Tracking: Checked Out, Staging Area, at Harvest Gala Dinner & Dance](../../../assets/screenshots/equipment/kits-details.png)
 
 ### Equipment in Kit
 

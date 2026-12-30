@@ -78,6 +78,17 @@
     "taken": "2026-12-30",
     "appCommit": "1cff4ccd"
   },
+  "equipment/kits-details": {
+    "page": "equipment/kits.md",
+    "user": "admin",
+    "sources": [
+      "src/components/KitDetailScreen.tsx",
+      "src/components/kit/KitTrackingCard.tsx"
+    ],
+    "anchor": "2026-12-15",
+    "taken": "2026-12-30",
+    "appCommit": "62d7ab3b"
+  },
   "equipment/kits-editor": {
     "page": "equipment/kits.md",
     "user": "admin",
@@ -92,11 +103,12 @@
     "page": "equipment/kits.md",
     "user": "admin",
     "sources": [
-      "src/components/KitDetailScreen.tsx"
+      "src/components/KitDetailScreen.tsx",
+      "src/components/kit/KitTrackingCard.tsx"
     ],
-    "anchor": "2026-10-07",
-    "taken": "2026-10-12",
-    "appCommit": "337a8ee"
+    "anchor": "2026-12-15",
+    "taken": "2026-12-30",
+    "appCommit": "62d7ab3b"
   },
   "equipment/kits-list": {
     "page": "equipment/kits.md",
@@ -107,16 +119,6 @@
     "anchor": "2026-10-07",
     "taken": "2026-10-29",
     "appCommit": "1ddd944"
-  },
-  "equipment/kits-tracking": {
-    "page": "equipment/kits.md",
-    "user": "admin",
-    "sources": [
-      "src/components/KitDetailScreen.tsx"
-    ],
-    "anchor": "2026-12-15",
-    "taken": "2026-12-30",
-    "appCommit": "763970a6"
   },
   "equipment/location-explorer-overview": {
     "page": "equipment/location-explorer.md",

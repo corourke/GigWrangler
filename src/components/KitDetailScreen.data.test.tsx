@@ -13,8 +13,8 @@ import { getEntityActivity } from '../services/activityLog.service'
 
 
 vi.mock('./kit/KitTrackingCard', () => ({
-  default: (p: { kitId: string; isContainer: boolean; assets: { id: string; label: string }[] }) => (
-    <div data-testid="kit-tracking-card" data-kit={p.kitId} data-container={String(p.isContainer)}>{p.assets.map((a) => a.label).join('|')}</div>
+  default: (p: { kitId: string; isContainer: boolean }) => (
+    <div data-testid="kit-tracking-card" data-kit={p.kitId} data-container={String(p.isContainer)} />
   ),
 }))
 
