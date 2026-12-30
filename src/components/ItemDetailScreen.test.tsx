@@ -336,6 +336,7 @@ describe('ItemDetailScreen: delete an empty item (#516)', () => {
     const looseLine = { id: 'l9', quantity: 1, asset_id: null, equipment_item_id: 'item-k12', kit: { id: 'hidden', name: 'Loose items (Spring Gala)', tag_number: null, is_container: false, loose: true } }
 
     it('is left out of the column and the count of kits', async () => {
+      vi.mocked(getItem).mockResolvedValue(item as never)
       vi.mocked(getItemKitLines).mockResolvedValue([
         { id: 'l1', quantity: 2, asset_id: null, equipment_item_id: 'item-k12', kit: { id: 'pa', name: 'Main PA', tag_number: null, is_container: false, loose: false } },
         looseLine,
