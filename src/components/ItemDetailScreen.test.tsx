@@ -169,6 +169,21 @@ describe('ItemDetailScreen (#182)', () => {
     expect(props.onViewAsset).not.toHaveBeenCalled()
   })
 
+  it('the kit links are cell-sized text, so a row with several kits stays compact', async () => {
+    vi.mocked(getItemKitLines).mockResolvedValueOnce([1, 2, 3].map((n) => (
+      { id: `m${n}`, quantity: 1, asset_id: 'k12-1', equipment_item_id: null, kit: { id: `kit-${n}`, name: `Kit ${n}`, tag_number: null, is_container: false, loose: false } })) as never)
+    render(<ItemDetailScreen {...props} />)
+    const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
+    const row = (await within(units).findByText('DSL-0101')).closest('tr') as HTMLElement
+    for (const link of within(row).getAllByRole('button', { name: /^Kit \d$/ })) {
+      expect(link.className).toContain('text-xs')
+      expect(link.className).toContain('p-0')
+      expect(link.className).not.toMatch(/\b(px|py)-[1-9]/)
+    }
+    // The cell is one wrapping line of names, not a column.
+    expect(within(row).getByRole('button', { name: 'Kit 1' }).closest('td')?.className).toContain('text-xs')
+  })
+
   it('names the number of kits in the table summary', async () => {
     render(<ItemDetailScreen {...props} />)
     const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement

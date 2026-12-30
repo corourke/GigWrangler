@@ -55,6 +55,17 @@ describe('usedInKits: the kits each unit or lot of an item is in', () => {
     expect(m.get('u2')).toEqual([{ id: 'mon', name: 'Monitors', any: true }])
   })
 
+  it('a retired unit that a line names directly lists no kit either', () => {
+    const m = usedInKits('item', [rec('u1', { status: 'Disposed' }), rec('u2', { retired_on: '2026-02-01' }), rec('u3')], [
+      line('l1', { asset_id: 'u1', kit: kit('pa', 'Main PA') }),
+      line('l2', { asset_id: 'u2', kit: kit('pa', 'Main PA') }),
+      line('l3', { asset_id: 'u3', kit: kit('pa', 'Main PA') }),
+    ])
+    expect(m.get('u1')).toBeUndefined()
+    expect(m.get('u2')).toBeUndefined()
+    expect(m.get('u3')).toEqual([{ id: 'pa', name: 'Main PA', any: false }])
+  })
+
   it('a line for another item is ignored', () => {
     const m = usedInKits('item', records, [line('l1', { equipment_item_id: 'other', quantity: 3, kit: kit('x', 'Elsewhere') })])
     expect(m.size).toBe(0)
