@@ -252,29 +252,33 @@ describe('AssetListScreen: the search is kept', () => {
   })
 })
 
-// E1: which units and lots are not in any kit yet, and adding them to one.
-describe('AssetListScreen: units and lots not in a kit', () => {
+// Not Kitted: which units and lots are not in any kit yet, and adding them to one.
+describe('AssetListScreen: Not Kitted', () => {
+  const kitLines = [
+    { asset_id: 'k12-1', equipment_item_id: null, quantity: 1, kit: { id: 'kit-a', name: 'FOH Rack' } },
+    { asset_id: 'lot-10', equipment_item_id: null, quantity: 4, kit: { id: 'kit-a', name: 'FOH Rack' } },
+    { asset_id: 'lot-20', equipment_item_id: null, quantity: 20, kit: { id: 'kit-a', name: 'FOH Rack' } },
+  ]
   beforeEach(async () => {
     const { getRecordKitCoverage, addRecordsToKit } = await import('../services/kit.service')
     vi.mocked(addRecordsToKit).mockClear()
-    vi.mocked(getRecordKitCoverage).mockResolvedValue([
-      { asset_id: 'k12-1', quantity: 1, kit: { id: 'kit-a', name: 'FOH Rack' } },
-      { asset_id: 'lot-10', quantity: 4, kit: { id: 'kit-a', name: 'FOH Rack' } },
-      { asset_id: 'lot-20', quantity: 20, kit: { id: 'kit-a', name: 'FOH Rack' } },
-    ] as never)
+    vi.mocked(getRecordKitCoverage).mockResolvedValue(kitLines as never)
   })
+  const toggle = () => screen.findByRole('button', { name: 'Not Kitted' })
 
-  it('has a Kits filter, off by default, and shows every record', async () => {
+  it('is one toggle, off by default: every record shows, with no checkboxes and no Add to kit bar', async () => {
     render(<AssetListScreen {...mockProps} />)
-    const group = await screen.findByRole('group', { name: 'Show by kit' })
-    expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await toggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('group', { name: 'Show by kit' })).not.toBeInTheDocument()
     expect(screen.getByText('2 items · 6 units · 2 lots')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
-  it('"Not in a kit (or only partly)" opens each item to just the units and lots still to place', async () => {
+  it('on, it opens each item to just the units and lots still to place', async () => {
     const ue = userEvent.setup()
     render(<AssetListScreen {...mockProps} />)
-    await ue.click(await screen.findByRole('button', { name: 'Not in a kit (or only partly)' }))
+    await ue.click(await toggle())
+    expect(screen.getByRole('button', { name: 'Not Kitted' })).toHaveAttribute('aria-pressed', 'true')
     expect(await screen.findByText('DSL-0102')).toBeInTheDocument()
     expect(screen.getByText('DSL-0106')).toBeInTheDocument()
     expect(screen.queryByText('DSL-0101')).not.toBeInTheDocument()
@@ -283,33 +287,34 @@ describe('AssetListScreen: units and lots not in a kit', () => {
     expect(screen.queryByText('Lot of 20')).not.toBeInTheDocument()
   })
 
-  it('"In a kit" shows the ones with a piece in a kit and names the kit', async () => {
+  it('an item covered only by an "any" line is not listed', async () => {
+    const { getRecordKitCoverage } = await import('../services/kit.service')
+    vi.mocked(getRecordKitCoverage).mockResolvedValue([
+      { asset_id: null, equipment_item_id: 'item-xlr25', quantity: 30, kit: { id: 'kit-a', name: 'FOH Rack' } },
+    ] as never)
     const ue = userEvent.setup()
     render(<AssetListScreen {...mockProps} />)
-    await ue.click(await screen.findByRole('button', { name: 'In a kit' }))
-    expect(await screen.findByText('DSL-0101')).toBeInTheDocument()
-    expect(screen.queryByText('DSL-0102')).not.toBeInTheDocument()
-    expect(screen.getAllByText('FOH Rack').length).toBeGreaterThan(0)
+    await ue.click(await toggle())
+    await screen.findByText('DSL-0101')
+    expect(screen.queryByText('XLR Cable, 25 ft')).not.toBeInTheDocument()
   })
 
   it('leaves out disposed records', async () => {
-    const { getItems } = await import('../services/equipmentItem.service')
     const original = items[0].records
     ;(items[0] as { records: unknown }).records = [...original, k12(7, { status: 'Disposed', retired_on: '2026-10-01' })]
     const ue = userEvent.setup()
     render(<AssetListScreen {...mockProps} />)
-    await ue.click(await screen.findByRole('button', { name: 'Not in a kit (or only partly)' }))
+    await ue.click(await toggle())
     await screen.findByText('DSL-0102')
     expect(screen.queryByText('DSL-0107')).not.toBeInTheDocument()
     ;(items[0] as { records: unknown }).records = original
-    expect(getItems).toBeDefined()
   })
 
-  it('selecting records offers "Add N to kit…" and adds them to the kit chosen', async () => {
+  it('only when on can records be ticked; ticking offers "Add N to kit…" and adds them to the kit chosen', async () => {
     const ue = userEvent.setup()
     const { addRecordsToKit } = await import('../services/kit.service')
     render(<AssetListScreen {...mockProps} />)
-    await ue.click(await screen.findByRole('button', { name: 'Not in a kit (or only partly)' }))
+    await ue.click(await toggle())
     await ue.click(await screen.findByRole('checkbox', { name: 'Select DSL-0102' }))
     await ue.click(screen.getByRole('checkbox', { name: 'Select DSL-0103' }))
     await ue.click(screen.getByRole('button', { name: 'Add 2 to kit…' }))
@@ -322,18 +327,41 @@ describe('AssetListScreen: units and lots not in a kit', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Add \d+ to kit…$/ })).not.toBeInTheDocument())
   })
 
+  it('turning it off takes the checkboxes and the bar away, and forgets what was ticked', async () => {
+    const ue = userEvent.setup()
+    render(<AssetListScreen {...mockProps} />)
+    await ue.click(await toggle())
+    await ue.click(await screen.findByRole('checkbox', { name: 'Select DSL-0102' }))
+    expect(screen.getByRole('button', { name: 'Add 1 to kit…' })).toBeInTheDocument()
+    await ue.click(screen.getByRole('button', { name: 'Not Kitted' }))
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Add \d+ to kit…$/ })).not.toBeInTheDocument()
+    await ue.click(screen.getByRole('button', { name: 'Not Kitted' }))
+    await screen.findByRole('checkbox', { name: 'Select DSL-0102' })
+    expect(screen.queryByRole('button', { name: /^Add \d+ to kit…$/ })).not.toBeInTheDocument()
+  })
+
+  it('the flat view filters too', async () => {
+    const ue = userEvent.setup()
+    render(<AssetListScreen {...mockProps} />)
+    await ue.click(await toggle())
+    await ue.click(screen.getByRole('tab', { name: 'Every unit & lot' }))
+    await waitFor(() => expect(screen.getAllByText('QSC K12.2').length).toBe(5))
+  })
+
   it('a Viewer can filter but not select', async () => {
     const ue = userEvent.setup()
     render(<AssetListScreen {...mockProps} userRole="Viewer" />)
-    await ue.click(await screen.findByRole('button', { name: 'Not in a kit (or only partly)' }))
+    await ue.click(await toggle())
     await screen.findByText('DSL-0102')
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
-  it('still lists everything when the kit read fails', async () => {
+  it('still lists everything when the kit read fails, without the toggle', async () => {
     const { getRecordKitCoverage } = await import('../services/kit.service')
     vi.mocked(getRecordKitCoverage).mockRejectedValue(new Error('x'))
     render(<AssetListScreen {...mockProps} />)
     expect(await screen.findByText('QSC K12.2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Not Kitted' })).not.toBeInTheDocument()
   })
 })

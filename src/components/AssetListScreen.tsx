@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import {Package, Plus, Search, Loader2, AlertCircle, Upload, FileText, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { itemMatchesSearch, isRetired, recordKind } from '../utils/equipmentItems';
-import { recordCoverage, matchesKitFilter, coverageLabel, type KitFilter } from '../utils/kitCoverage';
+import { recordCoverage, matchesKitFilter, coverageLabel } from '../utils/kitCoverage';
 import AddToKitDialog, { type AddToKitRecord } from './equipment/AddToKitDialog';
 import { useAssetListData } from './asset/useAssetListData';
 import ItemsTable from './equipment/ItemsTable';
@@ -86,7 +86,7 @@ export default function AssetListScreen({
   const [showReviewDialog, setShowReviewDialog] = useState(false);
   const [trackingStatusFilter, setTrackingStatusFilter] = useState<string>('All');
   // Which units and lots are in a kit (E1), and the ones ticked to add to one.
-  const [kitFilter, setKitFilter] = useState<KitFilter>('all');
+  const [notKitted, setNotKitted] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [addingToKit, setAddingToKit] = useState(false);
   // Kept for this tab, like the gig list's (#477, #479): per person and organization, dropped at sign-out
@@ -174,8 +174,8 @@ export default function AssetListScreen({
     }
 
     // Apply the kit filter: a disposed record is never one to place.
-    if (kitCoverage && kitFilter !== 'all') {
-      filtered = filtered.filter((a) => !isRetired(a) && matchesKitFilter(recordCoverage(a, kitCoverage), kitFilter));
+    if (kitCoverage && notKitted) {
+      filtered = filtered.filter((a) => !isRetired(a) && matchesKitFilter(recordCoverage(a, kitCoverage), 'not-in-kit'));
     }
 
     // Apply global search
@@ -194,7 +194,7 @@ export default function AssetListScreen({
     }
 
     return filtered;
-  }, [allAssets, trackingStatusFilter, assetTrackingSummary, searchQuery, kitCoverage, kitFilter]);
+  }, [allAssets, trackingStatusFilter, assetTrackingSummary, searchQuery, kitCoverage, notKitted]);
 
   // By item: an item shows when it matches the search (its own fields or any
   // record's serial, tag or vendor) and, with a tracking filter, when any of
@@ -203,13 +203,13 @@ export default function AssetListScreen({
     const visibleIds = new Set(activeAssets.map((a) => a.id));
     return items
       .filter((i) => itemMatchesSearch(i, i.records, searchQuery))
-      .filter((i) => (trackingStatusFilter === 'All' && kitFilter === 'all') || i.records.some((r) => visibleIds.has(r.id)));
-  }, [items, activeAssets, searchQuery, trackingStatusFilter, kitFilter]);
+      .filter((i) => (trackingStatusFilter === 'All' && !notKitted) || i.records.some((r) => visibleIds.has(r.id)));
+  }, [items, activeAssets, searchQuery, trackingStatusFilter, notKitted]);
 
   // With a kit filter on, the records that match it (the Items table shows just these).
   const shownRecordIds = useMemo(
-    () => (kitCoverage && kitFilter !== 'all' ? new Set(activeAssets.map((a) => a.id)) : null),
-    [kitCoverage, kitFilter, activeAssets],
+    () => (kitCoverage && notKitted ? new Set(activeAssets.map((a) => a.id)) : null),
+    [kitCoverage, notKitted, activeAssets],
   );
 
   const toggleRecords = useCallback((ids: string[], on: boolean) => {
@@ -507,19 +507,14 @@ export default function AssetListScreen({
           </div>
 
           {kitCoverage && (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground whitespace-nowrap">Kits:</span>
-              <div role="group" aria-label="Show by kit" className="inline-flex overflow-hidden rounded-md border">
-                {([['all', 'All'], ['not-in-kit', 'Not in a kit (or only partly)'], ['in-kit', 'In a kit']] as const).map(([value, label]) => (
-                  <button
-                    key={value} type="button" aria-pressed={kitFilter === value} onClick={() => setKitFilter(value)}
-                    className={`px-3 py-1.5 text-sm whitespace-nowrap ${kitFilter === value ? 'bg-sky-700 text-white' : 'bg-background hover:bg-accent'}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <button
+              type="button"
+              aria-pressed={notKitted}
+              onClick={() => { setNotKitted((on) => !on); setSelected(new Set()); }}
+              className={`h-9 rounded-md border px-3 text-sm whitespace-nowrap ${notKitted ? 'border-sky-700 bg-sky-700 text-white' : 'bg-background hover:bg-accent'}`}
+            >
+              Not Kitted
+            </button>
           )}
 
           <div className="relative flex-1 max-w-md">
@@ -541,7 +536,7 @@ export default function AssetListScreen({
           </div>
         </div>
 
-        {canEdit && selected.size > 0 && (
+        {canEdit && notKitted && selected.size > 0 && (
           <div className="mb-3 flex items-center gap-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm">
             <span>{`${selected.size} selected`}</span>
             <Button type="button" size="sm" onClick={() => setAddingToKit(true)}>{`Add ${selected.size} to kit…`}</Button>
@@ -597,8 +592,8 @@ export default function AssetListScreen({
                 onAddRecord={canEdit ? (itemId) => onCreateAsset(itemId) : undefined}
                 coverage={kitCoverage}
                 shownRecordIds={shownRecordIds}
-                selected={canEdit && kitCoverage ? selected : undefined}
-                onToggleRecords={canEdit && kitCoverage ? toggleRecords : undefined}
+                selected={canEdit && kitCoverage && notKitted ? selected : undefined}
+                onToggleRecords={canEdit && kitCoverage && notKitted ? toggleRecords : undefined}
               />
             )
           ) : (

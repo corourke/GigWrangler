@@ -34,14 +34,22 @@ describe('record kit coverage (E1)', () => {
   const queue = (table: string, ...chains: any[]) => { tables[table] = [...(tables[table] ?? []), ...chains]; };
 
   describe('getRecordKitCoverage', () => {
-    it('reads the direct unit and lot lines of the organization’s own kits, never the hidden per-gig kits', async () => {
-      const chain = makeChain({ data: [{ asset_id: 'a1', quantity: 2, kit: { id: 'k1', name: 'FOH Rack' } }], error: null });
+    it('reads the unit, lot and "any" lines of the organization’s own kits, never the hidden per-gig kits', async () => {
+      const chain = makeChain({ data: [
+        { asset_id: 'a1', equipment_item_id: null, quantity: 2, kit: { id: 'k1', name: 'FOH Rack' } },
+        { asset_id: null, equipment_item_id: 'i1', quantity: 4, kit: { id: 'k1', name: 'FOH Rack' } },
+      ], error: null });
       queue('kit_components', chain);
       const lines = await getRecordKitCoverage('org-1');
-      expect(lines).toEqual([{ asset_id: 'a1', quantity: 2, kit: { id: 'k1', name: 'FOH Rack' } }]);
+      expect(lines).toEqual([
+        { asset_id: 'a1', equipment_item_id: null, quantity: 2, kit: { id: 'k1', name: 'FOH Rack' } },
+        { asset_id: null, equipment_item_id: 'i1', quantity: 4, kit: { id: 'k1', name: 'FOH Rack' } },
+      ]);
       const select = chain.select.mock.calls[0][0] as string;
       expect(select).toContain('kits!kit_assets_kit_id_fkey!inner(');
-      expect(chain.not).toHaveBeenCalledWith('asset_id', 'is', null);
+      expect(select).toContain('equipment_item_id');
+      // A line names a record or an item; sub-kit lines name neither and are the nested kit's own lines' concern.
+      expect(chain.or).toHaveBeenCalledWith('asset_id.not.is.null,equipment_item_id.not.is.null');
       expect(chain.eq).toHaveBeenCalledWith('kit.organization_id', 'org-1');
       expect(chain.is).toHaveBeenCalledWith('kit.loose_for_gig_id', null);
     });
