@@ -169,6 +169,24 @@ describe('LocationExplorer', () => {
     expect(screen.getByText('Corporate Event')).toBeInTheDocument();
   });
 
+  // E3: the gig list is the one Out on gigs uses, so a gig that is cancelled or long past can be picked while equipment is out on it.
+  it('offers a cancelled gig with equipment out in the gig filter, marked as cancelled', async () => {
+    (getActiveGigsWithTracking as any).mockResolvedValue([
+      ...mockGigs,
+      { id: 'gig-old', title: 'Old Fair', start: '2026-03-01T08:00:00Z', end: '2026-03-02T22:00:00Z', status: 'Cancelled', in_window: false, out_count: 3, kit_assignments: [] },
+    ]);
+    render(<LocationExplorer organizationId="org-1" />);
+    await waitFor(() => expect(screen.getByTestId('select-item-gig-old')).toBeInTheDocument());
+    expect(screen.getByTestId('select-item-gig-old')).toHaveTextContent('Old Fair (Cancelled)');
+    expect(screen.getByTestId('select-item-gig-1')).toHaveTextContent('Summer Festival');
+    expect(screen.getByTestId('select-item-gig-1')).not.toHaveTextContent('(Cancelled)');
+  });
+
+  it('says it is the place-first view', () => {
+    render(<LocationExplorer organizationId="org-1" />);
+    expect(screen.getByText('Where equipment is, by place')).toBeInTheDocument();
+  });
+
   it('shows empty state when no filters are applied', async () => {
     render(<LocationExplorer organizationId="org-1" />);
 

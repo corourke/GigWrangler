@@ -1833,4 +1833,100 @@ describe('inventoryManagement.service', () => {
       });
     });
   });
+
+  // E3: equipment still out is grouped by gig, any gig status, read the way Locations reads it.
+  describe('equipment still out, by gig', () => {
+    const tracked = (id: string, gig_id: string, asset_id: string | null, status: string, scanned_at: string, quantity = 1) => ({
+      id, gig_id, kit_id: 'k1', asset_id, status, location: 'Stage', quantity, scanned_at, created_at: scanned_at,
+      scanned_by: 'user-1', notes: null, scanned_by_user: null, kit: { name: 'Rack', is_container: false, tag_number: null }, gig: { title: gig_id },
+    });
+    const assetRows = [
+      { id: 'u1', manufacturer_model: 'Amp', tag_number: 'A-1', serial_number: null, quantity: 1, status: 'Active' },
+      { id: 'u2', manufacturer_model: 'Amp', tag_number: 'A-2', serial_number: null, quantity: 1, status: 'Active' },
+      { id: 'lot', manufacturer_model: 'Cable', tag_number: null, serial_number: null, quantity: 10, status: 'Active' },
+    ];
+    const rows = [
+      tracked('r1', 'gig-cancelled', 'u1', 'Checked Out', '2026-10-01T10:00:00Z'),
+      tracked('r2', 'gig-cancelled', 'lot', 'On Site', '2026-10-01T10:00:00Z', 4),
+      tracked('r3', 'gig-done', 'u2', 'Checked Out', '2026-10-01T10:00:00Z'),
+      tracked('r4', 'gig-done', 'u2', 'In Warehouse', '2026-10-02T10:00:00Z'),
+    ];
+    const mockTables = (gigRows: Record<string, any>[] = []) => {
+      let gigsCall = 0;
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'assets') return makeQueryChain({ data: assetRows, error: null });
+        if (table === 'inventory_tracking') return makeQueryChain({ data: rows, error: null });
+        if (table === 'gig_participants') return makeQueryChain({ data: [{ gig_id: 'gig-window' }, { gig_id: 'gig-cancelled' }, { gig_id: 'gig-done' }], error: null });
+        if (table === 'gigs') return makeQueryChain({ data: gigRows[Math.min(gigsCall++, gigRows.length - 1)] ?? [], error: null });
+        return makeQueryChain({ data: [], error: null });
+      });
+    };
+
+    it('counts the pieces still out for each gig: a lot by its pieces, nothing that came back', async () => {
+      const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
+      mockTables();
+      const out = await getEquipmentOutByGig('org-1');
+      expect(Object.fromEntries(out)).toEqual({ 'gig-cancelled': 5 });
+    });
+
+    it('lists a cancelled gig with equipment out beside the gigs in the usual window, and says which is which', async () => {
+      const { getActiveGigsWithTracking } = await import('./inventoryManagement.service');
+      mockTables([
+        [{ id: 'gig-window', title: 'Spring Gala', start: '2026-09-01T00:00:00Z', end: '2026-09-01T04:00:00Z', status: 'Booked' }],
+        [{ id: 'gig-cancelled', title: 'Old Fair', start: '2026-05-01T00:00:00Z', end: '2026-05-01T04:00:00Z', status: 'Cancelled' }],
+      ]);
+      const result = await getActiveGigsWithTracking('org-1');
+      expect(result.map((g) => [g.id, g.status, g.in_window, g.out_count])).toEqual([
+        ['gig-window', 'Booked', true, 0],
+        ['gig-cancelled', 'Cancelled', false, 5],
+      ]);
+    });
+
+    it('asks for the extra gigs by id, any status or date, and only among the gigs the organization is in', async () => {
+      const { getActiveGigsWithTracking } = await import('./inventoryManagement.service');
+      const chains: any[] = [];
+      mockTables([[{ id: 'gig-window', title: 'Spring Gala', start: '2026-09-01T00:00:00Z', end: '2026-09-01T04:00:00Z', status: 'Booked' }], []]);
+      const base = mockSupabase.from.getMockImplementation();
+      mockSupabase.from.mockImplementation((table: string) => { const c = base(table); if (table === 'gigs') chains.push(c); return c; });
+      await getActiveGigsWithTracking('org-1');
+      expect(chains[1].in).toHaveBeenCalledWith('id', ['gig-cancelled']);
+      expect(chains[1].in).not.toHaveBeenCalledWith('status', expect.anything());
+    });
+
+    it('a gig already in the window is not listed twice', async () => {
+      const { getActiveGigsWithTracking } = await import('./inventoryManagement.service');
+      mockTables([
+        [{ id: 'gig-cancelled', title: 'Old Fair', start: '2026-09-01T00:00:00Z', end: '2026-09-01T04:00:00Z', status: 'Booked' }],
+        [{ id: 'gig-cancelled', title: 'Old Fair', start: '2026-09-01T00:00:00Z', end: '2026-09-01T04:00:00Z', status: 'Booked' }],
+      ]);
+      const result = await getActiveGigsWithTracking('org-1');
+      expect(result.map((g) => g.id)).toEqual(['gig-cancelled']);
+      expect(result[0].in_window).toBe(true);
+    });
+
+    it('marks everything out at a gig as returned to the warehouse, each line at the pieces it has', async () => {
+      const { returnAllEquipmentForGig } = await import('./inventoryManagement.service');
+      const write = makeQueryChain({ data: null, error: null });
+      let trackingCalls = 0;
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'assets') return makeQueryChain({ data: assetRows, error: null });
+        if (table === 'inventory_tracking') return trackingCalls++ === 0 ? makeQueryChain({ data: rows, error: null }) : write;
+        return makeQueryChain({ data: [], error: null });
+      });
+      const count = await returnAllEquipmentForGig({ organizationId: 'org-1', gigId: 'gig-cancelled', createdBy: 'user-1' });
+      expect(count).toBe(5);
+      const written = write.insert.mock.calls[0][0] as any[];
+      expect(written).toHaveLength(2);
+      expect(written).toEqual(expect.arrayContaining([
+        expect.objectContaining({ gig_id: 'gig-cancelled', asset_id: 'u1', status: 'In Warehouse', location: 'Warehouse', quantity: 1, scanned_by: 'user-1', organization_id: 'org-1' }),
+        expect.objectContaining({ gig_id: 'gig-cancelled', asset_id: 'lot', status: 'In Warehouse', location: 'Warehouse', quantity: 4 }),
+      ]));
+    });
+
+    it('writes nothing when nothing is out at the gig', async () => {
+      const { returnAllEquipmentForGig } = await import('./inventoryManagement.service');
+      mockTables();
+      await expect(returnAllEquipmentForGig({ organizationId: 'org-1', gigId: 'gig-done', createdBy: 'user-1' })).resolves.toBe(0);
+    });
+  });
 });
