@@ -1956,8 +1956,7 @@ describe('inventoryManagement.service', () => {
         kitRow('r2', { asset_id: 'u1', scanned_at: '2026-10-02T10:00:00Z', status: 'In Transit', location: 'Truck', asset: { tag_number: 'A-1', item: { manufacturer_model: 'Amp' } } }),
         kitRow('r1', {}),
       ], []);
-      const d = await getKitTrackingDetail('org-1', 'k1', [], false);
-      expect(d.summary).toMatchObject({ status: 'In Transit', location: 'Truck', gigId: 'g1', gigTitle: 'Spring Gala', lastScannedAt: '2026-10-02T10:00:00Z' });
+      expect(await getKitTrackingDetail('org-1', 'k1', false)).toEqual({ status: 'In Transit', location: 'Truck', gigId: 'g1', gigTitle: 'Spring Gala' });
     });
 
     it('a case is where its own row says, not where its contents were last scanned', async () => {
@@ -1966,62 +1965,27 @@ describe('inventoryManagement.service', () => {
         kitRow('r2', { asset_id: 'u1', scanned_at: '2026-10-02T10:00:00Z', status: 'In Transit', location: 'Truck' }),
         kitRow('r1', {}),
       ], []);
-      const d = await getKitTrackingDetail('org-1', 'k1', [], true);
-      expect(d.summary).toMatchObject({ status: 'On Site', location: 'Stage' });
+      expect(await getKitTrackingDetail('org-1', 'k1', true)).toMatchObject({ status: 'On Site', location: 'Stage' });
     });
 
     it('a kit that came home is at no gig', async () => {
       const { getKitTrackingDetail } = await import('./inventoryManagement.service');
       mockTracking([kitRow('r1', { status: 'In Warehouse', location: 'Garage' })], []);
-      const d = await getKitTrackingDetail('org-1', 'k1', [], true);
-      expect(d.summary).toMatchObject({ status: 'In Warehouse', location: 'Garage', gigId: null, gigTitle: null });
+      expect(await getKitTrackingDetail('org-1', 'k1', true)).toEqual({ status: 'In Warehouse', location: 'Garage', gigId: null, gigTitle: null });
     });
 
     it('a kit never scanned has nothing', async () => {
       const { getKitTrackingDetail } = await import('./inventoryManagement.service');
       mockTracking([], []);
-      const d = await getKitTrackingDetail('org-1', 'k1', ['u1'], false);
-      expect(d.summary).toMatchObject({ status: null, location: null, gigId: null, lastScannedAt: null });
-      expect(d.history).toEqual([]);
-      expect(d.pieces).toEqual([{ asset_id: 'u1', status: null, location: null, gigTitle: null, kitName: null, withKit: false, scannedAt: null }]);
+      expect(await getKitTrackingDetail('org-1', 'k1', false)).toEqual({ status: null, location: null, gigId: null, gigTitle: null });
     });
 
-    it('gives each unit or lot its newest row across every gig and kit, and says when it is not with this kit', async () => {
+    it('reads only the kit’s own rows: no per-unit reads, no history, no per-gig list', async () => {
       const { getKitTrackingDetail } = await import('./inventoryManagement.service');
-      mockTracking([kitRow('r1', {})], [
-        { id: 'a1', gig_id: 'g1', kit_id: 'k1', asset_id: 'u1', status: 'On Site', location: 'Stage', quantity: 1, scanned_at: '2026-10-01T10:00:00Z', created_at: '2026-10-01T10:00:00Z', gig: { title: 'Spring Gala' }, kit: { name: 'FOH Rack' } },
-        { id: 'a2', gig_id: 'g2', kit_id: 'k9', asset_id: 'u2', status: 'Checked Out', location: 'Dock', quantity: 1, scanned_at: '2026-10-03T10:00:00Z', created_at: '2026-10-03T10:00:00Z', gig: { title: 'Fall Ball' }, kit: { name: 'Other Rack' } },
-        { id: 'a3', gig_id: 'g1', kit_id: 'k1', asset_id: 'u2', status: 'On Site', location: 'Stage', quantity: 1, scanned_at: '2026-10-01T10:00:00Z', created_at: '2026-10-01T10:00:00Z', gig: { title: 'Spring Gala' }, kit: { name: 'FOH Rack' } },
-      ]);
-      const d = await getKitTrackingDetail('org-1', 'k1', ['u1', 'u2'], false);
-      expect(d.pieces).toEqual([
-        { asset_id: 'u1', status: 'On Site', location: 'Stage', gigTitle: 'Spring Gala', kitName: 'FOH Rack', withKit: true, scannedAt: '2026-10-01T10:00:00Z' },
-        { asset_id: 'u2', status: 'Checked Out', location: 'Dock', gigTitle: 'Fall Ball', kitName: 'Other Rack', withKit: false, scannedAt: '2026-10-03T10:00:00Z' },
-      ]);
-    });
-
-    it('lists the history newest first, naming what each row was for and who scanned it', async () => {
-      const { getKitTrackingDetail } = await import('./inventoryManagement.service');
-      mockTracking([
-        kitRow('r2', { asset_id: 'u1', scanned_at: '2026-10-02T10:00:00Z', status: 'In Warehouse', location: 'Garage', quantity: 2, asset: { tag_number: 'A-1', item: { manufacturer_model: 'Amp' } }, notes: 'Counted' }),
-        kitRow('r1', {}),
-      ], []);
-      const d = await getKitTrackingDetail('org-1', 'k1', [], false);
-      expect(d.history.map((h) => [h.id, h.what, h.status, h.location, h.gigTitle, h.quantity, h.scannedBy, h.notes])).toEqual([
-        ['r2', 'Amp (#A-1)', 'In Warehouse', 'Garage', 'Spring Gala', 2, 'Sam Lee', 'Counted'],
-        ['r1', 'Whole kit', 'On Site', 'Stage', 'Spring Gala', 1, 'Sam Lee', null],
-      ]);
-    });
-
-    it('says where the kit is at each gig it was scanned for', async () => {
-      const { getKitTrackingDetail } = await import('./inventoryManagement.service');
-      mockTracking([
-        kitRow('r3', { gig_id: 'g2', gig: { title: 'Fall Ball' }, scanned_at: '2026-11-01T10:00:00Z', status: 'Checked Out', location: 'Dock' }),
-        kitRow('r1', {}),
-      ], []);
-      const d = await getKitTrackingDetail('org-1', 'k1', [], true);
-      expect(d.byGig.get('g2')).toEqual({ status: 'Checked Out', location: 'Dock' });
-      expect(d.byGig.get('g1')).toEqual({ status: 'On Site', location: 'Stage' });
+      mockTracking([kitRow('r1', {})], []);
+      const d = await getKitTrackingDetail('org-1', 'k1', false);
+      expect(Object.keys(d).sort()).toEqual(['gigId', 'gigTitle', 'location', 'status']);
+      expect(mockSupabase.from).toHaveBeenCalledTimes(1);
     });
   });
 
