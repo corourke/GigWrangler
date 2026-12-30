@@ -96,16 +96,6 @@ For example, with the demo data, the Harvest Gala Dinner & Dance shows the Full 
 Package as "Checked Out 6 of 29" at "Staging Area", and the Club Lighting Package as
 "Not packed".
 
-## Equipment locations
-
-On the gig's **Equipment** tab, Admins and Managers also see **Equipment locations** (below the kits when editing, above **Not returned** otherwise). It lists the gig's equipment kit by kit, including the gig's loose items, with where each piece is now, such as "Checked Out @ Dock", or "Not tracked" if it's never been scanned or set.
-
-![The Equipment locations card for Harvest Gala Dinner & Dance: each kit's lines with where they are now, such as "2 of 10 XLR Cable, 50 ft: Checked Out @ Staging Area" or "Not tracked", with Set location on each kit and Set location for all](../../../assets/screenshots/equipment/assigning-to-a-gig-equipment-locations.png)
-
-When something moved without being scanned, set where it is by hand: **Set location** on a kit, or **Set location for all** for the whole gig. (A case is one line; a kit of loose gear sets each unit and lot in it.) The dialog says "Choose a status and where it is. Only the pieces listed change; other pieces of a lot, at other places, stay as they are." Choose a **Status** (Checked Out, In Transit, On Site or In Warehouse), a **Location** and any **Notes**. **What will change** lists every line first, such as "4 of 10 XLR Cable", with where it is now and where it will be, and a count like "3 lines · 12 pieces". Select **Set location** ("Set location for 12 pieces").
-
-Setting a location writes the same kind of record as a scan, at this gig, so it shows in each piece's history like a scan. Equipment that's never been scanned has no location until it's set through a gig like this.
-
 ## The Not returned list
 
 Open a gig and select the **Equipment** tab. The **Not returned** card sits below

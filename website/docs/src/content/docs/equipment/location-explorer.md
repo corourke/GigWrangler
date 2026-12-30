@@ -73,7 +73,7 @@ To see what each gig still has out, rather than each place, use **Out on gigs**:
 
 Admins and Managers can tick lines (each unit, lot or case) and select **Set location…
 (3)** in the bar that shows "3 selected" (**Clear selection** unticks them). It opens
-the same dialog as a gig's [Equipment locations](/equipment/assigning-to-a-gig/#equipment-locations),
+the same dialog as [Set location on a gig's packing list](/equipment/inventory-reports/#setting-where-gear-is),
 "Set location for 3 selected lines", with **What will change** listed before anything
 is saved. Only the pieces on those lines change. Equipment that's never been scanned
 isn't on this page; set it through its gig.
