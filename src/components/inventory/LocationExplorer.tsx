@@ -169,9 +169,11 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
   }, [items]);
 
   const gigOptions = useMemo(() => gigs.map((g) => ({ id: g.id, title: g.title })), [gigs]);
+  const gigLabel = (g: { title: string; status?: string }) => (g.status === 'Cancelled' ? `${g.title} (Cancelled)` : g.title);
 
   return (
     <div className="flex flex-col gap-6">
+      <p className="-mb-3 text-sm text-muted-foreground">Where equipment is, by place</p>
       <div className="bg-white p-4 rounded-lg border shadow-sm flex flex-col gap-4">
         <div className="flex items-center gap-2 text-sm font-semibold text-gray-700 border-b pb-2">
           <Filter className="h-4 w-4" />
@@ -199,7 +201,7 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
                 <SelectItem value="all">All gigs</SelectItem>
                 {gigs.map((gig) => (
                   <SelectItem key={gig.id} value={gig.id}>
-                    {gig.title}
+                    {gigLabel(gig)}
                   </SelectItem>
                 ))}
               </SelectContent>

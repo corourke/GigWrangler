@@ -8,6 +8,11 @@ import { Badge } from '../ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { TrackingStatusBadge } from './TrackingStatusBadge';
 import { ManualTrackingOverrideDialog } from './ManualTrackingOverrideDialog';
+import { toast } from 'sonner';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '../ui/alert-dialog';
+import { returnAllEquipmentForGig } from '../../services/inventoryManagement.service';
 import { useInventorySummaryData } from './useInventorySummaryData';
 import type { GigWithTracking, KitAssignmentWithTracking } from '../../services/inventoryManagement.service';
 import type { UserRole } from '../../utils/supabase/types';
@@ -247,9 +252,13 @@ interface GigRowProps {
   canOverride: boolean;
   onOverride: (target: OverrideTarget) => void;
   onTrack?: (gigId: string) => void;
+  /** Mark all returned, for Admins and Managers (asks first). */
+  onMarkReturned?: (gig: GigWithTracking) => void;
 }
 
-function GigRow({ gig, conflictKitIds, canOverride, onOverride, onTrack }: GigRowProps) {
+function GigRow({ gig, conflictKitIds, canOverride, onOverride, onTrack, onMarkReturned }: GigRowProps) {
+  const cancelled = gig.status === 'Cancelled';
+  const outCount = gig.out_count ?? 0;
   const [open, setOpen] = useState(false);
   const { total, onSite } = getGigProgress(gig);
   const progressPercent = total > 0 ? Math.round((onSite / total) * 100) : 0;
@@ -281,6 +290,16 @@ function GigRow({ gig, conflictKitIds, canOverride, onOverride, onTrack }: GigRo
           <div className="flex flex-col gap-1 min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-medium text-sm truncate">{gig.title}</span>
+              {gig.in_window === false && (
+                <span className={cancelled
+                  ? 'text-[10px] font-medium text-red-700 bg-red-50 border border-red-200 rounded px-1.5 py-0.5 shrink-0'
+                  : 'text-[10px] font-medium text-gray-700 bg-gray-100 border border-gray-200 rounded px-1.5 py-0.5 shrink-0'}>
+                  {cancelled ? 'Cancelled' : gig.status}
+                </span>
+              )}
+              {outCount > 0 && (
+                <span className="text-xs font-medium text-amber-700">{outCount === 1 ? '1 piece still out' : `${outCount} pieces still out`}</span>
+              )}
               {hasConflict && (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -308,6 +327,17 @@ function GigRow({ gig, conflictKitIds, canOverride, onOverride, onTrack }: GigRo
           </div>
         </button>
       </CollapsibleTrigger>
+      {onMarkReturned && outCount > 0 && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mr-2 shrink-0"
+          aria-label={`Mark all returned for ${gig.title}`}
+          onClick={() => onMarkReturned(gig)}
+        >
+          Mark all returned
+        </Button>
+      )}
       {onTrack && (
         <Button
           variant="outline"
@@ -323,6 +353,9 @@ function GigRow({ gig, conflictKitIds, canOverride, onOverride, onTrack }: GigRo
       </div>
       <CollapsibleContent>
         <div className="divide-y divide-border border-t">
+          {cancelled && (
+            <p className="px-4 py-2 text-sm text-red-700 bg-red-50/50">This gig was cancelled. Equipment still out needs to come back.</p>
+          )}
           {gig.kit_assignments.length === 0 ? (
             <p className="text-sm text-muted-foreground px-4 py-3">No kits assigned</p>
           ) : (
@@ -351,8 +384,25 @@ export function InventorySummaryDashboard({
 }: InventorySummaryDashboardProps) {
   const { gigs, conflictKitIds, isLoading: loading, afterTrackingChange } = useInventorySummaryData(organizationId);
   const [overrideTarget, setOverrideTarget] = useState<OverrideTarget | null>(null);
+  const [returning, setReturning] = useState<GigWithTracking | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const canOverride = userRole === 'Admin' || userRole === 'Manager';
+
+  const markReturned = async () => {
+    if (!returning) return;
+    setBusy(true);
+    try {
+      const n = await returnAllEquipmentForGig({ organizationId, gigId: returning.id, createdBy: userId });
+      toast.success(n === 1 ? 'Marked 1 piece returned' : `Marked ${n} pieces returned`);
+      setReturning(null);
+      void afterTrackingChange();
+    } catch (err) {
+      toast.error((err as Error).message || 'Could not mark the equipment returned');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -370,20 +420,43 @@ export function InventorySummaryDashboard({
     );
   }
 
+  // Gigs outside the usual window are here because equipment is still out on them: shown first, open.
+  const pastOut = gigs.filter((g) => g.in_window === false);
+  const usual = gigs.filter((g) => g.in_window !== false);
+  const row = (gig: GigWithTracking) => (
+    <GigRow
+      key={gig.id}
+      onTrack={onTrack}
+      gig={gig}
+      conflictKitIds={conflictKitIds}
+      canOverride={canOverride}
+      onOverride={setOverrideTarget}
+      onMarkReturned={canOverride ? setReturning : undefined}
+    />
+  );
+
   return (
     <>
-      <div className="rounded-md border divide-y divide-border overflow-hidden">
-        {gigs.map((gig) => (
-          <GigRow
-            key={gig.id}
-            onTrack={onTrack}
-            gig={gig}
-            conflictKitIds={conflictKitIds}
-            canOverride={canOverride}
-            onOverride={setOverrideTarget}
-          />
-        ))}
-      </div>
+      <h2 className="mb-3 text-sm font-semibold text-gray-700">Equipment still out, by gig</h2>
+      {pastOut.length > 0 && (
+        <section aria-label="Past or cancelled gigs with equipment out" className="mb-4">
+          <h3 className="mb-2 text-sm font-medium text-amber-800">Past or cancelled gigs with equipment out</h3>
+          <div className="rounded-md border border-amber-200 divide-y divide-border overflow-hidden">{pastOut.map(row)}</div>
+        </section>
+      )}
+      {usual.length > 0 && <div className="rounded-md border divide-y divide-border overflow-hidden">{usual.map(row)}</div>}
+      <AlertDialog open={!!returning} onOpenChange={(o) => { if (!o && !busy) setReturning(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{`Mark ${returning?.out_count === 1 ? '1 piece' : `${returning?.out_count ?? 0} pieces`} returned to Warehouse?`}</AlertDialogTitle>
+            <AlertDialogDescription>{`This writes a return for everything still out at ${returning?.title ?? 'this gig'}.`}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={busy} onClick={(e) => { e.preventDefault(); void markReturned(); }}>Mark returned</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {overrideTarget && (
         <ManualTrackingOverrideDialog
           open={true}
