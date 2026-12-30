@@ -56,7 +56,21 @@ With **Not Kitted** on, Admins and Managers can put what they find straight into
 
 Open an item from **Items** to see its page. **Details**, on the left, shows its
 **Manufacturer & model**, **Category**, **Type**, **Insurance class** and **Notes**.
-**Inventory** sits beside it, then **Units and lots** and **Used in kits**.
+**Inventory** sits beside it, then **Units and lots**, with a summary such as
+"2 units · 1 lot · in 3 kits".
+
+In **Units and lots**, **Used in kits** shows the kits each unit or lot is in, the same
+way as the [Kits column](#finding-gear-that-isnt-in-a-kit) on **Items**. A kit line
+naming the unit or lot lists that kit, and so does a nested kit that holds it. A kit
+with an "any" line for the item is marked **(any)** ("Counted by item, not tied to this
+unit or lot"), because the line covers some of the item's pieces without naming which.
+The first three kits show as links, then "+2 more" (point to it to see the rest). A unit
+or lot in no kit, or a retired one, shows "—". A gig's loose items aren't counted as a kit.
+
+Select **Columns** to choose which columns to show. **Kind**, **Tag #** and **Qty**
+always show; **Serial #**, **Status**, **Location**, **Used in kits**, **Purchase**,
+**Cost**, **Replacement** and **Recovery** can be hidden. All are on to start with, and
+this browser remembers your choice.
 
 Open a unit or lot to see its own page. Its status is in the badges at the top.
 
