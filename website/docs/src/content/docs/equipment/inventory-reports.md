@@ -83,6 +83,10 @@ missing, such as "7 counted · 3 short", and then "10 counted" once they're all 
 When a line is short and some of the item is in maintenance, it says so, such as
 "7 counted · 3 short · 2 in maintenance".
 
+Its **Location** names where the units packed for it are, each place once, such as
+"Stage, Dock". It shows "—" while nothing is packed, or when the packed units have no
+place yet.
+
 A unit that's on its own line elsewhere in the same kit doesn't fill an "any" line.
 
 ### Containers
