@@ -1,4 +1,14 @@
 {
+  "equipment/assigning-to-a-gig-equipment-locations": {
+    "page": "equipment/assigning-to-a-gig.md",
+    "user": "admin",
+    "sources": [
+      "src/components/gig/GigEquipmentLocationSection.tsx"
+    ],
+    "anchor": "2026-12-15",
+    "taken": "2026-12-30",
+    "appCommit": "763970a6"
+  },
   "equipment/assigning-to-a-gig-equipment-table": {
     "page": "equipment/assigning-to-a-gig.md",
     "user": "admin",

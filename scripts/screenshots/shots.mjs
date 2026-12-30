@@ -814,6 +814,21 @@ export const shots = [
     target: (page) => [page.getByText('Select kit to assign...').first(), page.getByRole('listbox').first()],
     pad: 10,
   },
+  // #593: the gig's Equipment locations card, with Set location per kit and for all.
+  {
+    id: 'equipment/assigning-to-a-gig-equipment-locations',
+    page: 'equipment/assigning-to-a-gig.md',
+    user: 'admin',
+    sources: ['src/components/gig/GigEquipmentLocationSection.tsx'],
+    viewport: { width: 1200, height: 2400 },
+    prepare: async (page, ctx) => {
+      await page.goto(`${ctx.base}/gigs/${HARVEST_GALA}/equipment`);
+      await gigSection(page, /^Equipment locations/).getByRole('button', { name: 'Set location for all' }).waitFor();
+      await page.waitForTimeout(1500);
+    },
+    target: (page) => gigSection(page, /^Equipment locations/),
+    pad: 6,
+  },
   {
     id: 'equipment/assigning-to-a-gig-not-returned',
     page: 'equipment/assigning-to-a-gig.md',

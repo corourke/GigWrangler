@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-**Equipment → Locations** shows where your equipment is right now: what's checked out,
+**Equipment → Locations** ("Where equipment is, by place") shows where your equipment is right now: what's checked out,
 on a truck, at a venue or back in the warehouse. Every scan on the phone, and every
 correction, updates it. Everyone in the organization can see it; Admins and Managers
 can also correct a record.
@@ -59,11 +59,24 @@ Use the filters at the top to narrow the list:
   lists the same places under **Where they are**.
 - **Location:** one place, such as "Truck".
 - **Gig:** equipment whose current record is from that gig. Equipment that has since
-  moved on to another gig isn't listed.
+  moved on to another gig isn't listed. Older and cancelled gigs that still have
+  equipment out are offered too, a cancelled one as "*gig* (Cancelled)".
 - **Status Filter:** select a status to hide or show it. All four are on to start with.
 
 The filters look at where things are now, not at older records. If nothing matches,
 you'll see "No items found matching the selected filters."
+
+To see what each gig still has out, rather than each place, use **Out on gigs**: see
+[Equipment still out](/equipment/assigning-to-a-gig/#equipment-still-out).
+
+## Setting the location of several lines
+
+Admins and Managers can tick lines (each unit, lot or case) and select **Set location…
+(3)** in the bar that shows "3 selected" (**Clear selection** unticks them). It opens
+the same dialog as a gig's [Equipment locations](/equipment/assigning-to-a-gig/#equipment-locations),
+"Set location for 3 selected lines", with **What will change** listed before anything
+is saved. Only the pieces on those lines change. Equipment that's never been scanned
+isn't on this page; set it through its gig.
 
 ## Correcting a record
 

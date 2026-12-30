@@ -96,6 +96,16 @@ For example, with the demo data, the Harvest Gala Dinner & Dance shows the Full 
 Package as "Checked Out 6 of 29" at "Staging Area", and the Club Lighting Package as
 "Not packed".
 
+## Equipment locations
+
+On the gig's **Equipment** tab, Admins and Managers also see **Equipment locations** (below the kits when editing, above **Not returned** otherwise). It lists the gig's equipment kit by kit, including the gig's loose items, with where each piece is now, such as "Checked Out @ Dock", or "Not tracked" if it's never been scanned or set.
+
+![The Equipment locations card for Harvest Gala Dinner & Dance: each kit's lines with where they are now, such as "2 of 10 XLR Cable, 50 ft: Checked Out @ Staging Area" or "Not tracked", with Set location on each kit and Set location for all](../../../assets/screenshots/equipment/assigning-to-a-gig-equipment-locations.png)
+
+When something moved without being scanned, set where it is by hand: **Set location** on a kit, or **Set location for all** for the whole gig. (A case is one line; a kit of loose gear sets each unit and lot in it.) The dialog says "Choose a status and where it is. Only the pieces listed change; other pieces of a lot, at other places, stay as they are." Choose a **Status** (Checked Out, In Transit, On Site or In Warehouse), a **Location** and any **Notes**. **What will change** lists every line first, such as "4 of 10 XLR Cable", with where it is now and where it will be, and a count like "3 lines · 12 pieces". Select **Set location** ("Set location for 12 pieces").
+
+Setting a location writes the same kind of record as a scan, at this gig, so it shows in each piece's history like a scan. Equipment that's never been scanned has no location until it's set through a gig like this.
+
 ## The Not returned list
 
 Open a gig and select the **Equipment** tab. The **Not returned** card sits below
@@ -134,6 +144,14 @@ If the gear is back but nobody scanned it in, Admins and Managers can clear it h
 
 You'll see "Marked returned", and the row leaves the list. Every piece on that row is
 now back at the **Warehouse**.
+
+## Equipment still out
+
+**Equipment → Out on gigs** ("Equipment still out, by gig") lists every gig your organization has equipment still out at, whatever its date or status. Gigs outside the usual range (past ones, and cancelled ones) come first, in their own section, **Past or cancelled gigs with equipment out**, so nothing out there is forgotten. Each shows its status, with a red **Cancelled** badge for a cancelled gig, and how much is still out, such as "6 pieces still out". A cancelled gig adds "This gig was cancelled. Equipment still out needs to come back."
+
+When all of a gig's equipment is back but wasn't scanned in, Admins and Managers can select **Mark all returned**. It asks "Mark 6 pieces returned to Warehouse?" ("This writes a return for everything still out at *gig*."). Select **Mark returned** ("Marked 6 pieces returned"). For anything lost, use the gig's **Not returned** list instead, below.
+
+**Track** and **Override** work for these gigs as for any other.
 
 ## Writing off missing equipment
 
