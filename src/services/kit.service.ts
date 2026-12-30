@@ -91,16 +91,17 @@ export async function addKitAssetLines(lines: { kit_id: string; asset_id: string
 }
 
 /**
- * Every unit and lot line on the organization's own kits (E1), for what is not in a kit yet. The hidden per-gig kits are
- * left out, and so are sub-kit and "any" lines: they name no record. A record held in a nested kit has its own line there.
+ * Every unit, lot and "any" line on the organization's own kits (E1), for what is not in a kit yet. The hidden per-gig kits are
+ * left out, and so are sub-kit lines: a record held in a nested kit has its own line there.
  */
 export async function getRecordKitCoverage(organizationId: string): Promise<CoverageLine[]> {
   const supabase = getSupabase();
   try {
     // kit_components joins kits twice (kit_id, child_kit_id): the embed names the one it means.
     return await fetchAllPages<CoverageLine>((from, to) => (supabase.from('kit_components') as any)
-      .select('asset_id, quantity, kit:kits!kit_assets_kit_id_fkey!inner(id, name, organization_id, loose_for_gig_id)')
-      .not('asset_id', 'is', null)
+      .select('asset_id, equipment_item_id, quantity, kit:kits!kit_assets_kit_id_fkey!inner(id, name, organization_id, loose_for_gig_id)')
+      // A line names a unit or lot, or "N × any" of an item; a sub-kit's line names neither (its own lines are on that kit).
+      .or('asset_id.not.is.null,equipment_item_id.not.is.null')
       .eq('kit.organization_id', organizationId)
       .is('kit.loose_for_gig_id', null)
       .order('id')

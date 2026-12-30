@@ -53,7 +53,7 @@ describe('InventorySummaryDashboard data (A10 characterization)', () => {
   it('a load error reads as no active gigs', async () => {
     vi.mocked(getInventoryConflictFlags).mockRejectedValueOnce(new Error('down'))
     render(<InventorySummaryDashboard {...props} />)
-    expect(await screen.findByText('No active gigs with kit assignments found.')).toBeInTheDocument()
+    expect(await screen.findByText('No equipment is out on any gig.')).toBeInTheDocument()
   })
 
   it('switching organization loads its gigs', async () => {

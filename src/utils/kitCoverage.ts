@@ -1,9 +1,14 @@
-// Which of the organization's units and lots are in a kit, and how much of a lot (E1). A record is "in a kit" through a
-// line of its own on a kit (an asset_id line): a record held in a nested kit has that line on the nested kit, so nesting
-// needs no special case, and "N × any" lines name no record. The hidden per-gig kits are left out when the lines are read.
+// Which of the organization's units and lots are in a kit, and how much of a lot (E1). A kit line puts gear in a kit three ways:
+// a line naming a unit or lot (asset_id); a line of a sub-kit, whose own lines are on that kit (so nesting and a case's contents
+// need no special case); and "N × any" of an item (equipment_item_id), which names no record. The hidden per-gig kits are left out
+// when the lines are read.
+import { isRetired } from './equipmentItems';
 
 export interface CoverageLine {
-  asset_id: string;
+  /** A line for a unit or lot; none on an "any" line. */
+  asset_id?: string | null;
+  /** An "any" line: N of this item, no record named. */
+  equipment_item_id?: string | null;
   quantity: number;
   kit: { id: string; name: string };
 }
@@ -11,14 +16,53 @@ export interface CoverageLine {
 export interface KitRef { id: string; name: string }
 export type KitCoverage = Map<string, { placed: number; kits: KitRef[] }>;
 
-/** Each record's pieces on kits, added up across its lines, with each kit named once. */
-export function buildKitCoverage(lines: readonly CoverageLine[]): KitCoverage {
+/** An item and its units and lots, for spreading its "any" lines over them. */
+export interface CoverageItem {
+  id: string;
+  records: { id: string; quantity?: number | null; created_at?: string | null; status?: string | null; retired_on?: string | null }[];
+}
+
+const addKit = (kits: KitRef[], kit: KitRef) => { if (!kits.some((k) => k.id === kit.id)) kits.push({ id: kit.id, name: kit.name }); };
+
+/**
+ * Each record's pieces on kits. Lines that name a record are added up per record, never past what it has. An item's "any" lines
+ * cover that many pieces of its pool that no record line already covers: spread over its active records oldest first (a line does
+ * not say which, so this is an even, stable choice), each kit named on the records it reaches.
+ */
+export function buildKitCoverage(lines: readonly CoverageLine[], items: readonly CoverageItem[] = []): KitCoverage {
   const map: KitCoverage = new Map();
+  const anyByItem = new Map<string, { quantity: number; kits: KitRef[] }>();
   for (const l of lines) {
-    const entry = map.get(l.asset_id) ?? { placed: 0, kits: [] };
-    entry.placed += Math.max(0, Number(l.quantity) || 0);
-    if (!entry.kits.some((k) => k.id === l.kit.id)) entry.kits.push({ id: l.kit.id, name: l.kit.name });
-    map.set(l.asset_id, entry);
+    if (l.asset_id) {
+      const entry = map.get(l.asset_id) ?? { placed: 0, kits: [] };
+      entry.placed += Math.max(0, Number(l.quantity) || 0);
+      addKit(entry.kits, l.kit);
+      map.set(l.asset_id, entry);
+    } else if (l.equipment_item_id) {
+      const entry = anyByItem.get(l.equipment_item_id) ?? { quantity: 0, kits: [] };
+      entry.quantity += Math.max(0, Number(l.quantity) || 0);
+      addKit(entry.kits, l.kit);
+      anyByItem.set(l.equipment_item_id, entry);
+    }
+  }
+  for (const item of items) {
+    const cover = anyByItem.get(item.id);
+    if (!cover) continue;
+    let remaining = cover.quantity;
+    const active = item.records
+      .filter((r) => !isRetired({ status: r.status ?? 'Active', retired_on: r.retired_on ?? null }))
+      .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.id.localeCompare(b.id));
+    for (const r of active) {
+      if (remaining <= 0) break;
+      const of = Math.max(1, Number(r.quantity ?? 1) || 1);
+      const entry = map.get(r.id) ?? { placed: 0, kits: [] };
+      const take = Math.min(of - Math.min(entry.placed, of), remaining);
+      if (take <= 0) continue;
+      entry.placed = Math.min(entry.placed, of) + take;
+      remaining -= take;
+      for (const kit of cover.kits) addKit(entry.kits, kit);
+      map.set(r.id, entry);
+    }
   }
   return map;
 }

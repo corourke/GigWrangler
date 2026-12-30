@@ -5,7 +5,7 @@ import { getItems, getContainerPieces, type EquipmentItemWithRecords } from '../
 import { deleteAsset, duplicateAsset, updateAsset } from '../../services/asset.service';
 import { getAssetTrackingSummary } from '../../services/inventoryManagement.service';
 import { getRecordKitCoverage } from '../../services/kit.service';
-import { buildKitCoverage, type KitCoverage } from '../../utils/kitCoverage';
+import { buildKitCoverage, type CoverageLine } from '../../utils/kitCoverage';
 import type { ContainerPieces } from '../../utils/equipmentItems';
 import type { DbAsset } from '../../utils/supabase/types';
 
@@ -45,9 +45,9 @@ export function useAssetListData(organizationId: string) {
   });
 
   // Which units and lots are on a kit. Only a filter and a column use it, so a failed read leaves them off rather than the list.
-  const coverage = useQuery<KitCoverage>({
+  const coverage = useQuery<CoverageLine[]>({
     queryKey: queryKeys.kitRecordCoverage(organizationId),
-    queryFn: async () => buildKitCoverage(await getRecordKitCoverage(organizationId)),
+    queryFn: () => getRecordKitCoverage(organizationId),
     staleTime: 0,
     retry: false,
   });
@@ -103,11 +103,17 @@ export function useAssetListData(organizationId: string) {
   const loadError = list.error ?? tracking.error;
   const error = loadError ? ((loadError as Error).message || 'Failed to load equipment') : null;
 
+  // "Any" lines cover pieces of an item, so the lines are turned into per-record coverage with the items in hand.
+  const kitCoverage = useMemo(
+    () => (coverage.data && list.data ? buildKitCoverage(coverage.data, list.data.items) : null),
+    [coverage.data, list.data],
+  );
+
   return useMemo(() => ({
     items: list.data?.items ?? NO_ITEMS,
     containerPieces: list.data?.containerPieces ?? NO_PIECES,
     trackingSummary: tracking.data ?? NO_TRACKING,
-    kitCoverage: coverage.data ?? null,
+    kitCoverage,
     isLoading: list.isPending || tracking.isPending,
     error,
     reload,
@@ -116,6 +122,6 @@ export function useAssetListData(organizationId: string) {
     updateAsset: updateAssetMutation.mutateAsync,
     deleteAsset: deleteAssetMutation.mutateAsync,
     duplicateAsset: duplicateAssetMutation.mutateAsync,
-  }), [list.data, list.isPending, tracking.data, tracking.isPending, coverage.data, error, reload, afterAssetChange, setRecords,
+  }), [list.data, list.isPending, tracking.data, tracking.isPending, kitCoverage, error, reload, afterAssetChange, setRecords,
     updateAssetMutation.mutateAsync, deleteAssetMutation.mutateAsync, duplicateAssetMutation.mutateAsync]);
 }

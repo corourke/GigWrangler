@@ -20,7 +20,7 @@ The **Items** search is kept while you're in the app: come back to **Equipment**
 | --- | --- |
 | **Items** | Your items, with their units and lots: search, filter, add, edit, import. |
 | **Kits** | Logical vs. container kits, and nested kits. |
-| **Out on gigs** | "Equipment still out, by gig": each gig with kits assigned or equipment still out, how many of its items are tracked, and each kit's status (Checked Out, In Transit, On Site, In Warehouse). Past and cancelled gigs that still have equipment out are listed first. **Track** on a gig, or **Track a gig** at the top, opens the scanner for it. See [Equipment still out](/equipment/assigning-to-a-gig/#equipment-still-out). |
+| **Out on gigs** | "Equipment still out, by gig": each gig that really has equipment still out, how many of its items are tracked, and each kit's status (Checked Out, In Transit, On Site, In Warehouse). Past and cancelled gigs that still have equipment out are listed first. **Track** on a gig, or **Track a gig** at the top, opens the scanner for it. See [Equipment still out](/equipment/assigning-to-a-gig/#equipment-still-out). |
 | **Locations** | "Where equipment is, by place": where gear is, filtered by location, gig and status, with **Set location** for selected lines. **Print manifest** opens the manifest for one location: check items off on screen as you walk it, or print it. |
 | **Maintenance** | What's out of service for repair, and what's flagged to go in when it comes home from a gig: notes, location, expected-back date, and Return to service. See [Maintenance](/equipment/inventory-reports/#maintenance). |
 
@@ -40,15 +40,15 @@ or choose **Print → Packing list** on the gig.
 
 ## Finding gear that isn't in a kit
 
-On **Items**, the **Kits:** filter, next to Tracking, shows **All**, **Not in a kit (or only partly)** or **In a kit**. In the **By item** view each item opens to just the units and lots that match; in **Every unit & lot** the rows are filtered. Disposed and retired equipment never matches; units and lots that are Inactive or in Maintenance stay in, with their status.
+On **Items**, turn on **Not Kitted**, next to the Tracking filter, to see only units and lots that aren't in a kit, or only partly. It's off to start with. In the **By item** view each item opens to just the units and lots that match; in **Every unit & lot** the rows are filtered. Disposed equipment never shows; units and lots that are Inactive or in Maintenance stay in, with their status.
 
-The **Kits** column shows, for each unit or lot, the kit it's in, "2 kits", "Not in a kit", or for a lot that's partly in kits, "6 of 10 in kits" (hover to see which kits). An item's row adds up all its pieces the same way. Only a line naming that unit or lot counts, including in a nested kit or case; an "any" line doesn't.
+The **Kits** column shows, for each unit or lot, the kit it's in, "2 kits", "Not in a kit", or for a lot that's partly in kits, "6 of 10 in kits" (hover to see which kits). An item's row adds up all its pieces the same way. Every kit line counts, including lines in nested kits and cases: a line naming that unit or lot, and an "any" line of its item, such as "4 × any XLR Cable, 50 ft". An "any" line covers that many of the item's pieces, taken from its active units and lots oldest first, so a lot can read "4 of 10 in kits", with the "any" line's kit named. Because an "any" line doesn't say which pieces it means, that count for a lot is an estimate: it tells you how much of the item is spoken for, not which pieces. A gig's loose items aren't counted as a kit. The column shows whether **Not Kitted** is on or off.
 
-![The Items list filtered to Not in a kit (or only partly), with the Kits column showing which units and lots aren't in a kit](../../../assets/screenshots/equipment/overview-items-not-in-a-kit.png)
+![The Items list with Not Kitted on, showing units and lots that aren't fully in a kit, with tick boxes and the Kits column](../../../assets/screenshots/equipment/overview-items-not-in-a-kit.png)
 
 ### Adding to a kit from the list
 
-Admins and Managers can put what they find straight into a kit, in the **By item** view: tick units and lots (or **Select all of** an item), then select **Add 3 to kit…** in the bar that shows "3 selected" (**Clear** unticks them).
+With **Not Kitted** on, Admins and Managers can put what they find straight into a kit, in the **By item** view: tick units and lots (or **Select all of** an item), then select **Add 3 to kit…** in the bar that shows "3 selected" (**Clear** unticks them). Turning **Not Kitted** off hides the tick boxes and forgets what was ticked.
 
 **Add to kit** ("Add these 3 units and lots to a kit.") lets you pick a kit, with **Search kits**, or **New kit…** with a **New kit name**. A lot's quantity starts at what's not yet in a kit, and a unit is always one. Before you add, it says what will happen, such as "Lot of 10: Stage Kit will hold 8", or "already on Stage Kit, left as it is". If the kit is on upcoming gigs, it says so without stopping you: "Stage Kit is used on 2 upcoming gigs. Adding to it changes what they pack." Select **Add** ("Added to Stage Kit").
 
