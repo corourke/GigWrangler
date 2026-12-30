@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test/renderWithQuery'
 import userEvent from '@testing-library/user-event'
@@ -68,10 +68,7 @@ vi.mock('../../services/mobile/inventoryTracking.service', async (importOriginal
 
 vi.mock('./inventory/EditListSheet', () => ({ default: ({ open }: any) => (open ? <div>EditList stub</div> : null) }))
 
-let scannerProps: any = null
-vi.mock('./MobileBarcodeScanner', () => ({
-  MobileBarcodeScanner: (props: any) => { scannerProps = props; return null },
-}))
+vi.mock('./MobileBarcodeScanner', () => ({ MobileBarcodeScanner: () => null }))
 
 vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), {
@@ -108,6 +105,12 @@ const withAny = (tracking: any[], records: any[] = [{ id: 'lot-x', quantity: 11,
   tracking,
 })
 
+// The packing list the phone shows: the device copy, and what a fetch returns when online.
+const setList = (list: () => any) => {
+  vi.mocked(idbStore.getPackingList).mockImplementation(async () => list())
+  vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => list() as any)
+}
+
 const openProblems = async (user: ReturnType<typeof userEvent.setup>, name = "20' XLR") => {
   await user.click(await screen.findByText(UNLOAD.label))
   await user.click(await screen.findByRole('button', { name: `Problems with ${name}` }))
@@ -128,8 +131,7 @@ describe('Unload exceptions', () => {
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
     vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: 'Warehouse Check-In' }])
     const list = () => withAny([out('lot-x', 11)])
-    vi.mocked(idbStore.getPackingList).mockImplementation(async () => list())
-    vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => list() as any)
+    setList(list)
     vi.mocked(writeOffPieces).mockResolvedValue('split-1')
   })
 
@@ -152,7 +154,7 @@ describe('Unload exceptions', () => {
     })
 
     it('has a Problems button only while pieces are still out', async () => {
-      vi.mocked(idbStore.getPackingList).mockImplementation(async () => withAny([out('lot-x', 11, UNLOAD.resultingStatus)]))
+      setList(() => withAny([out('lot-x', 11, UNLOAD.resultingStatus)]))
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
@@ -323,7 +325,7 @@ describe('Unload exceptions', () => {
     })
 
     it('when a later record fails, earlier ones keep what was written and the rest is left at the gig', async () => {
-      vi.mocked(idbStore.getPackingList).mockImplementation(async () => withAny(
+      setList(() => withAny(
         [out('lot-a', 5), out('lot-b', 6)],
         [{ id: 'lot-a', quantity: 5, created_at: '2026-01-01T00:00:00Z' }, { id: 'lot-b', quantity: 6, created_at: '2026-02-01T00:00:00Z' }]))
       vi.mocked(writeOffPieces).mockResolvedValueOnce('ok').mockRejectedValueOnce(new Error('refused'))
@@ -335,9 +337,9 @@ describe('Unload exceptions', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Mark missing' }))
       await vi.waitFor(() => expect(toast.error).toHaveBeenCalled())
       expect(writeOffPieces).toHaveBeenCalledTimes(2)
-      // lot-b (6 out, the most) was written off in full; lot-a failed and stays at the gig.
+      // Records are written in list order: lot-a went through, lot-b (6 out) was refused and stays at the gig.
       expect(inventoryTrackingService.submitScan).toHaveBeenCalledTimes(1)
-      expect(inventoryTrackingService.submitScan).toHaveBeenCalledWith(expect.objectContaining({ assetId: 'lot-a', quantity: 5, status: 'Not Returned' }))
+      expect(inventoryTrackingService.submitScan).toHaveBeenCalledWith(expect.objectContaining({ assetId: 'lot-b', quantity: 6, status: 'Not Returned' }))
     })
   })
 
@@ -346,7 +348,7 @@ describe('Unload exceptions', () => {
       [out('lot-a', 5), out('lot-b', 6)],
       [{ id: 'lot-a', quantity: 5, created_at: '2026-01-01T00:00:00Z' }, { id: 'lot-b', quantity: 6, created_at: '2026-02-01T00:00:00Z' }])
 
-    beforeEach(() => { vi.mocked(idbStore.getPackingList).mockImplementation(async () => twoLots()) })
+    beforeEach(() => { setList(() => twoLots()) })
 
     it('does not ask with one record, and asks "Which ones?" with more than one', async () => {
       const user = userEvent.setup()
@@ -396,7 +398,7 @@ describe('Unload exceptions', () => {
     })
 
     beforeEach(() => {
-      vi.mocked(idbStore.getPackingList).mockImplementation(async () => withLotAndUnit([out('xlr', 10, 'On Site', 'top'), out('k12', 1, 'On Site', 'top')]))
+      setList(() => withLotAndUnit([out('xlr', 10, 'On Site', 'top'), out('k12', 1, 'On Site', 'top')]))
     })
 
     it('a lot row and a unit row each have the button on Unload', async () => {
@@ -443,7 +445,7 @@ describe('Unload exceptions', () => {
 
   describe('a line already handled', () => {
     it('shows what was left at the gig and what is flagged for maintenance, and no Problems button', async () => {
-      vi.mocked(idbStore.getPackingList).mockImplementation(async () => withAny(
+      setList(() => withAny(
         [out('lot-x', 2, 'Not Returned')],
         [{ id: 'lot-x', quantity: 11, maintenance_pending: true, maintenance_pending_quantity: 1 }]))
       const user = userEvent.setup()
@@ -455,12 +457,12 @@ describe('Unload exceptions', () => {
     })
 
     it('Finish unload does not list it again, so nothing is written off twice', async () => {
-      vi.mocked(idbStore.getPackingList).mockImplementation(async () => withAny([out('lot-x', 2, 'Not Returned')]))
+      setList(() => withAny([out('lot-x', 2, 'Not Returned')]))
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
       await user.click(await screen.findByRole('button', { name: 'Finish unload' }))
-      expect(screen.getByText('0 still out')).toBeInTheDocument()
+      expect(screen.getByText('Everything is back.')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Done' }))
       expect(writeOffPieces).not.toHaveBeenCalled()
     })

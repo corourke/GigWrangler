@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Card, CardContent } from '../ui/card';
-import { Barcode, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench } from 'lucide-react';
+import { Barcode, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench, MoreHorizontal } from 'lucide-react';
 import { RETURNED_STATUS, SCANNING_MODES } from '../../config/inventoryWorkflow';
 import { inventoryTrackingService } from '../../services/mobile/inventoryTracking.service';
 import { MobileBarcodeScanner } from './MobileBarcodeScanner';
@@ -15,6 +15,7 @@ import { InventoryDialogs } from './inventory/InventoryDialogs';
 import EditListSheet from './inventory/EditListSheet';
 import { canManage } from '../../utils/permissions';
 import { OfflineBadge } from './OfflineBadge';
+import { anySlotNotes } from './inventory/exceptionModel';
 import { useIsOffline } from './useIsOffline';
 import { type MobileInventoryModeProps, getLatestTrackingRecordForItem, getDisplayedTrackingRecord, isKitFullyScanned, type AnySlot } from './inventory/inventoryModel';
 
@@ -56,6 +57,8 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
     openCounter,
     openFinishUnload,
     handleAnyToggle,
+    exceptionCandidates,
+    openException,
     handleModeSelect,
     handleScan,
   } = screen;
@@ -462,6 +465,10 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                             ? Number((assetTracking as any).quantity ?? line) || line
                             : 0;
                           const isAssetChecked = piecesHere >= line;
+                          // Unload only, and only while pieces are still out: a way to say some did not come back (#598).
+                          const problemCandidates = selectedMode.resultingStatus === RETURNED_STATUS && !isAssetChecked
+                            ? exceptionCandidates(trackKitId, [{ id: assetId, quantity: asset.quantity ?? line, tag_number: assetTag }], assetName)
+                            : [];
 
                           return (
                             <div key={assetId} className={cn('flex items-stretch rounded-lg border text-sm transition-all', isAssetChecked ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50')}>
@@ -506,6 +513,15 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                                   <p className="mt-1 text-[11px] text-muted-foreground leading-snug truncate">Note: {latestExactAssetTracking.notes}</p>
                                 ) : null}
                               </div>
+                              {problemCandidates.length > 0 ? (
+                                <button
+                                  aria-label={`Problems with ${assetName}`}
+                                  className="px-2.5 text-muted-foreground border-l border-border/50 active:bg-sky-50 transition-colors"
+                                  onClick={() => openException(trackKitId, assetName, problemCandidates)}
+                                >
+                                  <MoreHorizontal className="w-4 h-4" />
+                                </button>
+                              ) : null}
                               <button
                                 aria-label={`Edit note for ${assetName}`}
                                 className="px-3 text-[11px] font-medium text-sky-700 border-l border-border/50 active:bg-sky-50 transition-colors"
@@ -555,6 +571,10 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                         {anySlots.map((slot) => {
                           const filled = packingList ? inventoryTrackingService.getAnySlotFilled(packingList, slot, selectedMode.resultingStatus) : 0;
                           const isFull = filled >= slot.quantity;
+                          const slotCandidates = selectedMode.resultingStatus === RETURNED_STATUS && !isFull
+                            ? exceptionCandidates(slot.kit_id, packingList?.item_records?.[slot.item_id] || [], slot.item_name)
+                            : [];
+                          const handled = anySlotNotes(packingList, slot);
                           return (
                             <div key={`any-${slot.item_id}`} className={cn('flex items-stretch rounded-lg border text-sm transition-all', isFull ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50')}>
                               <button
@@ -568,8 +588,21 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                               </button>
                               <div className="flex-1 min-w-0 py-2.5 pr-2.5">
                                 <p className="font-medium leading-tight truncate">{slot.item_name}</p>
-                                <span className="text-[10px] text-muted-foreground">Any · {Math.min(filled, slot.quantity)} / {slot.quantity}</span>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-[10px] text-muted-foreground">Any · {Math.min(filled, slot.quantity)} / {slot.quantity}</span>
+                                  {handled.left > 0 ? <span className="text-[10px] text-amber-700">{`${handled.left} left at the gig`}</span> : null}
+                                  {handled.maintenance > 0 ? <span className="text-[10px] text-amber-700">{`${handled.maintenance} to maintenance`}</span> : null}
+                                </div>
                               </div>
+                              {slotCandidates.length > 0 ? (
+                                <button
+                                  aria-label={`Problems with ${slot.item_name}`}
+                                  className="px-2.5 text-muted-foreground border-l border-border/50 active:bg-sky-50 transition-colors"
+                                  onClick={() => openException(slot.kit_id, slot.item_name, slotCandidates)}
+                                >
+                                  <MoreHorizontal className="w-4 h-4" />
+                                </button>
+                              ) : null}
                             </div>
                           );
                         })}

@@ -15,6 +15,8 @@ import { recordKind } from '../../../utils/equipmentItems';
 import { toast } from 'sonner';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useMobileInventoryData } from './useMobileInventoryData';
+import { outCandidates, splitSummary, type ExceptionCandidate, type RecordPlan } from './exceptionModel';
+import type { ExceptionDetails } from './ExceptionSheet';
 import { type TrackingRecord, type NoteDialogState, getLatestTrackingRecordForItem, getDisplayedTrackingRecord, isKitFullyScanned, type AnySlot, SENT_TO_MAINTENANCE, type CounterState, type ShortReturnState, personName } from './inventoryModel';
 
 export function useInventoryScreen(gigId: string | null) {
@@ -58,6 +60,8 @@ export function useInventoryScreen(gigId: string | null) {
   const [lotToAdd, setLotToAdd] = useState<{ record: IndexRecord; count: number } | null>(null);
   const [addSearch, setAddSearch] = useState<string | null>(null);
   const [shortReturn, setShortReturn] = useState<ShortReturnState | null>(null);
+  // Problems with a line on Unload (#598): the line and the records that have pieces still out under it.
+  const [exception, setException] = useState<{ kitId: string; name: string; candidates: ExceptionCandidate[] } | null>(null);
   // Finish unload (#185): what's still out, and which of it to mark missing.
   const [finishing, setFinishing] = useState<{ kit_id: string | null; asset_id: string | null; quantity: number; name: string; missing: boolean }[] | null>(null);
 
@@ -462,6 +466,63 @@ export function useInventoryScreen(gigId: string | null) {
     await loadPackingList(gigId);
   }, [gigId, loadPackingList, shortReturn]);
 
+
+  // Problems with a line on Unload (#598). The records with pieces still out under a kit's line, for the row's button and the sheet.
+  const exceptionCandidates = useCallback(
+    (kitId: string, records: { id: string; quantity?: number | null; tag_number?: string | null; created_at?: string | null }[], name: string) =>
+      outCandidates(packingList, kitId, records, name),
+    [packingList],
+  );
+  const openException = useCallback((kitId: string, name: string, candidates: ExceptionCandidate[]) => {
+    if (candidates.length > 0) setException({ kitId, name, candidates });
+  }, []);
+  const closeException = useCallback(() => setException(null), []);
+
+  // Apply: write-offs first (online, Admin or Manager); if one is refused, nothing else is marked back: every record not yet
+  // written off is left at the gig as Not Returned. Otherwise each record gets its one row (all back, or what is left at the gig;
+  // a write-off writes its own closing row), then maintenance is sent (queued, fine offline) for pieces that are home.
+  const applyException = useCallback(async (plans: RecordPlan[], details: ExceptionDetails) => {
+    if (!exception || !gigId || !selectedOrganization || !user) return;
+    const { kitId } = exception;
+    setException(null);
+    const writtenOff = new Set<string>();
+    let refused = false;
+    for (const p of plans.filter((x) => x.missing > 0)) {
+      try {
+        await writeOffPieces({ assetId: p.id, quantity: p.missing, gigId, kitId, stillOut: p.left });
+        writtenOff.add(p.id);
+      } catch (error) {
+        console.error('Write-off failed:', error);
+        refused = true;
+        break;
+      }
+    }
+    const sendToMaintenance = (p: RecordPlan) => inventoryTrackingService.sendToMaintenance({
+      gigId, assetId: p.id, quantity: p.maintenance,
+      notes: details.note.trim() || null, location: details.location.trim() || null, expectedBack: details.expectedBack || null,
+    });
+
+    if (refused) {
+      for (const p of plans) {
+        if (writtenOff.has(p.id)) { if (p.maintenance > 0) await sendToMaintenance(p); continue; }
+        await scanLot(kitId, p.id, p.out, NOT_RETURNED_STATUS);
+      }
+      toast.error('Could not mark them missing. Try again, or leave them at the gig.');
+      await loadPackingList(gigId);
+      return;
+    }
+
+    for (const p of plans) {
+      if (writtenOff.has(p.id)) continue;
+      await scanLot(kitId, p.id, p.left > 0 ? p.left : p.out, p.left > 0 ? NOT_RETURNED_STATUS : RETURNED_STATUS);
+    }
+    for (const p of plans.filter((x) => x.maintenance > 0)) await sendToMaintenance(p);
+
+    if (writtenOff.size > 0) await loadPackingList(gigId); else await refreshPackingList(gigId);
+    const sum = (k: 'back' | 'missing' | 'maintenance' | 'left') => plans.reduce((n, p) => n + p[k], 0);
+    toast.success(splitSummary({ back: sum('back'), missing: sum('missing'), maintenance: sum('maintenance'), left: sum('left') }));
+  }, [exception, gigId, loadPackingList, refreshPackingList, scanLot, selectedOrganization, user]);
+
   const openFinishUnload = useCallback(() => {
     if (!packingList) return;
     const names = new Map<string, string>();
@@ -843,6 +904,11 @@ export function useInventoryScreen(gigId: string | null) {
     setAddSearch,
     shortReturn,
     setShortReturn,
+    exception,
+    exceptionCandidates,
+    openException,
+    closeException,
+    applyException,
     finishing,
     setFinishing,
     user,
