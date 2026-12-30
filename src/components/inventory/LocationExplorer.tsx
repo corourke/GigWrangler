@@ -22,15 +22,18 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { cn } from '../ui/utils';
 import type { LocationItem } from '../../services/inventoryManagement.service';
+import { toEquipmentLine } from '../../utils/equipmentLine';
+import { plural } from '../../utils/plural';
 import { useLocationExplorerData } from './useLocationExplorerData';
 import { ManualTrackingOverrideDialog } from './ManualTrackingOverrideDialog';
+import SetLocationDialog from './SetLocationDialog';
+import { Checkbox } from '../ui/checkbox';
 import { whereCardText } from '../../utils/whereaboutText';
 import { RETURNED_STATUS, SCANNING_MODES } from '../../config/inventoryWorkflow';
 import { TRACKING_STATUS_CONFIG } from '../../utils/supabase/constants';
 import type { UserRole } from '../../utils/supabase/types';
 import { LineExtras } from './LineExtras';
 import { piecesOf } from './piecesOf';
-import { plural } from '../../utils/plural';
 
 interface LocationExplorerProps {
   organizationId: string;
@@ -130,8 +133,20 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
     });
   const [expandedContainers, setExpandedContainers] = useState<Set<string>>(new Set());
   const [overrideTarget, setOverrideTarget] = useState<OverrideTarget | null>(null);
+  // Lines ticked to set together (E2): a unit or lot on its own, or a case's own row.
+  const [selected, setSelected] = useState<Map<string, LocationItem>>(new Map());
+  const [settingLocation, setSettingLocation] = useState(false);
 
   const canOverride = !!userId && (userRole === 'Admin' || userRole === 'Manager');
+
+  const lineKey = (i: LocationItem) => `${i.gig_id}:${i.kit_id}:${i.asset_id ?? ''}`;
+  const toggleLine = (i: LocationItem, on: boolean) =>
+    setSelected((prev) => { const next = new Map(prev); if (on) next.set(lineKey(i), i); else next.delete(lineKey(i)); return next; });
+  const selectCell = (i: LocationItem, label: string) => (
+    <TableCell className="w-8">
+      <Checkbox aria-label={`Select ${label}`} checked={selected.has(lineKey(i))} onCheckedChange={(on) => toggleLine(i, on === true)} />
+    </TableCell>
+  );
 
   const toggleStatus = (status: string) => {
     setSelectedStatuses(prev =>
@@ -270,6 +285,14 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
         </div>
       )}
 
+      {canOverride && selected.size > 0 && (
+        <div className="flex items-center gap-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm">
+          <span>{`${selected.size} selected`}</span>
+          <Button type="button" size="sm" onClick={() => setSettingLocation(true)}>{`Set location… (${selected.size})`}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(new Map())}>Clear selection</Button>
+        </div>
+      )}
+
       {hasFilters && !loading && (
         <div className="flex flex-col gap-8">
           {Object.keys(groupedItems).length === 0 ? (
@@ -300,6 +323,7 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
                         <Table>
                           <TableHeader>
                             <TableRow className="bg-muted/30">
+                              {canOverride && <TableHead className="w-8"><span className="sr-only">Select</span></TableHead>}
                               <TableHead>Item</TableHead>
                               <TableHead className="w-[120px]">Tag #</TableHead>
                               <TableHead className="w-[200px]">Gig</TableHead>
@@ -321,6 +345,7 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
                                 return (
                                   <Fragment key={group.kitId}>
                                     <TableRow>
+                                      {canOverride && (representative ? selectCell(representative, group.kitName) : <TableCell />)}
                                       <TableCell className="font-medium">
                                         <div className="flex items-center gap-1.5">
                                           {hiddenChildren.length > 0 && (
@@ -367,6 +392,7 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
                                     </TableRow>
                                     {expanded && hiddenChildren.map((child) => (
                                       <TableRow key={`${group.kitId}-${child.asset_id}`}>
+                                        {canOverride && <TableCell />}
                                         <TableCell className="pl-8 text-sm text-muted-foreground">{lineName(child)}</TableCell>
                                         <TableCell className="font-mono text-xs">{child.tag_number ?? '—'}</TableCell>
                                         <TableCell className="text-sm">{child.gig_title ?? '—'}</TableCell>
@@ -400,7 +426,7 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
                               return (
                                 <Fragment key={group.kitId}>
                                   <TableRow className="bg-muted/10">
-                                    <TableCell colSpan={canOverride ? 5 : 4} className="font-medium">
+                                    <TableCell colSpan={canOverride ? 6 : 4} className="font-medium">
                                       <div className="flex items-center gap-1.5">
                                         <Package className="h-3.5 w-3.5 text-muted-foreground" />
                                         {group.kitName}
@@ -410,6 +436,7 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
                                   </TableRow>
                                   {group.assetItems.map((child) => (
                                     <TableRow key={`${group.kitId}-${child.asset_id}`}>
+                                      {canOverride && selectCell(child, child.asset_name ?? 'Item')}
                                       <TableCell className="pl-8 text-sm">{lineName(child)}</TableCell>
                                       <TableCell className="font-mono text-xs">{child.tag_number ?? '—'}</TableCell>
                                       <TableCell className="text-sm">{child.gig_title ?? '—'}</TableCell>
@@ -437,6 +464,7 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
                                   ))}
                                   {group.kitLevelItem && (
                                     <TableRow key={`${group.kitId}-whole`}>
+                                      {canOverride && <TableCell />}
                                       <TableCell className="pl-8 text-sm italic text-muted-foreground">Whole kit</TableCell>
                                       <TableCell className="font-mono text-xs">—</TableCell>
                                       <TableCell className="text-sm">{group.kitLevelItem.gig_title ?? '—'}</TableCell>
@@ -474,6 +502,18 @@ export function LocationExplorer({ organizationId, userId, userRole }: LocationE
             ))
           )}
         </div>
+      )}
+
+      {userId && (
+        <SetLocationDialog
+          open={settingLocation}
+          title={`Set location for ${plural(selected.size, 'selected line')}`}
+          organizationId={organizationId}
+          userId={userId}
+          lines={[...selected.values()].map(toEquipmentLine)}
+          onClose={() => setSettingLocation(false)}
+          onDone={() => { setSelected(new Map()); afterTrackingChange(); }}
+        />
       )}
 
       {overrideTarget && userId && (
