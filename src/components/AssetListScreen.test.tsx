@@ -295,13 +295,13 @@ describe('AssetListScreen: units and lots not in a kit', () => {
   it('leaves out disposed records', async () => {
     const { getItems } = await import('../services/equipmentItem.service')
     const original = items[0].records
-    items[0].records = [...original, k12(7, { status: 'Disposed', retired_on: '2026-10-01' })]
+    ;(items[0] as { records: unknown }).records = [...original, k12(7, { status: 'Disposed', retired_on: '2026-10-01' })]
     const ue = userEvent.setup()
     render(<AssetListScreen {...mockProps} />)
     await ue.click(await screen.findByRole('button', { name: 'Not in a kit (or only partly)' }))
     await screen.findByText('DSL-0102')
     expect(screen.queryByText('DSL-0107')).not.toBeInTheDocument()
-    items[0].records = original
+    ;(items[0] as { records: unknown }).records = original
     expect(getItems).toBeDefined()
   })
 
