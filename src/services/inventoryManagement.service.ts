@@ -6,7 +6,6 @@ import type { DbInventoryTracking } from '../utils/supabase/types';
 import { isRetired, recordKind, withItemFields, withAssetItem, type ItemRecord } from '../utils/equipmentItems';
 import { bucketsAt, currentRows, lotNow, lotPieces, whereabouts, type TrackingRow } from '../utils/locations';
 import { LOOSE_ITEMS_CARD, looseKitLabel } from '../utils/gigLooseKits';
-import { toEquipmentLine } from '../utils/equipmentLine';
 
 export interface GigWithTracking {
   id: string;
