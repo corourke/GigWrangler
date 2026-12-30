@@ -20,9 +20,11 @@ The **Items** search is kept while you're in the app: come back to **Equipment**
 | --- | --- |
 | **Items** | Your items, with their units and lots: search, filter, add, edit, import. |
 | **Kits** | Logical vs. container kits, and nested kits. |
-| **Out on gigs** | Each active gig with kits assigned, how many of its items are tracked, and each kit's status (Checked Out, In Transit, On Site, In Warehouse). **Track** on a gig, or **Track a gig** at the top, opens the scanner for it. |
-| **Locations** | Where gear is, filtered by location, gig and status. **Print manifest** opens the manifest for one location: check items off on screen as you walk it, or print it. |
+| **Out on gigs** | "Equipment still out, by gig": each gig with kits assigned or equipment still out, how many of its items are tracked, and each kit's status (Checked Out, In Transit, On Site, In Warehouse). Past and cancelled gigs that still have equipment out are listed first. **Track** on a gig, or **Track a gig** at the top, opens the scanner for it. See [Equipment still out](/equipment/assigning-to-a-gig/#equipment-still-out). |
+| **Locations** | "Where equipment is, by place": where gear is, filtered by location, gig and status, with **Set location** for selected lines. **Print manifest** opens the manifest for one location: check items off on screen as you walk it, or print it. |
 | **Maintenance** | What's out of service for repair, and what's flagged to go in when it comes home from a gig: notes, location, expected-back date, and Return to service. See [Maintenance](/equipment/inventory-reports/#maintenance). |
+
+**Out on gigs** and **Locations** read the same records, so they always agree. Use **Out on gigs** to see what each gig still has out, and **Locations** to see what's at each place.
 
 A gig's **packing list** is on the gig itself: open the gig's **Equipment** tab,
 or choose **Print → Packing list** on the gig.
