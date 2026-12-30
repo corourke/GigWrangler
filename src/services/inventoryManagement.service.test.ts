@@ -2136,4 +2136,160 @@ describe('inventoryManagement.service', () => {
       expect((write.insert.mock.calls[0][0] as any[])[0].location).toBeNull();
     });
   });
+
+  // Out on gigs must show what is really out, on data the size and shape of a real organization's: more than one page of
+  // tracking rows, units whose newest row anywhere is a later bulk return at another gig, and gigs that are only planned.
+  describe('Out on gigs reads what is really out (a real-shaped organization)', () => {
+    const row = (id: string, gig_id: string, kit_id: string, asset_id: string, status: string, scanned_at: string, extra: Record<string, unknown> = {}) => ({
+      id, gig_id, kit_id, asset_id, status, location: null, quantity: 1, scanned_at, created_at: scanned_at, scanned_by: 'u', notes: null,
+      scanned_by_user: null, kit: { name: kit_id, is_container: false, tag_number: null }, gig: { title: gig_id }, ...extra,
+    });
+    const settled = ['gig-s1', 'gig-s2', 'gig-s3'];
+    const outUnits = Array.from({ length: 12 }, (_, i) => `u${String(i + 1).padStart(2, '0')}`);
+    // Three past gigs, each with four units still In Transit under a kit.
+    const outRows = outUnits.map((u, i) => row(`z-out-${u}`, settled[i % 3], `kit-${i % 3}`, u, 'In Transit', '2026-06-01T10:00:00Z'));
+    // Later, a bulk return at another gig put those same units (and more) In Warehouse.
+    const laterReturn = [...outUnits, ...Array.from({ length: 54 }, (_, i) => `x${i}`)].map((u) => row(`z-back-${u}`, 'gig-cancelled', 'kit-c', u, 'In Warehouse', '2026-12-01T10:00:00Z'));
+    // And a lot of old history, enough to run past one page, ahead of the rows that matter.
+    const filler = Array.from({ length: 1500 }, (_, i) => row(`a-old-${String(i).padStart(5, '0')}`, 'gig-old', 'kit-old', `f${i % 300}`, 'In Warehouse', '2026-01-01T10:00:00Z'));
+    const allRows = [...filler, ...laterReturn, ...outRows];
+
+    // A tracking table that, like PostgREST, hands back at most one page of rows unless the caller pages with .range().
+    function trackingTable(all: any[]) {
+      const requests: { gigId?: string; ranged: boolean }[] = [];
+      const make = () => {
+        let rows = all;
+        let range: [number, number] | null = null;
+        let gigId: string | undefined;
+        const chain: any = {};
+        chain.select = vi.fn(() => chain);
+        chain.order = vi.fn(() => chain);
+        chain.not = vi.fn(() => chain);
+        chain.eq = vi.fn((col: string, v: string) => { if (col === 'gig_id') { gigId = v; rows = rows.filter((r) => r.gig_id === v); } return chain; });
+        chain.in = vi.fn((col: string, vals: string[]) => { if (col === 'gig_id') rows = rows.filter((r) => vals.includes(r.gig_id)); return chain; });
+        chain.range = vi.fn((a: number, b: number) => { range = [a, b]; return chain; });
+        chain.then = (resolve: any, reject: any) => {
+          requests.push({ gigId, ranged: !!range });
+          return Promise.resolve({ data: range ? rows.slice(range[0], range[1] + 1) : rows.slice(0, 1000), error: null }).then(resolve, reject);
+        };
+        return chain;
+      };
+      return { make, requests };
+    }
+    const assetsTable = (seen: string[][]) => () => {
+      let ids: string[] = [];
+      const chain: any = {};
+      chain.select = vi.fn(() => chain);
+      chain.eq = vi.fn(() => chain);
+      chain.in = vi.fn((_col: string, vals: string[]) => { ids = vals; seen.push(vals); return chain; });
+      chain.then = (resolve: any, reject: any) =>
+        Promise.resolve({ data: ids.map((id) => ({ id, quantity: 1, status: 'Active', retired_on: null, tag_number: id, item: { manufacturer_model: 'Amp' } })), error: null }).then(resolve, reject);
+      return chain;
+    };
+
+    it('lists the three past gigs and their 12 pieces, even past one page of rows and with a later return of the same units elsewhere', async () => {
+      const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
+      const t = trackingTable(allRows);
+      const seen: string[][] = [];
+      mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? t.make() : assetsTable(seen)()));
+      const out = await getEquipmentOutByGig('org-1');
+      expect(Object.fromEntries(out)).toEqual({
+        'gig-s1': { out: 4, notReturned: 0 }, 'gig-s2': { out: 4, notReturned: 0 }, 'gig-s3': { out: 4, notReturned: 0 },
+      });
+      // Every read of the tracking rows is paged.
+      expect(t.requests.every((r) => r.ranged)).toBe(true);
+    });
+
+    it('is not misled by a later return of the same unit at another gig: out at a gig is that gig’s own newest row for it', async () => {
+      const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
+      mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? trackingTable([...laterReturn, ...outRows]).make() : assetsTable([])()));
+      const out = await getEquipmentOutByGig('org-1');
+      expect([...out.keys()].sort()).toEqual(settled);
+      expect(out.has('gig-cancelled')).toBe(false);
+    });
+
+    it('leaves out a retired record that still has an out row, and asks about records a page of ids at a time', async () => {
+      const { getEquipmentOutByGig } = await import('./inventoryManagement.service');
+      const many = Array.from({ length: 230 }, (_, i) => row(`m-${i}`, 'gig-big', 'kit-big', `big${i}`, 'On Site', '2026-06-01T10:00:00Z'));
+      const t = trackingTable(many);
+      const seen: string[][] = [];
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'inventory_tracking') return t.make();
+        const chain = assetsTable(seen)();
+        const originalThen = chain.then;
+        chain.then = (resolve: any, reject: any) => originalThen((r: any) => resolve({ ...r, data: r.data.map((a: any) => (a.id === 'big7' ? { ...a, status: 'Missing', retired_on: '2026-10-01' } : a)) }), reject);
+        return chain;
+      });
+      const out = await getEquipmentOutByGig('org-1');
+      expect(out.get('gig-big')).toEqual({ out: 229, notReturned: 0 });
+      expect(Math.max(...seen.map((ids) => ids.length))).toBeLessThanOrEqual(100);
+    });
+
+    it('lists only gigs that really have equipment out: a planned gig in the usual window is left off, the three past gigs are on', async () => {
+      const { getActiveGigsWithTracking } = await import('./inventoryManagement.service');
+      const t = trackingTable(allRows);
+      let gigsCall = 0;
+      const gigRows = [
+        [{ id: 'gig-planned', title: 'Next Month', start: '2026-12-31T00:00:00Z', end: '2026-12-31T04:00:00Z', status: 'Booked' }],
+        settled.map((id) => ({ id, title: id, start: '2026-06-01T00:00:00Z', end: '2026-06-01T04:00:00Z', status: 'Settled' })),
+      ];
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'inventory_tracking') return t.make();
+        if (table === 'gig_participants') return makeQueryChain({ data: [...settled, 'gig-planned', 'gig-cancelled'].map((gig_id) => ({ gig_id })), error: null });
+        if (table === 'gigs') return makeQueryChain({ data: gigRows[Math.min(gigsCall++, 1)], error: null });
+        if (table === 'assets') return assetsTable([])();
+        return makeQueryChain({ data: [], error: null });
+      });
+      const result = await getActiveGigsWithTracking('org-1');
+      expect(result.map((g) => [g.id, g.in_window, g.out_count])).toEqual([['gig-s1', false, 4], ['gig-s2', false, 4], ['gig-s3', false, 4]]);
+      expect(result.some((g) => g.id === 'gig-planned')).toBe(false);
+    });
+
+    it('a gig in the usual window with equipment out stays, in the main list', async () => {
+      const { getActiveGigsWithTracking } = await import('./inventoryManagement.service');
+      const t = trackingTable([row('w1', 'gig-live', 'kit-l', 'ul1', 'Checked Out', '2026-12-29T10:00:00Z')]);
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'inventory_tracking') return t.make();
+        if (table === 'gig_participants') return makeQueryChain({ data: [{ gig_id: 'gig-live' }], error: null });
+        if (table === 'gigs') return makeQueryChain({ data: [{ id: 'gig-live', title: 'Live', start: '2026-12-29T00:00:00Z', end: '2026-12-31T04:00:00Z', status: 'Booked' }], error: null });
+        if (table === 'assets') return assetsTable([])();
+        return makeQueryChain({ data: [], error: null });
+      });
+      const result = await getActiveGigsWithTracking('org-1');
+      expect(result.map((g) => [g.id, g.in_window, g.out_count])).toEqual([['gig-live', true, 1]]);
+    });
+
+    it('Mark all returned writes a return for each line out at that gig, from its own rows', async () => {
+      const { returnAllEquipmentForGig } = await import('./inventoryManagement.service');
+      const t = trackingTable(allRows);
+      const write = makeQueryChain({ data: null, error: null });
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'inventory_tracking') {
+          const c = t.make();
+          // The same table is read, then written to.
+          c.insert = write.insert;
+          return c;
+        }
+        return assetsTable([])();
+      });
+      const n = await returnAllEquipmentForGig({ organizationId: 'org-1', gigId: 'gig-s1', createdBy: 'user-1' });
+      expect(n).toBe(4);
+      const written = write.insert.mock.calls[0][0] as any[];
+      expect(written.map((w) => w.asset_id).sort()).toEqual(['u01', 'u04', 'u07', 'u10']);
+      expect(written.every((w) => w.gig_id === 'gig-s1' && w.kit_id === 'kit-0' && w.status === 'In Warehouse')).toBe(true);
+    });
+
+    it('the Locations read pages the tracking rows and asks about records a page of ids at a time', async () => {
+      const { getItemsByLocation } = await import('./inventoryManagement.service');
+      const t = trackingTable(allRows);
+      const seen: string[][] = [];
+      mockSupabase.from.mockImplementation((table: string) => (table === 'inventory_tracking' ? t.make() : assetsTable(seen)()));
+      const lines = await getItemsByLocation('org-1', { status: ['In Transit'] });
+      // The twelve units were last seen back In Warehouse at the later gig, so, by place, none is In Transit.
+      expect(lines).toEqual([]);
+      expect(t.requests.every((r) => r.ranged)).toBe(true);
+      expect(Math.max(...seen.map((ids) => ids.length))).toBeLessThanOrEqual(100);
+      expect(seen.reduce((n, ids) => n + ids.length, 0)).toBeGreaterThan(100);
+    });
+  });
 });
