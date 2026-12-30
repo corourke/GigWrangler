@@ -298,7 +298,7 @@ describe('InventorySummaryDashboard', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/no active gigs/i)).toBeInTheDocument();
+      expect(screen.getByText('No equipment is out on any gig.')).toBeInTheDocument();
     });
   });
 

@@ -578,7 +578,8 @@ describe('inventoryManagement.service', () => {
           });
         }
         if (table === 'inventory_tracking') {
-          return makeQueryChain({ data: [], error: null });
+          // Something is out at the gig, so it is listed.
+          return makeQueryChain({ data: [{ id: 't1', gig_id: 'gig-1', kit_id: 'kit-1', asset_id: 'asset-1', status: 'Checked Out', location: null, quantity: 1, scanned_at: '2026-09-01T00:00:00Z', created_at: '2026-09-01T00:00:00Z', kit: { is_container: false } }], error: null });
         }
         return makeQueryChain({ data: [], error: null });
       });
@@ -1873,7 +1874,7 @@ describe('inventoryManagement.service', () => {
       expect(Object.fromEntries(out)).toEqual({ 'gig-cancelled': { out: 7, notReturned: 2 } });
     });
 
-    it('lists a cancelled gig with equipment out beside the gigs in the usual window, and says which is which', async () => {
+    it('lists a cancelled gig with equipment out, and leaves off a gig in the usual window that has nothing out', async () => {
       const { getActiveGigsWithTracking } = await import('./inventoryManagement.service');
       mockTables([
         [{ id: 'gig-window', title: 'Spring Gala', start: '2026-09-01T00:00:00Z', end: '2026-09-01T04:00:00Z', status: 'Booked' }],
@@ -1881,7 +1882,6 @@ describe('inventoryManagement.service', () => {
       ]);
       const result = await getActiveGigsWithTracking('org-1');
       expect(result.map((g) => [g.id, g.status, g.in_window, g.out_count, g.not_returned_count])).toEqual([
-        ['gig-window', 'Booked', true, 0, 0],
         ['gig-cancelled', 'Cancelled', false, 7, 2],
       ]);
     });

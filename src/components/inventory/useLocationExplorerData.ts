@@ -30,8 +30,8 @@ export function useLocationExplorerData(organizationId: string, filters: Locatio
   const queryClient = useQueryClient();
 
   const gigsQuery = useQuery<GigWithTracking[]>({
-    queryKey: queryKeys.activeGigsWithTracking(organizationId),
-    queryFn: () => getActiveGigsWithTracking(organizationId),
+    queryKey: queryKeys.locationGigs(organizationId),
+    queryFn: () => getActiveGigsWithTracking(organizationId, { onlyWithEquipmentOut: false }),
     staleTime: 0,
   });
 
