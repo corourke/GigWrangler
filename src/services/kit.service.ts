@@ -1,9 +1,10 @@
 import { handleApiError } from '../utils/api-error-utils';
-import { getCurrentUser, getSupabase, deleteOne, listRecords } from './base/dataAccess';
+import { getCurrentUser, getSupabase, deleteOne, listRecords, fetchAllPages } from './base/dataAccess';
 import { computeFieldChanges } from '../utils/fieldChanges';
 import { sanitizeLikeInput } from '../utils/validation-utils';
 import { writeActivity, actorNameOf } from './writeActivity';
 import { ITEM_EMBED, pieceValue, withAssetItem, withItemFields } from '../utils/equipmentItems';
+import type { CoverageLine } from '../utils/kitCoverage';
 
 const KIT_TRACKED_FIELDS = [
   'name', 'category', 'description', 'tags', 'rental_value', 'tag_number', 'is_container',
@@ -86,6 +87,111 @@ export async function addKitAssetLines(lines: { kit_id: string; asset_id: string
     if (error) throw error;
   } catch (err) {
     return handleApiError(err, 'add equipment to kits');
+  }
+}
+
+/**
+ * Every unit and lot line on the organization's own kits (E1), for what is not in a kit yet. The hidden per-gig kits are
+ * left out, and so are sub-kit and "any" lines: they name no record. A record held in a nested kit has its own line there.
+ */
+export async function getRecordKitCoverage(organizationId: string): Promise<CoverageLine[]> {
+  const supabase = getSupabase();
+  try {
+    // kit_components joins kits twice (kit_id, child_kit_id): the embed names the one it means.
+    return await fetchAllPages<CoverageLine>((from, to) => (supabase.from('kit_components') as any)
+      .select('asset_id, quantity, kit:kits!kit_assets_kit_id_fkey!inner(id, name, organization_id, loose_for_gig_id)')
+      .not('asset_id', 'is', null)
+      .eq('kit.organization_id', organizationId)
+      .is('kit.loose_for_gig_id', null)
+      .order('id')
+      .range(from, to));
+  } catch (err) {
+    return handleApiError(err, 'fetch which equipment is in kits');
+  }
+}
+
+/** What a kit already holds of the given units and lots (their lines on it). */
+export async function getKitAssetLines(kitId: string, assetIds: string[]): Promise<{ id: string; asset_id: string; quantity: number }[]> {
+  if (assetIds.length === 0) return [];
+  const supabase = getSupabase();
+  try {
+    const { data, error } = await (supabase.from('kit_components') as any)
+      .select('id, asset_id, quantity')
+      .eq('kit_id', kitId)
+      .in('asset_id', assetIds);
+    if (error) throw error;
+    return (data ?? []) as { id: string; asset_id: string; quantity: number }[];
+  } catch (err) {
+    return handleApiError(err, 'read the kit’s lines');
+  }
+}
+
+/**
+ * Add units and lots to a kit (Equipment › Items: "Add to kit…"). A lot already on the kit has the quantity added to its
+ * line, never above what the lot has (as a move between kits merges); a unit already there is left as it is. The rest get a
+ * line each. Returns how many were added, merged and skipped.
+ */
+export async function addRecordsToKit(
+  kitId: string,
+  lines: { asset_id: string; quantity: number }[],
+): Promise<{ added: number; merged: number; skipped: number }> {
+  const result = { added: 0, merged: 0, skipped: 0 };
+  if (lines.length === 0) return result;
+  const supabase = getSupabase();
+  try {
+    const user = await getCurrentUser();
+    const ids = lines.map((l) => l.asset_id);
+    const existing = await getKitAssetLines(kitId, ids);
+    const { data: owned, error: ownedError } = await (supabase.from('assets') as any).select('id, quantity').in('id', ids);
+    if (ownedError) throw ownedError;
+    const held = new Map<string, number>(((owned ?? []) as { id: string; quantity: number | null }[]).map((a) => [a.id, Math.max(1, Number(a.quantity ?? 1))]));
+
+    const inserts: { kit_id: string; asset_id: string; quantity: number }[] = [];
+    const added: { asset_id: string; quantity: number }[] = [];
+    for (const line of lines) {
+      const have = held.get(line.asset_id) ?? 1;
+      const qty = Math.max(1, Math.min(Math.round(line.quantity || 1), have));
+      const there = existing.find((e) => e.asset_id === line.asset_id);
+      if (!there) {
+        inserts.push({ kit_id: kitId, asset_id: line.asset_id, quantity: qty });
+        added.push({ asset_id: line.asset_id, quantity: qty });
+        result.added++;
+      } else if (have <= 1) {
+        result.skipped++;
+      } else {
+        const { error } = await (supabase.from('kit_components') as any)
+          .update({ quantity: Math.min(Number(there.quantity) + qty, have) })
+          .eq('id', there.id);
+        if (error) throw error;
+        result.merged++;
+      }
+    }
+    if (inserts.length > 0) {
+      const { error } = await (supabase.from('kit_components') as any).insert(inserts);
+      if (error) throw error;
+    }
+
+    try {
+      // includes gig-loose kits: looked up by id, the kit being added to
+      const { data: kitRow } = await (supabase.from('kits') as any).select('name, organization_id').eq('id', kitId).single();
+      const { data: orgRow } = await (supabase.from('organizations') as any).select('name').eq('id', kitRow?.organization_id).single();
+      for (const a of added) {
+        const { data: assetRow } = await (supabase.from('assets') as any).select('item:equipment_items(manufacturer_model)').eq('id', a.asset_id).single();
+        await writeActivity({
+          organization_id: kitRow?.organization_id,
+          event_type: 'kit.asset_added',
+          entity_type: 'kit',
+          entity_id: kitId,
+          gig_id: null,
+          actor_display_name: actorNameOf(user),
+          actor_org_name: (orgRow as any)?.name ?? '',
+          context: { kit_name: kitRow?.name ?? '', asset_model: (assetRow as any)?.item?.manufacturer_model ?? '', quantity: a.quantity },
+        });
+      }
+    } catch (e) { console.error('Activity log failed:', e); }
+    return result;
+  } catch (err) {
+    return handleApiError(err, 'add equipment to the kit');
   }
 }
 

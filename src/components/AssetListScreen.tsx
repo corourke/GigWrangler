@@ -1,7 +1,9 @@
 import { useState, useMemo, useCallback } from 'react';
 import {Package, Plus, Search, Loader2, AlertCircle, Upload, FileText, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { itemMatchesSearch } from '../utils/equipmentItems';
+import { itemMatchesSearch, isRetired, recordKind } from '../utils/equipmentItems';
+import { recordCoverage, matchesKitFilter, coverageLabel, type KitFilter } from '../utils/kitCoverage';
+import AddToKitDialog, { type AddToKitRecord } from './equipment/AddToKitDialog';
 import { useAssetListData } from './asset/useAssetListData';
 import ItemsTable from './equipment/ItemsTable';
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
@@ -66,6 +68,7 @@ export default function AssetListScreen({
     items,
     containerPieces,
     trackingSummary: assetTrackingSummary,
+    kitCoverage,
     isLoading,
     error,
     reload,
@@ -82,6 +85,10 @@ export default function AssetListScreen({
   const [scannedFile, setScannedFile] = useState<File | null>(null);
   const [showReviewDialog, setShowReviewDialog] = useState(false);
   const [trackingStatusFilter, setTrackingStatusFilter] = useState<string>('All');
+  // Which units and lots are in a kit (E1), and the ones ticked to add to one.
+  const [kitFilter, setKitFilter] = useState<KitFilter>('all');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [addingToKit, setAddingToKit] = useState(false);
   // Kept for this tab, like the gig list's (#477, #479): per person and organization, dropped at sign-out
   // and for every other organization once this one shows. One search for both views.
   const [searchQuery, setSearchQueryRaw] = useState(() => {
@@ -166,6 +173,11 @@ export default function AssetListScreen({
       });
     }
 
+    // Apply the kit filter: a disposed record is never one to place.
+    if (kitCoverage && kitFilter !== 'all') {
+      filtered = filtered.filter((a) => !isRetired(a) && matchesKitFilter(recordCoverage(a, kitCoverage), kitFilter));
+    }
+
     // Apply global search
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
@@ -182,7 +194,7 @@ export default function AssetListScreen({
     }
 
     return filtered;
-  }, [allAssets, trackingStatusFilter, assetTrackingSummary, searchQuery]);
+  }, [allAssets, trackingStatusFilter, assetTrackingSummary, searchQuery, kitCoverage, kitFilter]);
 
   // By item: an item shows when it matches the search (its own fields or any
   // record's serial, tag or vendor) and, with a tracking filter, when any of
@@ -191,8 +203,33 @@ export default function AssetListScreen({
     const visibleIds = new Set(activeAssets.map((a) => a.id));
     return items
       .filter((i) => itemMatchesSearch(i, i.records, searchQuery))
-      .filter((i) => trackingStatusFilter === 'All' || i.records.some((r) => visibleIds.has(r.id)));
-  }, [items, activeAssets, searchQuery, trackingStatusFilter]);
+      .filter((i) => (trackingStatusFilter === 'All' && kitFilter === 'all') || i.records.some((r) => visibleIds.has(r.id)));
+  }, [items, activeAssets, searchQuery, trackingStatusFilter, kitFilter]);
+
+  // With a kit filter on, the records that match it (the Items table shows just these).
+  const shownRecordIds = useMemo(
+    () => (kitCoverage && kitFilter !== 'all' ? new Set(activeAssets.map((a) => a.id)) : null),
+    [kitCoverage, kitFilter, activeAssets],
+  );
+
+  const toggleRecords = useCallback((ids: string[], on: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) { if (on) next.add(id); else next.delete(id); }
+      return next;
+    });
+  }, []);
+
+  // The ticked records as the dialog shows them.
+  const selectedRecords = useMemo<AddToKitRecord[]>(() => {
+    if (!kitCoverage) return [];
+    return items.flatMap((i) => i.records.filter((r) => selected.has(r.id)).map((r) => {
+      const c = recordCoverage(r, kitCoverage);
+      const lot = recordKind(r) === 'lot';
+      const name = r.tag_number?.trim() || r.serial_number?.trim();
+      return { id: r.id, label: lot ? `${i.manufacturer_model} (lot of ${c.of})` : `${i.manufacturer_model}${name ? ` ${name}` : ''}`, isLot: lot, of: c.of, unplaced: c.unplaced };
+    }));
+  }, [items, selected, kitCoverage]);
 
   const categories = useMemo(() => 
     Array.from(new Set(allAssets.map(a => a.category).filter(Boolean))),
@@ -321,6 +358,15 @@ export default function AssetListScreen({
       optional: true,
       type: 'text',
     },
+    ...(kitCoverage ? ([{
+      id: 'kits',
+      header: 'Kits',
+      accessor: (row: DbAsset) => coverageLabel(recordCoverage(row, kitCoverage)),
+      sortable: true,
+      filterable: true,
+      optional: true,
+      type: 'text',
+    }] as ColumnDef<DbAsset>[]) : []),
     {
       id: 'current_status',
       header: 'Inventory Status',
@@ -349,7 +395,7 @@ export default function AssetListScreen({
       type: 'text',
       render: (value) => value ? <span className="text-xs">{value}</span> : <span className="text-xs text-muted-foreground">—</span>,
     },
-  ], [categories, assetTrackingSummary, onViewAsset]);
+  ], [categories, assetTrackingSummary, onViewAsset, kitCoverage]);
 
   const canEdit = canManage(userRole);
 
@@ -460,6 +506,22 @@ export default function AssetListScreen({
             </Select>
           </div>
 
+          {kitCoverage && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground whitespace-nowrap">Kits:</span>
+              <div role="group" aria-label="Show by kit" className="inline-flex overflow-hidden rounded-md border">
+                {([['all', 'All'], ['not-in-kit', 'Not in a kit (or only partly)'], ['in-kit', 'In a kit']] as const).map(([value, label]) => (
+                  <button
+                    key={value} type="button" aria-pressed={kitFilter === value} onClick={() => setKitFilter(value)}
+                    className={`px-3 py-1.5 text-sm whitespace-nowrap ${kitFilter === value ? 'bg-sky-700 text-white' : 'bg-background hover:bg-accent'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -478,6 +540,14 @@ export default function AssetListScreen({
             )}
           </div>
         </div>
+
+        {canEdit && selected.size > 0 && (
+          <div className="mb-3 flex items-center gap-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm">
+            <span>{`${selected.size} selected`}</span>
+            <Button type="button" size="sm" onClick={() => setAddingToKit(true)}>{`Add ${selected.size} to kit…`}</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
+          </div>
+        )}
 
         {/* By item, or every unit and lot as its own row (#182) */}
         <Tabs value={view} onValueChange={(v) => setView(v as 'items' | 'records')} className="mb-3">
@@ -525,6 +595,10 @@ export default function AssetListScreen({
                 onViewItem={onViewItem}
                 onViewAsset={onViewAsset}
                 onAddRecord={canEdit ? (itemId) => onCreateAsset(itemId) : undefined}
+                coverage={kitCoverage}
+                shownRecordIds={shownRecordIds}
+                selected={canEdit && kitCoverage ? selected : undefined}
+                onToggleRecords={canEdit && kitCoverage ? toggleRecords : undefined}
               />
             )
           ) : (
@@ -572,6 +646,14 @@ export default function AssetListScreen({
           )}
         </Card>
       </div>
+
+      <AddToKitDialog
+        open={addingToKit}
+        organizationId={organization.id}
+        records={selectedRecords}
+        onAdded={() => { setSelected(new Set()); afterAssetChange(); }}
+        onClose={() => setAddingToKit(false)}
+      />
 
       <ReviewScannedDataDialog
         open={showReviewDialog}

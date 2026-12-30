@@ -4,6 +4,8 @@ import { queryKeys, invalidateAfterAssetChange } from '../../lib/queryKeys';
 import { getItems, getContainerPieces, type EquipmentItemWithRecords } from '../../services/equipmentItem.service';
 import { deleteAsset, duplicateAsset, updateAsset } from '../../services/asset.service';
 import { getAssetTrackingSummary } from '../../services/inventoryManagement.service';
+import { getRecordKitCoverage } from '../../services/kit.service';
+import { buildKitCoverage, type KitCoverage } from '../../utils/kitCoverage';
 import type { ContainerPieces } from '../../utils/equipmentItems';
 import type { DbAsset } from '../../utils/supabase/types';
 
@@ -40,6 +42,14 @@ export function useAssetListData(organizationId: string) {
     queryKey: queryKeys.assetTrackingSummary(organizationId),
     queryFn: () => getAssetTrackingSummary(organizationId),
     staleTime: 0,
+  });
+
+  // Which units and lots are on a kit. Only a filter and a column use it, so a failed read leaves them off rather than the list.
+  const coverage = useQuery<KitCoverage>({
+    queryKey: queryKeys.kitRecordCoverage(organizationId),
+    queryFn: async () => buildKitCoverage(await getRecordKitCoverage(organizationId)),
+    staleTime: 0,
+    retry: false,
   });
 
   /** Change each item's records in the cached list, for optimistic edits. */
@@ -97,6 +107,7 @@ export function useAssetListData(organizationId: string) {
     items: list.data?.items ?? NO_ITEMS,
     containerPieces: list.data?.containerPieces ?? NO_PIECES,
     trackingSummary: tracking.data ?? NO_TRACKING,
+    kitCoverage: coverage.data ?? null,
     isLoading: list.isPending || tracking.isPending,
     error,
     reload,
@@ -105,6 +116,6 @@ export function useAssetListData(organizationId: string) {
     updateAsset: updateAssetMutation.mutateAsync,
     deleteAsset: deleteAssetMutation.mutateAsync,
     duplicateAsset: duplicateAssetMutation.mutateAsync,
-  }), [list.data, list.isPending, tracking.data, tracking.isPending, error, reload, afterAssetChange, setRecords,
+  }), [list.data, list.isPending, tracking.data, tracking.isPending, coverage.data, error, reload, afterAssetChange, setRecords,
     updateAssetMutation.mutateAsync, deleteAssetMutation.mutateAsync, duplicateAssetMutation.mutateAsync]);
 }

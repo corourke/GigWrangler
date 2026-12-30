@@ -81,6 +81,15 @@ vi.mock('../services/inventoryManagement.service', () => ({
   getAssetTrackingSummary: vi.fn().mockResolvedValue(new Map()),
 }))
 
+vi.mock('../services/kit.service', () => ({
+  getRecordKitCoverage: vi.fn(),
+  getKitOptions: vi.fn().mockResolvedValue([{ id: 'kit-a', name: 'FOH Rack' }]),
+  getKitAssetLines: vi.fn().mockResolvedValue([]),
+  addRecordsToKit: vi.fn().mockResolvedValue({ added: 1, merged: 0, skipped: 0 }),
+  createKit: vi.fn(),
+}))
+vi.mock('../services/moveWarnings.service', () => ({ loadMoveWarnings: vi.fn().mockResolvedValue([]) }))
+
 vi.mock('../services/purchase.service', () => ({
   scanInvoice: vi.fn().mockResolvedValue({}),
 }))
@@ -240,5 +249,91 @@ describe('AssetListScreen: the search is kept', () => {
     first.unmount()
     render(<AssetListScreen {...mockProps} user={makeUser({ id: 'someone-else' })} />)
     expect(await screen.findByPlaceholderText(SEARCH)).toHaveValue('')
+  })
+})
+
+// E1: which units and lots are not in any kit yet, and adding them to one.
+describe('AssetListScreen: units and lots not in a kit', () => {
+  beforeEach(async () => {
+    const { getRecordKitCoverage, addRecordsToKit } = await import('../services/kit.service')
+    vi.mocked(addRecordsToKit).mockClear()
+    vi.mocked(getRecordKitCoverage).mockResolvedValue([
+      { asset_id: 'k12-1', quantity: 1, kit: { id: 'kit-a', name: 'FOH Rack' } },
+      { asset_id: 'lot-10', quantity: 4, kit: { id: 'kit-a', name: 'FOH Rack' } },
+      { asset_id: 'lot-20', quantity: 20, kit: { id: 'kit-a', name: 'FOH Rack' } },
+    ] as never)
+  })
+
+  it('has a Kits filter, off by default, and shows every record', async () => {
+    render(<AssetListScreen {...mockProps} />)
+    const group = await screen.findByRole('group', { name: 'Show by kit' })
+    expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('2 items · 6 units · 2 lots')).toBeInTheDocument()
+  })
+
+  it('"Not in a kit (or only partly)" opens each item to just the units and lots still to place', async () => {
+    const ue = userEvent.setup()
+    render(<AssetListScreen {...mockProps} />)
+    await ue.click(await screen.findByRole('button', { name: 'Not in a kit (or only partly)' }))
+    expect(await screen.findByText('DSL-0102')).toBeInTheDocument()
+    expect(screen.getByText('DSL-0106')).toBeInTheDocument()
+    expect(screen.queryByText('DSL-0101')).not.toBeInTheDocument()
+    // The lot with 4 of 10 placed is still to place; the lot wholly in a kit is not.
+    expect(screen.getByText('4 of 10 in kits')).toBeInTheDocument()
+    expect(screen.queryByText('Lot of 20')).not.toBeInTheDocument()
+  })
+
+  it('"In a kit" shows the ones with a piece in a kit and names the kit', async () => {
+    const ue = userEvent.setup()
+    render(<AssetListScreen {...mockProps} />)
+    await ue.click(await screen.findByRole('button', { name: 'In a kit' }))
+    expect(await screen.findByText('DSL-0101')).toBeInTheDocument()
+    expect(screen.queryByText('DSL-0102')).not.toBeInTheDocument()
+    expect(screen.getAllByText('FOH Rack').length).toBeGreaterThan(0)
+  })
+
+  it('leaves out disposed records', async () => {
+    const { getItems } = await import('../services/equipmentItem.service')
+    const original = items[0].records
+    ;(items[0] as { records: unknown }).records = [...original, k12(7, { status: 'Disposed', retired_on: '2026-10-01' })]
+    const ue = userEvent.setup()
+    render(<AssetListScreen {...mockProps} />)
+    await ue.click(await screen.findByRole('button', { name: 'Not in a kit (or only partly)' }))
+    await screen.findByText('DSL-0102')
+    expect(screen.queryByText('DSL-0107')).not.toBeInTheDocument()
+    ;(items[0] as { records: unknown }).records = original
+    expect(getItems).toBeDefined()
+  })
+
+  it('selecting records offers "Add N to kit…" and adds them to the kit chosen', async () => {
+    const ue = userEvent.setup()
+    const { addRecordsToKit } = await import('../services/kit.service')
+    render(<AssetListScreen {...mockProps} />)
+    await ue.click(await screen.findByRole('button', { name: 'Not in a kit (or only partly)' }))
+    await ue.click(await screen.findByRole('checkbox', { name: 'Select DSL-0102' }))
+    await ue.click(screen.getByRole('checkbox', { name: 'Select DSL-0103' }))
+    await ue.click(screen.getByRole('button', { name: 'Add 2 to kit…' }))
+    await ue.click(await screen.findByRole('option', { name: 'FOH Rack' }))
+    await ue.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(addRecordsToKit).toHaveBeenCalledWith('kit-a', [
+      { asset_id: 'k12-2', quantity: 1 }, { asset_id: 'k12-3', quantity: 1 },
+    ]))
+    // Selected rows clear once added.
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Add \d+ to kit…$/ })).not.toBeInTheDocument())
+  })
+
+  it('a Viewer can filter but not select', async () => {
+    const ue = userEvent.setup()
+    render(<AssetListScreen {...mockProps} userRole="Viewer" />)
+    await ue.click(await screen.findByRole('button', { name: 'Not in a kit (or only partly)' }))
+    await screen.findByText('DSL-0102')
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('still lists everything when the kit read fails', async () => {
+    const { getRecordKitCoverage } = await import('../services/kit.service')
+    vi.mocked(getRecordKitCoverage).mockRejectedValue(new Error('x'))
+    render(<AssetListScreen {...mockProps} />)
+    expect(await screen.findByText('QSC K12.2')).toBeInTheDocument()
   })
 })

@@ -49,4 +49,12 @@ describe('loadMoveWarnings (moving a line between kits; warn only)', () => {
     const out = await loadMoveWarnings('org-1', [FOH]);
     expect(out).toEqual(['FOH Rack is used on 1 upcoming gig. Moving this changes what it packs.']);
   });
+
+  it('words the warning for adding to a kit, not moving (adding records to a kit from Equipment)', async () => {
+    (getKitUpcomingGigs as any).mockImplementation(async (id: string) => (id === 'foh' ? [gig(1), gig(2)] : id === 'mon' ? [gig(3)] : []));
+    await expect(loadMoveWarnings('org-1', [FOH, MON], 'add')).resolves.toEqual([
+      'FOH Rack is used on 2 upcoming gigs. Adding to it changes what they pack.',
+      'Monitors is used on 1 upcoming gig. Adding to it changes what it packs.',
+    ]);
+  });
 });

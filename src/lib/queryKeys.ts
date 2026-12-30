@@ -60,6 +60,8 @@ export const queryKeys = {
   // Kits
   kits: (orgId: string) => ['kits', orgId] as const,
   kit: (kitId: string) => ['kit', kitId] as const,
+  /** Which units and lots are in a kit (Items list): kept under the organization's kit keys, so any kit or equipment change refreshes it. */
+  kitRecordCoverage: (orgId: string) => ['kits', orgId, 'recordCoverage'] as const,
 
   // Team / organization membership
   team: (orgId: string) => ['team', orgId] as const,
