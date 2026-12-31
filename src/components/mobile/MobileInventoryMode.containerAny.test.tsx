@@ -84,6 +84,7 @@ vi.mock('sonner', () => ({
 import { idbStore } from '../../utils/idb/store'
 import { offlineSyncService } from '../../services/mobile/offlineSync.service'
 import { packingListService } from '../../services/mobile/packingList.service'
+import { SCANNING_MODES } from '../../config/inventoryWorkflow'
 
 // A container whose contents are six "any" lines (11, 4, 5, 1, 14, 15 = 50 pieces) filled from 11 lots, listed under a group.
 const LINES = [['xlr20', 11], ['xlr10', 4], ['xlr5', 5], ['di', 1], ['snake', 14], ['power', 15]] as const
@@ -130,5 +131,29 @@ describe('a container shown under a group: what a tap on one of its own "any" li
     await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
     expect(queued().every((r) => r.asset_id)).toBe(true)
     expect(queued().reduce((n, r) => n + r.quantity, 0)).toBeLessThanOrEqual(11)
+  })
+
+  it('has no way to expand a container on the checkout list: no chevron, no expandable body', async () => {
+    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+    const row = (await screen.findByText('Cable Box')).closest('.flex.items-stretch') as HTMLElement
+    expect(row.querySelector('[aria-expanded]')).toBeNull()
+    expect(row.querySelectorAll('button').length).toBe(2) // its check and its note; nothing that expands
+  })
+
+  it('ticking the container row checks the WHOLE container: its own row and every line\'s lots, 50 pieces', async () => {
+    const user = userEvent.setup()
+    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+    const row = (await screen.findByText('Cable Box')).closest('.flex.items-stretch') as HTMLElement
+    await user.click(row.querySelector('button')!)
+    expect(queued().filter((r) => !r.asset_id)).toHaveLength(1)
+    expect(queued().filter((r) => r.asset_id).reduce((n, r) => n + r.quantity, 0)).toBe(50)
+  })
+
+  it('Unload is left as it is for now: a container still lists its lines there', async () => {
+    const user = userEvent.setup()
+    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+    await user.click(await screen.findByText(SCANNING_MODES.find((m) => m.id === 'unload')!.label))
+    await user.click(await screen.findByText('Cable Box'))
+    expect(await screen.findByRole('button', { name: /20' XLR/ })).toBeInTheDocument()
   })
 })
