@@ -210,6 +210,21 @@ describe('ItemDetailScreen (#182)', () => {
     expect(link.className).toMatch(/max-w-/)
   })
 
+  // #637 note: at 1440px the units table ran past its card. The Purchase and Location cells wrap, capped, with the full text in a title.
+  it('the Purchase and Location cells wrap instead of forcing the table wide, and carry their full text in a title', async () => {
+    render(<ItemDetailScreen {...props} />)
+    const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
+    const row = (await within(units).findByText('DSL-0104')).closest('tr') as HTMLElement
+    const purchase = within(row).getByText(/Sweetwater/)
+    expect(purchase.className).not.toContain('whitespace-nowrap')
+    expect(purchase.className).toMatch(/max-w-/)
+    expect(purchase).toHaveAttribute('title', expect.stringContaining('Sweetwater'))
+    const place = within(row).getByText('Repair Bench')
+    expect(place.closest('span.inline-flex')?.className ?? '').not.toContain('whitespace-nowrap')
+    expect(place.className).toMatch(/max-w-/)
+    expect(place).toHaveAttribute('title', 'Repair Bench')
+  })
+
   it('names the number of kits in the table summary', async () => {
     render(<ItemDetailScreen {...props} />)
     const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
