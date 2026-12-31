@@ -207,9 +207,24 @@ send**, **Couldn't send** (with "Last error: …"), **Another account**, or **Si
 send**. An Admin sees every change on the phone; anyone else sees only their own. When
 nothing is left, it says "Nothing is waiting to send."
 
-The screen only shows what's waiting; it doesn't send, change or remove anything. If
+**Pending scans** only shows what's on the phone; it doesn't send, change or remove anything. If
 you need help, tap **Copy diagnostic** ("Diagnostic copied") and send it to whoever
 is helping you. It holds counts and error codes, not names or notes.
+
+### Scans that haven't reached GigWrangler
+
+While you scan, a scan whose change is waiting to send counts as done, and its line
+shows a very small cloud ("Waiting to send"). The top of the screen counts them, such
+as "3 waiting to send", and in red "1 couldn't send", with **Review**.
+
+A scan that never reached GigWrangler and has nothing waiting to send it isn't counted
+as done: its line doesn't show it as scanned. That happens when sending it gave up,
+when another account made it, or when the change to send it is missing. Such scans are
+never deleted. **Pending scans** lists them under **Not synced** ("Scans on this phone
+that the server does not have and that nothing is waiting to send. They are not
+counted as done, and nothing has been deleted."), each with a **Not synced** badge and
+the reason: "Gave up sending this scan.", "Another account's scan.", or "No change is
+waiting to send this scan: it never reached the server."
 
 ## Related
 
