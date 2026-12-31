@@ -38,6 +38,6 @@ export function buildDiagnostic(changes: readonly ChangeView[], env: { now: numb
   for (const c of changes) {
     lines.push(`- ${c.item.type} ${STATE_LABEL[c.state]} attempts ${c.item.attempts ?? 0}, age ${age(env.now - c.item.timestamp)}, gig ${short(c.item.payload?.gig_id)}`);
   }
-  if (env.lists?.length) lines.push('', 'Lists on this phone', ...describeGigLists(env.lists, env.now));
+  if (env.lists?.length) lines.push('', 'Lists on this phone', ...describeGigLists(env.lists, env.now, 10, changes));
   return lines.join('\n');
 }
