@@ -460,11 +460,14 @@ function locationOf(row: PackingListRow): string {
 /** An "any" line's progress (#185): "1 of 2" when scanned, "7 counted · 3 short" when counted. */
 function anyProgress(row: PackingListRow): string {
   const packed = row.packed ?? 0;
-  const short = Math.max(0, row.quantity - packed);
+  // Pieces packed here and then returned are accounted for, not short (#624).
+  const returned = row.returned ?? 0;
+  const short = Math.max(0, row.quantity - packed - returned);
   // A short line says how many of the item are in maintenance (#186 step 4).
   const shop = short && row.in_maintenance ? ` · ${row.in_maintenance} in maintenance` : '';
-  if (!row.counted) return `${packed} of ${row.quantity}${shop}`;
-  return short ? `${packed} counted · ${short} short${shop}` : `${packed} counted`;
+  const back = returned ? ` · ${returned} returned` : '';
+  if (!row.counted) return `${packed} of ${row.quantity}${back}${shop}`;
+  return short ? `${packed} counted${back} · ${short} short${shop}` : `${packed} counted${back}`;
 }
 
 /** Under a line's name (#185): the units packed for an "any" line, a lot's size, a container's
