@@ -212,7 +212,10 @@ nothing is left, it says "Nothing is waiting to send."
 
 Opening **Pending scans** doesn't send, change or remove anything by itself. If
 you need help, tap **Copy diagnostic** ("Diagnostic copied") and send it to whoever
-is helping you. It holds counts and error codes, not names or notes.
+is helping you. It holds counts and error codes, not names or notes. It also counts
+the lists on the phone, gig by gig: when each was last synced, the totals each screen
+shows, and what each kit adds. So, as the screen says, "If a total looks wrong, copy
+the diagnostic from the phone that shows it. It holds counts only, no names."
 
 ### Scans that haven't reached GigWrangler
 
