@@ -94,3 +94,12 @@ describe('MobileSettings: devices', () => {
     expect(toast.success).toHaveBeenCalledWith('Device enrolled successfully!')
   })
 })
+
+describe('MobileSettings: Pending scans', () => {
+  it('has an entry that opens Pending scans, always, so it can be found without the banner', async () => {
+    const onOpenPending = vi.fn()
+    render(<MobileSettings onLogout={vi.fn()} onLock={vi.fn()} onOpenPending={onOpenPending} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Pending scans/ }))
+    expect(onOpenPending).toHaveBeenCalledTimes(1)
+  })
+})
