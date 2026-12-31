@@ -486,6 +486,22 @@ describe('inventoryManagement.service', () => {
       expect(summary).toMatchObject({ status: 'In Warehouse', location: 'Warehouse', gigId: null });
     });
 
+    it('a returned newest row clears the gig but keeps which gig the row was for', async () => {
+      const { getKitTrackingSummary } = await import('./inventoryManagement.service');
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'kits') return makeQueryChain({ data: [{ id: 'kit-1', is_container: false, kit_components: [] }], error: null });
+        return makeQueryChain({
+          data: [
+            { kit_id: 'kit-1', asset_id: 'a1', gig_id: 'gig-1', status: 'In Warehouse', location: 'Warehouse', scanned_at: '2026-01-03T00:00:00Z', gig: { title: 'Test Gig' } },
+            { kit_id: 'kit-1', asset_id: 'a2', gig_id: 'gig-1', status: 'Checked Out', location: 'Staging Area', scanned_at: '2026-01-01T00:00:00Z', gig: { title: 'Test Gig' } },
+          ],
+          error: null,
+        });
+      });
+      const summary = (await getKitTrackingSummary('org-1')).get('kit-1');
+      expect(summary).toMatchObject({ status: 'In Warehouse', gigId: null, gigTitle: null, rowGigId: 'gig-1', rowGigTitle: 'Test Gig' });
+    });
+
     it('clears the gig title/id once the kit\'s latest record is returned to the warehouse', async () => {
       const { getKitTrackingSummary } = await import('./inventoryManagement.service');
 
@@ -2048,7 +2064,7 @@ describe('inventoryManagement.service', () => {
         kitRow('r2', { asset_id: 'u1', scanned_at: '2026-10-02T10:00:00Z', status: 'In Transit', location: 'Truck', asset: { tag_number: 'A-1', item: { manufacturer_model: 'Amp' } } }),
         kitRow('r1', {}),
       ], []);
-      expect(await getKitTrackingDetail('org-1', 'k1', false)).toEqual({ status: 'In Transit', location: 'Truck', gigId: 'g1', gigTitle: 'Spring Gala' });
+      expect(await getKitTrackingDetail('org-1', 'k1', false)).toEqual({ status: 'In Transit', location: 'Truck', gigId: 'g1', gigTitle: 'Spring Gala', rowGigId: 'g1', rowGigTitle: 'Spring Gala' });
     });
 
     it('a case is where its own row says, not where its contents were last scanned', async () => {
@@ -2063,13 +2079,22 @@ describe('inventoryManagement.service', () => {
     it('a kit that came home is at no gig', async () => {
       const { getKitTrackingDetail } = await import('./inventoryManagement.service');
       mockTracking([kitRow('r1', { status: 'In Warehouse', location: 'Garage' })], []);
-      expect(await getKitTrackingDetail('org-1', 'k1', true)).toEqual({ status: 'In Warehouse', location: 'Garage', gigId: null, gigTitle: null });
+      expect(await getKitTrackingDetail('org-1', 'k1', true)).toEqual({ status: 'In Warehouse', location: 'Garage', gigId: null, gigTitle: null, rowGigId: 'g1', rowGigTitle: 'Spring Gala' });
+    });
+
+    it('a kit whose newest row is one returned piece is at no gig, but says which gig that row was for (its still-packed pieces are counted there)', async () => {
+      const { getKitTrackingDetail } = await import('./inventoryManagement.service');
+      mockTracking([
+        kitRow('r2', { asset_id: 'u1', scanned_at: '2026-10-02T10:00:00Z', status: 'In Warehouse', location: 'Garage' }),
+        kitRow('r1', { asset_id: 'u2', status: 'Checked Out' }),
+      ], []);
+      expect(await getKitTrackingDetail('org-1', 'k1', false)).toMatchObject({ status: 'In Warehouse', gigId: null, gigTitle: null, rowGigId: 'g1', rowGigTitle: 'Spring Gala' });
     });
 
     it('a kit never scanned has nothing', async () => {
       const { getKitTrackingDetail } = await import('./inventoryManagement.service');
       mockTracking([], []);
-      expect(await getKitTrackingDetail('org-1', 'k1', false)).toEqual({ status: null, location: null, gigId: null, gigTitle: null });
+      expect(await getKitTrackingDetail('org-1', 'k1', false)).toEqual({ status: null, location: null, gigId: null, gigTitle: null, rowGigId: null, rowGigTitle: null });
     });
 
     it('reads only the kit’s own rows: no per-unit reads, no history, no per-gig list', async () => {

@@ -37,6 +37,13 @@ beforeEach(() => {
 })
 
 describe('useKitListData (A10)', () => {
+  it('counts the pieces of a kit whose newest row is a returned piece, at the gig that row was for', async () => {
+    vi.mocked(getKitTrackingSummary).mockResolvedValue(new Map([['k1', { kitId: 'k1', isContainer: false, status: 'In Warehouse', gigId: null, rowGigId: 'g1' } as any]]))
+    const { hook } = setup()
+    await waitFor(() => expect(hook.result.current.isLoading).toBe(false))
+    expect(getPackingListReport).toHaveBeenCalledWith('org-1', 'g1')
+  })
+
   it('caches the kit list under the organization’s key, stale at once', async () => {
     const { client, hook } = setup()
     await waitFor(() => expect(hook.result.current.isLoading).toBe(false))
