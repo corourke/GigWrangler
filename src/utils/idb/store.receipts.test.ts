@@ -18,9 +18,8 @@ vi.mock('idb', () => ({
 import { idbStore } from './store';
 
 describe('receipts kept on the phone', () => {
-  it('are cleared at sign-out, with everything else (clearAll clears the outbox)', async () => {
-    await idbStore.clearAll();
-    expect(cleared.at(-1)).toContain('outbox');
+  it('are never cleared with the cached data: queued changes outlive a sign-out (#623)', () => {
+    expect(Object.keys(idbStore)).not.toContain('clearAll');
   });
 
   it('stay through a sign-in that finds no owner recorded (clearCaches keeps the outbox)', async () => {

@@ -186,6 +186,34 @@ This works offline too, and syncs when you're back online.
 **Clear note** empties the box; tap **Save** to keep it empty. **Cancel** closes without
 saving.
 
+## When scans don't send
+
+Scans, counts and other changes are kept on the phone until they reach GigWrangler. With
+no connection, or a weak one, they wait and are sent when you're back online. Waiting
+doesn't use them up: a change is only marked as failed when GigWrangler refuses it, not
+because the phone couldn't get through or GigWrangler was briefly unavailable.
+Signing out doesn't delete them either: they stay on the phone and are sent when you
+sign in again.
+
+If changes are still on the phone, a line under the header says so, with **Review**:
+
+- "3 changes waiting to send": they've waited more than two minutes.
+- "1 change couldn't send": GigWrangler refused it.
+- "2 changes on this phone are from another account": someone else signed in on this
+  phone and made them. They're kept until that person signs in again and they're sent,
+  and they're never sent as you.
+
+**Review**, or the **Pending scans** card in **Settings**, opens **Pending scans**
+("Changes on this phone that have not reached the server"). It lists each change with
+what it is, the gig, how long ago it was made, its tries, and its state: **Waiting to
+send**, **Couldn't send** (with "Last error: …"), **Another account**, or **Sign in to
+send**. An Admin sees every change on the phone; anyone else sees only their own. When
+nothing is left, it says "Nothing is waiting to send."
+
+The screen only shows what's waiting; it doesn't send, change or remove anything. If
+you need help, tap **Copy diagnostic** ("Diagnostic copied") and send it to whoever
+is helping you. It holds counts and error codes, not names or notes.
+
 ## Related
 
 - [Adding equipment at pack-out](/mobile/adding-at-pack-out/)

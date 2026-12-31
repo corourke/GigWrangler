@@ -13,6 +13,12 @@ export interface OutboxItem {
   actor_id?: string;
   /** Gave up after the last retry; kept so the count of changes that couldn't sync stays right. */
   failed?: boolean;
+  /** Why the last try failed: the database's error code and message, or what went wrong reaching it. For the Pending scans screen. */
+  last_error?: string;
+  last_attempt_at?: number;
+  /** After a failed request (no connection, a timeout) the change waits until then: longer each time. Doesn't count toward the five tries. */
+  next_attempt_at?: number;
+  transport_failures?: number;
   /**
    * Changes that must go in order (a gig's plan: `gig:<id>`). When one fails, the later ones of its group wait for the
    * next pass. A change with no group is sent on its own, as before.
@@ -235,13 +241,6 @@ export const idbStore = {
   async clearCaches() {
     const db = await getDB();
     const stores = ['gigs', 'packing_lists', 'staff_assignments', 'org_index', 'day_of_show', 'day_of_show_files'] as const;
-    const tx = db.transaction([...stores], 'readwrite');
-    await Promise.all([...stores.map((s) => tx.objectStore(s).clear()), tx.done]);
-  },
-  /** Everything, for a sign-out or a different person signing in on this device. */
-  async clearAll() {
-    const db = await getDB();
-    const stores = ['gigs', 'packing_lists', 'staff_assignments', 'org_index', 'day_of_show', 'day_of_show_files', 'outbox'] as const;
     const tx = db.transaction([...stores], 'readwrite');
     await Promise.all([...stores.map((s) => tx.objectStore(s).clear()), tx.done]);
   },
