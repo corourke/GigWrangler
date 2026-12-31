@@ -158,9 +158,9 @@ Below the header, as on an [item's or unit's page](/equipment/overview/#item-uni
 
 ### Tracking
 
-**Tracking**, at the bottom of **Contents**, is one line for everyone who can open the page: the kit's status, its location and "at" the gig it's out for, such as **Checked Out**, "Staging Area", "at Harvest Gala Dinner & Dance". A kit back in the warehouse is at no gig. A kit never scanned reads "Not tracked yet". To see where each piece is, use [Locations](/equipment/location-explorer/) or the gig's [packing list](/equipment/inventory-reports/#packing-list).
+**Tracking**, at the bottom of **Contents**, is one line for everyone who can open the page: the kit's status, its location and "at" the gig it's out for, such as **Checked Out** "6 of 29", "Staging Area", "at Harvest Gala Dinner & Dance". While some of its pieces are packed for a gig, the status and count are the same as **Tracking Status** on the Kits list. A container, and a kit back in the warehouse, show only the status; a kit back in the warehouse is at no gig. A kit never scanned reads "Not tracked yet". To see where each piece is, use [Locations](/equipment/location-explorer/) or the gig's [packing list](/equipment/inventory-reports/#packing-list).
 
-![The Full Band Sound Package kit page's Details (Audio, its description, the Band and Sound tags, KIT-004) and Contents (17 components, 62 pieces, $17,974.00 total value, $2,200.00 rental value, "Counted as items: 29 pieces to check off.", and Tracking: Checked Out, Staging Area, at Harvest Gala Dinner & Dance)](../../../assets/screenshots/equipment/kits-details.png)
+![The Full Band Sound Package kit page's Details (Audio, its description, the Band and Sound tags, KIT-004) and Contents (17 components, 62 pieces, $17,974.00 total value, $2,200.00 rental value, "Counted as items: 29 pieces to check off.", and Tracking: Checked Out 6 of 29, Staging Area, at Harvest Gala Dinner & Dance)](../../../assets/screenshots/equipment/kits-details.png)
 
 ### Equipment in Kit
 

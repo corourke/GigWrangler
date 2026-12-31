@@ -882,7 +882,7 @@ export const shots = [
       return { x: 0, y: 56, width: 1200, height: t.y + t.height + 36 - 56 };
     },
   },
-  // #610, #617: the kit page's Details and Contents, with Tracking (the Full Band package is out at Harvest Gala in the demo data).
+  // #610, #617, #638: the kit page's Details and Contents, with Tracking (the Full Band package is out at Harvest Gala in the demo data).
   {
     id: 'equipment/kits-details',
     page: 'equipment/kits.md',
