@@ -6,6 +6,8 @@ vi.mock('../../utils/idb/store', () => ({
     putPackingList: vi.fn(),
     putGigs: vi.fn(),
     getOutbox: vi.fn().mockResolvedValue([]),
+    getHeldScans: vi.fn().mockResolvedValue([]),
+    removeHeldScans: vi.fn(),
   },
 }))
 
@@ -334,6 +336,20 @@ describe('packingListService.fetchGigPackingList', () => {
       const result: any = await packingListService.fetchGigPackingList('gig-1')
       vi.mocked(idbStore.getPackingList).mockResolvedValue(null)
       expect(result.unsent).toEqual([expect.objectContaining({ reason: 'orphan', row: expect.objectContaining({ client_id: 'c5' }) })])
+    })
+
+    it('brings back scans parked at sign-out, holds them again, and unparks them once the list is saved', async () => {
+      const { idbStore } = await import('../../utils/idb/store')
+      vi.mocked(idbStore.getPackingList).mockResolvedValue(null)
+      vi.mocked(idbStore.getOutbox).mockResolvedValue([])
+      vi.mocked(idbStore.getHeldScans).mockResolvedValue([{ reason: 'orphan', row: localRow('c8') }] as any)
+      const { createClient } = await import('../../utils/supabase/client')
+      vi.mocked(createClient).mockReturnValue(createSupabaseMock(tables([]), { data: [], error: null }) as any)
+      const { packingListService } = await import('./packingList.service')
+      const result: any = await packingListService.fetchGigPackingList('gig-1')
+      vi.mocked(idbStore.getHeldScans).mockResolvedValue([])
+      expect(result.unsent).toEqual([expect.objectContaining({ reason: 'orphan', row: expect.objectContaining({ client_id: 'c8' }) })])
+      expect(idbStore.removeHeldScans).toHaveBeenCalledWith([expect.objectContaining({ client_id: 'c8' })])
     })
 
     it('drops a local row once the server has it (same client id)', async () => {
