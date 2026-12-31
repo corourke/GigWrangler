@@ -210,9 +210,10 @@ If changes are still on the phone, a line under the header says so, with **Revie
 ("Changes on this phone that have not reached the server"). It lists each change with
 what it is, the gig, how long ago it was made, its tries, and its state: **Waiting to
 send**, **Couldn't send** (with "Last error: …"), **Another account**, or **Sign in to
-send**. What was scanned reads like "XLR Cable, 25 ft ×16 · in XLR Cable Box" for
-a count, "Quillon QS-16 Digital Stage Box (DSL-0051) · in Full Band Sound Package" for a
-unit, or "Mic Case (whole box)" for a whole container. A scan of a whole kit shows the kit's name. An Admin sees every change on
+send**. What was scanned comes first, such as "XLR Cable, 25 ft ×16" for a
+count or "Quillon QS-16 Digital Stage Box (DSL-0051)" for a unit, with the kit it's in on
+the next line, such as "in XLR Cable Box". A whole container reads "Mic Case (whole
+box)". A scan of a whole kit shows the kit's name. An Admin sees every change on
 the phone; anyone else sees only their own. When
 nothing is left, it says "Nothing is waiting to send."
 
