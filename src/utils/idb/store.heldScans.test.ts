@@ -61,4 +61,12 @@ describe('scans held as not synced survive clearing the cached data', () => {
     await idbStore.removeHeldScans([row('c1')]);
     expect(await idbStore.getHeldScans('g1')).toEqual([]);
   });
+
+  it('Discard and Retry also let go of a scan parked before keys read the time as an instant', async () => {
+    const r = row(null)
+    const legacyKey = `${r.gig_id}|${r.kit_id}|${r.asset_id ?? ''}|${r.status}|${r.scanned_at}`
+    held.set(legacyKey, { key: legacyKey, gig_id: 'g1', reason: 'orphan', row: r })
+    await idbStore.removeHeldScans([r])
+    expect(held.size).toBe(0)
+  })
 });
