@@ -173,3 +173,18 @@ describe('Retry and Discard act on one held scan only', () => {
     expect(savedUnsent()).toHaveLength(2)
   })
 })
+
+// A retried scan with no client id gets one, and the local copy carries it, so the server's row (with that id) is matched to it.
+describe('Retry gives an id-less held scan one id, on the queued change and on the local copy', () => {
+  it('queues the scan with a client id and puts the same id on the waiting local row', async () => {
+    const target = { reason: 'orphan', row: { ...row(), client_id: undefined } } as any
+    idb.getPackingList.mockResolvedValue({ gig_id: 'g1', tracking: [], unsent: [target] })
+    sync.queueTrackingUpdate.mockResolvedValue(undefined)
+    await retryUnsent('g1', target)
+    const queued = sync.queueTrackingUpdate.mock.calls[0][0]
+    expect(queued.client_id).toEqual(expect.any(String))
+    const saved = (idb.putPackingList.mock.calls.at(-1)![1] as any).tracking[0]
+    expect(saved.client_id).toBe(queued.client_id)
+    expect(saved.pending).toBe(true)
+  })
+})

@@ -67,3 +67,26 @@ describe('held rows without a client id are told apart by what they are (one sca
     expect(unsent).toHaveLength(2)
   })
 })
+
+describe('the same instant written two ways is the same scan', () => {
+  const idless = { gig_id: 'g1', kit_id: 'k1', asset_id: 'a1', status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z' } as any
+  it('an id-less local row is the server row when the server writes the time as +00:00', () => {
+    const serverRow = { ...idless, id: 's1', scanned_at: '2026-12-02T10:00:00+00:00' }
+    const { tracking, unsent } = reconcileLocalRows([serverRow, idless], [], 'u1')
+    expect(tracking.map((t: any) => t.id)).toEqual(['s1'])
+    expect(unsent).toEqual([])
+  })
+
+  it('a retried scan (now with its id) is matched to the server row by id and is not listed again', () => {
+    const retried = { ...idless, client_id: 'new-id' }
+    const serverRow = { ...idless, id: 's1', scanned_at: '2026-12-02T10:00:00+00:00', client_id: 'new-id' }
+    const { unsent } = reconcileLocalRows([serverRow, retried], [], 'u1', [{ reason: 'orphan', row: idless }])
+    expect(unsent).toEqual([])
+  })
+
+  it('a held id-less row is dropped once the server has it, whichever way the time is written', () => {
+    const serverRow = { ...idless, id: 's1', scanned_at: '2026-12-02T10:00:00.000+00:00' }
+    const { unsent } = reconcileLocalRows([serverRow], [], 'u1', [{ reason: 'orphan', row: idless }])
+    expect(unsent).toEqual([])
+  })
+})
