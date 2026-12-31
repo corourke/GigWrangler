@@ -110,6 +110,8 @@ export interface PackingListRow {
   }[];
   /** An "any" line of an item with no tags: its pieces are counted, not scanned. */
   counted?: boolean;
+  /** An "any" line: how many were packed at this gig and then returned (#624), so they aren't read as missing. */
+  returned?: number;
   /** #186 step 4: pieces in maintenance the line can't use: a unit or lot line's own record,
    *  or an "any" line's item. */
   in_maintenance?: number;
@@ -981,10 +983,16 @@ export async function getPackingListReport(organizationId: string, gigId: string
                 status: r.status, location: r.location ?? null,
               }))
               .filter((u) => u.quantity > 0);
+            const packedNow = packedUnits.reduce((n, u) => n + u.quantity, 0);
+            // Pieces whose newest row at this gig is a return were packed here and went home: never "short".
+            const returned = Math.min(
+              Math.max(0, unit.quantity - packedNow),
+              forItem.filter((r) => r.status === RETURNED_STATUS).reduce((n, r) => n + Math.max(1, Number(r.quantity ?? 1) || 1), 0),
+            );
             rows.push({
               kit_id: unit.kit_id, kit_name: unit.kit_name, is_container: false, kind: 'any', item_id: unit.item_id,
               asset_id: null, asset_name: unit.asset_name, tag_number: null, quantity: unit.quantity,
-              packed: packedUnits.reduce((n, u) => n + u.quantity, 0), packed_units: packedUnits,
+              packed: packedNow, returned, packed_units: packedUnits,
               counted: !taggedItems.has(unit.item_id ?? ''),
               status: null, location: null, scanned_at: null, scanned_by_name: null, notes: null,
               has_conflict: unitConflict, ...group,

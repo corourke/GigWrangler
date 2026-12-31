@@ -616,6 +616,23 @@ describe('GigListScreen: remembers its state while in the app (#477)', () => {
     expect(await screen.findByText(/Week of Mar 1[0-9], 2027/)).toBeInTheDocument();
   });
 
+  // Month by month from the 29th to the 31st: "a month back" is the same day, or the month's last day, never the next month's first days.
+  it.each([
+    ['2027-03-31T12:00:00.000Z', 'PREV', 1],
+    ['2027-03-31T12:00:00.000Z', 'NEXT', 3],
+    ['2027-12-31T12:00:00.000Z', 'PREV', 10],
+    ['2027-01-30T12:00:00.000Z', 'NEXT', 1],
+  ])('the month moves by one from %s (%s)', async (from, direction, expectedMonth) => {
+    sessionStorage.setItem('gw.gigListView.user-1.org-1', JSON.stringify({ calendarDate: from, calendarView: 'month' }));
+    const ue = userEvent.setup();
+    renderList({ viewMode: 'calendar' });
+    await ue.click(await screen.findByRole('button', { name: direction === 'PREV' ? 'Previous period' : 'Next period' }));
+    await waitFor(() => {
+      const saved = JSON.parse(sessionStorage.getItem('gw.gigListView.user-1.org-1') ?? '{}');
+      expect(new Date(saved.calendarDate).getMonth()).toBe(expectedMonth);
+    });
+  });
+
   it('remembers the calendar position when it changes', async () => {
     const ue = userEvent.setup();
     renderList({ viewMode: 'calendar' });
