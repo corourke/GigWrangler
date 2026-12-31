@@ -150,6 +150,11 @@ export const idbStore = {
     const db = await getDB();
     return db.get('packing_lists', gigId);
   },
+  /** Every gig's packing list kept on this phone (the Pending scans screen reads the scans held as not synced from them). */
+  async getAllPackingLists() {
+    const db = await getDB();
+    return db.getAll('packing_lists');
+  },
 
   async addToOutbox(item: Omit<OutboxItem, 'id' | 'timestamp' | 'attempts' | 'failed'> & { actor_id: string }) {
     const db = await getDB();

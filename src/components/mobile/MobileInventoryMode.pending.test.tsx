@@ -79,13 +79,10 @@ vi.mock('sonner', () => ({
 }))
 
 import { idbStore } from '../../utils/idb/store'
-import { inventoryTrackingService } from '../../services/mobile/inventoryTracking.service'
-import { writeOffPieces } from '../../services/writeOff.service'
 import { packingListService } from '../../services/mobile/packingList.service'
 
 
 
-import { toast } from 'sonner'
 
 
 const PACK_OUT = SCANNING_MODES[0]
@@ -116,7 +113,6 @@ describe('Inventory Mode: scans waiting to send, and scans that did not sync (#6
     setList(() => list([row({ pending: true, client_id: 'c1' })]))
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
     await screen.findByText('FOH Rack')
-    await userEvent.setup().click(screen.getByText('FOH Rack'))
     const amp = (await screen.findByText('Amp Model A')).closest('div.rounded-lg') as HTMLElement
     const cloud = within(amp).getByLabelText('Waiting to send')
     expect(cloud).toHaveAttribute('title', 'Waiting to send')
@@ -127,7 +123,7 @@ describe('Inventory Mode: scans waiting to send, and scans that did not sync (#6
   it('a scan the server has shows no cloud', async () => {
     setList(() => list([row({ id: 't1' })]))
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-    await userEvent.setup().click(await screen.findByText('FOH Rack'))
+    await screen.findByText('FOH Rack')
     const amp = (await screen.findByText('Amp Model A')).closest('div.rounded-lg') as HTMLElement
     expect(within(amp).queryByLabelText('Waiting to send')).not.toBeInTheDocument()
   })
@@ -155,7 +151,7 @@ describe('Inventory Mode: scans waiting to send, and scans that did not sync (#6
   it('a scan held as not synced is not the status and not done', async () => {
     setList(() => list([], [{ reason: 'orphan', row: row({ client_id: 'c4' }) }]))
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} onOpenPending={vi.fn()} />)
-    await userEvent.setup().click(await screen.findByText('FOH Rack'))
+    await screen.findByText('FOH Rack')
     const amp = (await screen.findByText('Amp Model A')).closest('div.rounded-lg') as HTMLElement
     expect(within(amp).getByRole('button', { name: 'Check Amp Model A' })).toBeInTheDocument()
     expect(within(amp).queryByLabelText('Waiting to send')).not.toBeInTheDocument()

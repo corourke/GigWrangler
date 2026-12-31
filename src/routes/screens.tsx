@@ -752,6 +752,7 @@ function InventoryRoute({ legacy = false }: { legacy?: boolean }) {
         <MobileInventoryMode
           gigId={params.get('gig')}
           onSelectGig={(id) => nav.navigate(`/inventory?gig=${id}`)}
+          onOpenPending={() => nav.navigate('/pending-scans')}
         />
       </MobileShell>
     );

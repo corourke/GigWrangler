@@ -5,6 +5,8 @@ import { inventoryTrackingService } from '../../../services/mobile/inventoryTrac
 export interface MobileInventoryModeProps {
   gigId: string | null;
   onSelectGig: (gigId: string) => void;
+  /** Opens Pending scans (what has not reached the server from this phone). */
+  onOpenPending?: () => void;
 }
 
 export type TrackingRecord = {
@@ -17,6 +19,9 @@ export type TrackingRecord = {
   scanned_by: string;
   notes?: string | null;
   location?: string | null;
+  /** The scan's own id; made on this phone and not yet on the server (#623). */
+  client_id?: string | null;
+  pending?: boolean;
   created_at?: string;
   scanned_by_user?: {
     id: string;

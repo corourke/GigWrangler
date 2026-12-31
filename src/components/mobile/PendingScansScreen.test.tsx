@@ -39,6 +39,7 @@ const list = { gig_id: 'g1', gig_title: 'Spring Gala', kits: [{ kit_id: 'kit-cas
 
 beforeEach(() => {
   vi.clearAllMocks()
+  idb.getAllPackingLists.mockResolvedValue([])
   idb.getPackingList.mockResolvedValue(list)
   sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [
     scan(1, 'waiting'), scan(2, 'failed', { last_error: '23514: check violation' }), scan(3, 'other-account'),
