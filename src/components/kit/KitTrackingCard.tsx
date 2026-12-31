@@ -24,25 +24,32 @@ export default function KitTrackingCard({ organizationId, kitId, isContainer }: 
   if (detail.isError) console.error('Could not read the kit’s tracking:', detail.error);
   const d = detail.data;
   // A kit out at a gig says what the kit list says: its pieces' lead status and "N of M", counted by that gig's packing list.
+  // The gig of the newest row counts even when that row says the kit came home: one returned piece is not the kit home.
+  const packingGig = d?.rowGigId ?? d?.gigId ?? null;
   const packing = useQuery({
-    queryKey: ['kit-packing-at-gig', organizationId, d?.gigId, kitId],
-    queryFn: () => getKitPackingAtGig(organizationId, d!.gigId!, kitId),
-    enabled: !!d?.gigId && !isContainer,
+    queryKey: ['kit-packing-at-gig', organizationId, packingGig, kitId],
+    queryFn: () => getKitPackingAtGig(organizationId, packingGig!, kitId),
+    enabled: !!packingGig && !isContainer,
     staleTime: 0,
   });
   if (!d) return null;
+  // No status until the count is known, so the newest scan's status never flashes before the pieces' lead replaces it.
+  const counting = !!packingGig && !isContainer && packing.isPending;
   const shown = kitStatusDisplay(d.status, isContainer ? undefined : packing.data);
+  const gigTitle = shown?.count !== null && shown?.count !== undefined ? d.gigTitle ?? d.rowGigTitle : d.gigTitle;
 
   return (
     <div>
       <h3 className="text-sm font-medium text-gray-900 mb-1">Tracking</h3>
       <div data-testid="kit-tracking-now" className="flex flex-wrap items-center gap-2 text-sm">
-        {shown ? (
+        {counting ? (
+          <span className="text-muted-foreground" aria-label="Loading status">…</span>
+        ) : shown ? (
           <>
             <TrackingStatusBadge status={shown.status} />
             {shown.count !== null && <span className="text-muted-foreground">{`${shown.count} of ${shown.total}`}</span>}
             {d.location && <span>{d.location}</span>}
-            {d.gigTitle && <span>{`at ${d.gigTitle}`}</span>}
+            {gigTitle && <span>{`at ${gigTitle}`}</span>}
           </>
         ) : (
           <span className="text-gray-600">Not tracked yet</span>

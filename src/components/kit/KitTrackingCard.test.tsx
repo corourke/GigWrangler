@@ -89,4 +89,39 @@ describe('KitTrackingCard: one line of current status', () => {
     await screen.findAllByTestId('kit-tracking-now');
     expect(getKitPackingAtGig).not.toHaveBeenCalled();
   });
+
+  // A kit whose newest scan returned one piece while others are still packed leads with the still-packed pieces.
+  it('a partly returned kit leads with the pieces still packed and the gig they are at', async () => {
+    (getKitTrackingDetail as any).mockResolvedValue(now({ status: 'In Warehouse', location: 'Garage', gigId: null, gigTitle: null, rowGigId: 'g1', rowGigTitle: 'Spring Gala' }));
+    (getKitPackingAtGig as any).mockResolvedValue({ total: 6, packed: 5, byStatus: new Map([['Checked Out', 5]]), byLocation: new Map() });
+    setup();
+    await screen.findByText('5 of 6');
+    const line = screen.getByTestId('kit-tracking-now');
+    expect(line).toHaveTextContent('Checked Out');
+    expect(line).not.toHaveTextContent('In Warehouse');
+    expect(line).toHaveTextContent('at Spring Gala');
+    expect(getKitPackingAtGig).toHaveBeenCalledWith('org-1', 'g1', 'k1');
+  });
+
+  it('a fully returned kit still says In Warehouse, at no gig, with no count', async () => {
+    (getKitTrackingDetail as any).mockResolvedValue(now({ status: 'In Warehouse', location: 'Garage', gigId: null, gigTitle: null, rowGigId: 'g1', rowGigTitle: 'Spring Gala' }));
+    (getKitPackingAtGig as any).mockResolvedValue({ total: 6, packed: 0, byStatus: new Map(), byLocation: new Map() });
+    setup();
+    const line = await screen.findByTestId('kit-tracking-now');
+    await vi.waitFor(() => expect(line).toHaveTextContent('In Warehouse'));
+    expect(line).not.toHaveTextContent(/ of /);
+    expect(line).not.toHaveTextContent('at ');
+  });
+
+  it('shows no status until the count arrives, so the newest scan\'s status never flashes', async () => {
+    let resolve!: (v: unknown) => void;
+    (getKitPackingAtGig as any).mockReturnValue(new Promise((r) => { resolve = r; }));
+    setup();
+    const line = await screen.findByTestId('kit-tracking-now');
+    expect(line).not.toHaveTextContent('On Site');
+    expect(line).toHaveTextContent('…');
+    resolve({ total: 15, packed: 9, byStatus: new Map([['Checked Out', 9]]), byLocation: new Map() });
+    await screen.findByText('9 of 15');
+    expect(line).toHaveTextContent('Checked Out');
+  });
 });

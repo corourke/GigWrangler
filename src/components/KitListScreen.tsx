@@ -200,7 +200,7 @@ export default function KitListScreen({
         return (
           <span className="text-xs">
             <TrackingStatusBadge status={lead.status} />
-            <span className="ml-1 text-muted-foreground" title={`Pieces at ${tracking.gigTitle ?? 'its gig'}: ${kitStatusSummary(packing).title}`}>
+            <span className="ml-1 text-muted-foreground" title={`Pieces at ${tracking.gigTitle ?? tracking.rowGigTitle ?? 'its gig'}: ${kitStatusSummary(packing).title}`}>
               {lead.count} of {lead.total}
             </span>
           </span>
