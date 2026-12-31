@@ -83,6 +83,11 @@ missing, such as "7 counted · 3 short", and then "10 counted" once they're all 
 When a line is short and some of the item is in maintenance, it says so, such as
 "7 counted · 3 short · 2 in maintenance".
 
+After the gig, pieces that were packed and then scanned or counted back in show as
+returned, not short: "2 counted · 1 returned · 1 short" for an item with no tags, or
+"1 of 2 · 1 returned" for one with tags. Only pieces that were never packed count as
+short.
+
 Its **Location** names where the units packed for it are, each place once, such as
 "Stage, Dock". It shows "—" while nothing is packed, or when the packed units have no
 place yet.
