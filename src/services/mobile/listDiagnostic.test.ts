@@ -93,4 +93,13 @@ describe('the list diagnostic: counts for a gig, no names', () => {
     expect(addUpNote(28, 16)).toBe(' (12 counted more than once)')
     expect(addUpNote(6, 16)).toBe(' (10 not in a kit count)')
   })
+
+  it('"local only" leaves out rows already marked sent (the server has them)', () => {
+    const l = list({ tracking: [
+      { gig_id: GIG, kit_id: ITEMS, asset_id: 'x3', status: 'Checked Out', scanned_at: '2026-12-01T10:01:00Z', client_id: 'a', synced: true },
+      { gig_id: GIG, kit_id: ITEMS, asset_id: 'x3', status: 'Checked Out', scanned_at: '2026-12-01T10:02:00Z', client_id: 'b', pending: true },
+    ], unsent: [] })
+    const out = describeGigLists([l], Date.now()).join('\n')
+    expect(out).toMatch(/rows: 2 \(0 from the server, 1 local only, 1 waiting to send, 1 sent\)/)
+  })
 })

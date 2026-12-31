@@ -90,3 +90,19 @@ describe('the same instant written two ways is the same scan', () => {
     expect(unsent).toEqual([])
   })
 })
+
+
+describe('a row whose scan was sent is the status, shown as done, until the server row replaces it', () => {
+  it('keeps a synced row with no change waiting: not pending, not held', () => {
+    const row = { gig_id: 'g1', kit_id: 'k1', asset_id: 'a1', status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z', client_id: 'c1', synced: true } as any
+    const { tracking, unsent } = reconcileLocalRows([row], [], 'u1')
+    expect(unsent).toEqual([])
+    expect(tracking).toEqual([expect.objectContaining({ client_id: 'c1' })])
+    expect(tracking[0].pending).toBeUndefined()
+  })
+
+  it('still holds a row that never went (no change, not synced)', () => {
+    const row = { gig_id: 'g1', kit_id: 'k1', asset_id: 'a1', status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z', client_id: 'c1' } as any
+    expect(reconcileLocalRows([row], [], 'u1').unsent).toEqual([expect.objectContaining({ reason: 'orphan' })])
+  })
+})

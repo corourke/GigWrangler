@@ -63,12 +63,14 @@ function describeOne(list: any, now: number, changes?: readonly ChangeView[]): s
   lines.push(`  kits on the list ${kits.length}, top level ${roots.length}, links ${edges.length}`);
   for (const k of perKit) lines.push(`  kit ${short(k.root)} ${k.kind}: lines ${k.lines}, pieces ${k.pieces}, any pieces ${k.any}`);
   const server = rows.filter((r) => r.id).length;
-  const local = rows.length - server;
+  // Rows the phone made that are already sent (marked) are the server's: not "local only".
+  const sent = rows.filter((r) => !r.id && r.synced).length;
+  const local = rows.length - server - sent;
   // From the outbox when it is given (it is always current); else from the marks on the device copy.
   const waiting = changes
     ? changes.filter((c) => c.state === 'waiting' && c.item.type === 'INVENTORY_SCAN' && c.item.payload?.gig_id === list.gig_id).length
     : rows.filter((r) => r.pending).length;
-  lines.push(`  rows: ${rows.length} (${server} from the server, ${local} local only, ${waiting} waiting to send), held ${(list.unsent ?? []).length}`);
+  lines.push(`  rows: ${rows.length} (${server} from the server, ${local} local only, ${waiting} waiting to send${sent ? `, ${sent} sent` : ''}), held ${(list.unsent ?? []).length}`);
   lines.push(`  extras ${t.getExtras(list).length}, loose items ${t.getLoose(list).length}`);
   return lines;
 }

@@ -39,6 +39,7 @@ vi.mock('../../utils/idb/store', () => ({
 }))
 vi.mock('../../services/mobile/offlineSync.service', () => ({
   offlineSyncService: { queueTrackingUpdate: vi.fn(), processOutbox: vi.fn() },
+  OUTBOX_SYNCED_EVENT: 'gigwrangler:outbox-synced',
   currentUserId: vi.fn().mockResolvedValue('user-1'),
 }))
 

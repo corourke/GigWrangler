@@ -366,7 +366,8 @@ export function useInventoryScreen(gigId: string | null) {
     return true;
   }, [orgIndex, openExtraScan]);
 
-  const handleManualToggle = useCallback(async (kitId: string, assetId?: string) => {
+  // Check or uncheck: a line (its record is required) or a whole kit or container (`cascade`, which only the kit handler sets).
+  const toggleScan = useCallback(async (kitId: string, assetId: string | undefined, cascade: boolean) => {
     if (!gigId || !packingList || !selectedOrganization || !user) {
       return;
     }
@@ -394,7 +395,7 @@ export function useInventoryScreen(gigId: string | null) {
         gigId,
         kitId,
         assetId,
-        cascade: !assetId,
+        cascade,
         status: selectedMode.resultingStatus,
         organizationId: selectedOrganization.id,
         scannedBy: user.id,
@@ -405,6 +406,17 @@ export function useInventoryScreen(gigId: string | null) {
       toast.success('Item checked');
     });
   }, [gigId, guardPack, locationInput, packingList, refreshPackingList, selectedMode, selectedOrganization, user]);
+
+  /** A line's check: its record is required, and it can never write a whole kit. */
+  const handleManualToggle = useCallback(async (kitId: string, assetId: string) => {
+    if (!assetId) throw new Error('A line check needs its record.');
+    await toggleScan(kitId, assetId, false);
+  }, [toggleScan]);
+
+  /** A kit's or container's own check: the whole kit (its own row and a row for every line in it). */
+  const handleKitToggle = useCallback(async (kitId: string) => {
+    await toggleScan(kitId, undefined, true);
+  }, [toggleScan]);
 
   const scanLot = useCallback(async (kitId: string, assetId: string, quantity: number, status: string) => {
     if (!gigId || !selectedOrganization || !user) return;
@@ -790,7 +802,7 @@ export function useInventoryScreen(gigId: string | null) {
         gigId,
         kitId: match.kitId,
         assetId: match.assetId,
-        cascade: !match.assetId,
+        cascade: match.type === 'kit',
         ...('quantity' in match ? { quantity: match.quantity } : {}),
         status: selectedMode.resultingStatus,
         organizationId: selectedOrganization.id,
@@ -957,6 +969,7 @@ export function useInventoryScreen(gigId: string | null) {
     addLoose,
     offerAdHoc,
     handleManualToggle,
+    handleKitToggle,
     scanLot,
     openCounter,
     confirmCounter,

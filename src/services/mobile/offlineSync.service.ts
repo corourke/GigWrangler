@@ -412,6 +412,27 @@ export function isTransportError(error: any): boolean {
   return /failed to fetch|network|timeout|timed out|offline|load failed|connection|fetch/i.test(String(error.message ?? error));
 }
 
+/**
+ * A scan that was sent is the server's, but the phone's copy keeps its row (no server id yet) until the next fetch. Mark it, so
+ * the screen reads a row with no change waiting as sent, not as one that never went. Best effort: the next fetch replaces it.
+ */
+async function markScanSent(item: OutboxItem): Promise<void> {
+  if (item.type !== 'INVENTORY_SCAN') return;
+  const gigId = item.payload?.gig_id;
+  const clientId = item.payload?.client_id;
+  if (!gigId || !clientId) return;
+  try {
+    const list = await idbStore.getPackingList(gigId);
+    if (!list?.tracking?.some((r: any) => !r.id && r.client_id === clientId)) return;
+    await idbStore.putPackingList(gigId, {
+      ...list,
+      tracking: list.tracking.map((r: any) => (!r.id && r.client_id === clientId ? { ...r, synced: true } : r)),
+    });
+  } catch (error) {
+    console.error('Could not mark the scan sent on the phone:', error);
+  }
+}
+
 /** How long a change waits after its n-th failed request: 30 s, doubling, up to 15 minutes. */
 const backoffMs = (failures: number) => Math.min(15 * 60_000, 30_000 * 2 ** Math.max(0, failures - 1));
 
@@ -460,6 +481,8 @@ export const offlineSyncService = {
       if (!options.force && item.next_attempt_at && item.next_attempt_at > Date.now()) continue;
       try {
         await this.syncItem(item);
+        // Mark the phone's copy first: between the two steps a read still sees the scan as sent, never as one that never went.
+        await markScanSent(item);
         await idbStore.removeFromOutbox(item.id!);
         sent += 1;
       } catch (error) {

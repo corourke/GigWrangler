@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test/renderWithQuery'
 import userEvent from '@testing-library/user-event'
 import MobileInventoryMode from './MobileInventoryMode'
+import { useInventoryScreen } from './inventory/useInventoryScreen'
 
 const auth = vi.hoisted(() => ({ role: 'Admin' as string | undefined, orgId: 'org-1' }))
 vi.mock('../../contexts/AuthContext', () => ({
@@ -188,5 +189,19 @@ describe('what one tap in Pack-Out writes', () => {
     expect(calls()[0].assetId).toBeUndefined()
     // The service turns that one call into the box's row plus a row per line (see the scan-row tests).
     expect(screen.queryByRole('button', { name: "Check 10' XLR" })).not.toBeInTheDocument()
+  })
+
+  // Forge's note on the explicit cascade flag: the line handler can never authorise a whole-kit scan.
+  it('a line handler with a missing record id throws and writes nothing; only the kit handler cascades', async () => {
+    let screenApi: ReturnType<typeof useInventoryScreen> | null = null
+    const Probe = () => { screenApi = useInventoryScreen('gig-1'); return null }
+    render(<Probe />)
+    await vi.waitFor(() => expect(screenApi?.packingList).toBeTruthy())
+    await expect(screenApi!.handleManualToggle('box', undefined as unknown as string)).rejects.toThrow()
+    expect(calls()).toHaveLength(0)
+    await screenApi!.handleKitToggle('box')
+    expect(calls()).toHaveLength(1)
+    expect(calls()[0]).toMatchObject({ kitId: 'box', cascade: true })
+    expect(calls()[0].assetId).toBeUndefined()
   })
 })
