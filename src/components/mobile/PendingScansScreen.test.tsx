@@ -184,6 +184,7 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
         expect(el.className).not.toMatch(/truncate|line-clamp/)
         expect(el.className).toContain('break-words')
       }
+      for (const gig of screen.getAllByText('Spring Gala')) expect(gig.className).not.toMatch(/truncate|line-clamp/)
       expect(screen.getAllByText("20' XLR ×10")).toHaveLength(2)
     })
 
