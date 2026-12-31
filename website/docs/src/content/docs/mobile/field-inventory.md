@@ -223,7 +223,8 @@ as "3 waiting to send", and in red "1 couldn't send", with **Review**.
 A scan that never reached GigWrangler and has nothing waiting to send it isn't counted
 as done: its line doesn't show it as scanned. That happens when sending it gave up,
 when another account made it, or when the change to send it is missing. Such scans are
-never deleted. **Pending scans** lists them under **Not synced** ("Scans on this phone
+never deleted, not even when you sign out or someone else signs in on the phone: they
+come back under **Not synced**. **Pending scans** lists them under **Not synced** ("Scans on this phone
 that the server does not have and that nothing is waiting to send. They are not
 counted as done, and nothing has been deleted."), each with a **Not synced** badge and
 the reason: "Gave up sending this scan.", "Another account's scan.", or "No change is
