@@ -24,6 +24,7 @@ const idb = vi.hoisted(() => ({
   getPackingList: vi.fn(),
   getAllPackingLists: vi.fn().mockResolvedValue([]),
   getAllHeldScans: vi.fn().mockResolvedValue([]),
+  getOutbox: vi.fn().mockResolvedValue([]),
   removeFromOutbox: vi.fn(),
   updateOutboxItem: vi.fn(),
   addToOutbox: vi.fn(),
@@ -48,6 +49,7 @@ beforeEach(() => {
   idb.getAllPackingLists.mockResolvedValue([])
   idb.getPackingList.mockResolvedValue(list)
   idb.getAllHeldScans.mockResolvedValue([])
+  idb.getOutbox.mockResolvedValue([])
   sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [
     scan(1, 'waiting'), scan(2, 'failed', { last_error: '23514: check violation' }), scan(3, 'other-account'),
   ] })
@@ -176,6 +178,29 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
       expect(within(item).getByText(/Checked Out/)).toBeInTheDocument()
       expect(within(item).getByText(/2 h ago/)).toBeInTheDocument()
     })
+  })
+
+  it('lists whatever the Inventory screen counts as couldn\'t send: a row on the phone with no change and no server row, though the saved held list is empty', async () => {
+    const orphan = { gig_id: 'g1', kit_id: 'kit-case', asset_id: null, status: 'Checked Out', quantity: 1, scanned_at: '2026-12-01T10:00:00Z', scanned_by: 'u-1', client_id: 'c7' }
+    const l = { ...list, tracking: [orphan], unsent: [] }
+    idb.getPackingList.mockResolvedValue(l)
+    idb.getAllPackingLists.mockResolvedValue([l])
+    idb.getOutbox.mockResolvedValue([])
+    sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [] })
+    render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+    const heading = await screen.findByRole('heading', { name: 'Not synced' })
+    expect(within(heading.closest('section') as HTMLElement).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('does not list a row that was sent (marked synced) as not synced', async () => {
+    const sent = { gig_id: 'g1', kit_id: 'kit-case', asset_id: null, status: 'Checked Out', quantity: 1, scanned_at: '2026-12-01T10:00:00Z', scanned_by: 'u-1', client_id: 'c8', synced: true }
+    const l = { ...list, tracking: [sent], unsent: [] }
+    idb.getPackingList.mockResolvedValue(l)
+    idb.getAllPackingLists.mockResolvedValue([l])
+    idb.getOutbox.mockResolvedValue([])
+    sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [] })
+    render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+    expect(await screen.findByText('Nothing is waiting to send.')).toBeInTheDocument()
   })
 
   it('says so when nothing is waiting', async () => {

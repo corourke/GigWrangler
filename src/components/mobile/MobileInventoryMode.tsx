@@ -64,6 +64,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     openNoteDialog,
     guardPack,
     handleManualToggle,
+    handleKitToggle,
     openCounter,
     openFinishUnload,
     handleAnyToggle,
@@ -427,7 +428,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                         <div className="flex items-stretch min-h-[64px]">
                           <button
                             className="w-10 flex items-center justify-center shrink-0 active:bg-muted/50 transition-colors"
-                            onClick={() => handleManualToggle(kit.id)}
+                            onClick={() => handleKitToggle(kit.id)}
                           >
                             <div className={cn('w-6 h-6 rounded-full flex items-center justify-center', isKitChecked ? 'bg-emerald-100 text-emerald-600' : 'bg-muted text-muted-foreground')}>
                               {isKitChecked ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { OUTBOX_SYNCED_EVENT } from '../../../services/mobile/offlineSync.service';
 import { queryKeys } from '../../../lib/queryKeys';
 import {
   getGigTitleOnDevice,
@@ -94,6 +95,15 @@ export function useMobileInventoryData(gigId: string | undefined, orgId: string 
     const updated = await readPackingListOnDevice(id);
     if (updated) queryClient.setQueryData(queryKeys.packingList(id), updated);
   }, [queryClient]);
+
+  // A background send finished: its rows are the server's now, so read the device copy again (no server call) and the screen's
+  // "waiting to send" clears without leaving it.
+  useEffect(() => {
+    if (!gigId) return;
+    const reread = () => { void refreshPackingList(gigId); };
+    window.addEventListener(OUTBOX_SYNCED_EVENT, reread);
+    return () => window.removeEventListener(OUTBOX_SYNCED_EVENT, reread);
+  }, [gigId, refreshPackingList]);
 
   /** Load the list again (device copy, then the server's online); resolves when done. */
   const reloadPackingList = useCallback(

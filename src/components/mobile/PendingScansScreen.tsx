@@ -6,7 +6,7 @@ import { Badge } from '../ui/badge';
 import { offlineSyncService, OUTBOX_CHANGED_EVENT, OUTBOX_SYNCED_EVENT, type ChangeState, type ChangeView } from '../../services/mobile/offlineSync.service';
 import { buildDiagnostic } from '../../services/mobile/outboxDiagnostic';
 import { canAct, discardChange, discardUnsent, retryChange, retryUnsent } from '../../services/mobile/pendingActions.service';
-import type { UnsentRow } from '../../services/mobile/localRows';
+import { reconcileLocalRows, type UnsentRow } from '../../services/mobile/localRows';
 import { heldKey, idbStore } from '../../utils/idb/store';
 import { plural } from '../../utils/plural';
 import type { UserRole } from '../../utils/supabase/types';
@@ -116,7 +116,13 @@ export default function PendingScansScreen({ userRole, organizationId, onBack }:
       setInactiveGigs(new Set([...lists].filter(([, l]) => isInactive(l, organizationId)).map(([id]) => id)));
       setLabels(new Map(next.changes.map((c) => [c.item.id as number, labelsFor(c, lists)])));
       // Scans held as not synced: on the phone, but not on the server and no change waiting to send them (read-only here).
-      const all = (await idbStore.getAllPackingLists?.()) ?? [];
+      // Each list is read as the Inventory screen reads it (its rows checked against the outbox), so what that screen counts as
+      // couldn't send is what is listed here.
+      const outbox = ((await idbStore.getOutbox?.()) ?? []) as any[];
+      const all = ((await idbStore.getAllPackingLists?.()) ?? []).map((l: any) => {
+        if (!l?.tracking) return l;
+        return { ...l, unsent: reconcileLocalRows(l.tracking, outbox, next.me, l.unsent ?? []).unsent };
+      });
       setLists(all);
       // Scans parked when the cached data was cleared (sign-out) belong here too, until their gig's list is fetched again.
       const inLists = new Set(all.flatMap((l: any) => (l?.unsent ?? []).map((u: any) => heldKey(u.row))));

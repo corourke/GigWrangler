@@ -63,6 +63,15 @@ describe('the device copy shows what is waiting to send', () => {
     expect(list.unsent).toEqual([expect.objectContaining({ reason: 'other-account' })])
   })
 
+  it('right after an online scan was sent (no change waiting, row marked sent) the line shows as done and nothing is held', async () => {
+    idb.getPackingList.mockResolvedValue({ gig_id: 'g1', tracking: [{ ...scan('c1'), synced: true }, { ...scan('c2', { asset_id: 'a2' }), synced: true }] })
+    idb.getOutbox.mockResolvedValue([])
+    const list = await readPackingListOnDevice('g1')
+    expect(list.tracking).toHaveLength(2)
+    expect(list.tracking.some((t: any) => t.pending)).toBe(false)
+    expect(list.unsent).toEqual([])
+  })
+
   it('nothing on the device gives nothing back', async () => {
     idb.getPackingList.mockResolvedValue(undefined)
     expect(await readPackingListOnDevice('g1')).toBeUndefined()
