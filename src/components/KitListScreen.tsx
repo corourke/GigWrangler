@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import {Package, Plus, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { kitStatusLead, kitStatusSummary } from '../utils/packingSummary';
+import { kitStatusDisplay, kitStatusSummary } from '../utils/packingSummary';
 import { useKitListData } from './kit/useKitListData';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
@@ -195,8 +195,8 @@ export default function KitListScreen({
         if (!tracking || !tracking.status) return <span className="text-xs text-muted-foreground">Untracked</span>;
         // A count only while the kit is out: its pieces at its gig, as that gig's packing list counts them.
         const packing = tracking.isContainer ? undefined : kitPacking.get(row.id);
-        const lead = kitStatusLead(packing);
-        if (!lead) return <TrackingStatusBadge status={tracking.status} />;
+        const lead = kitStatusDisplay(tracking.status, packing);
+        if (!lead || lead.count === null) return <TrackingStatusBadge status={tracking.status} />;
         return (
           <span className="text-xs">
             <TrackingStatusBadge status={lead.status} />
