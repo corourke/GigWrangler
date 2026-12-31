@@ -132,8 +132,8 @@ the packing list. (You don't see this if your organization is Inactive on the gi
 
 An "any" line can be set only for the units and lots packed for it. While nothing is
 packed for it, its pin is grayed out: "Scan or count these on the phone first". Once
-everything packed for it has been returned (its **Status** reads "1 returned", for
-example), the pin says "Already returned; nothing is packed to set a location on". A
+everything packed for it has been returned (its **Status** reads such as
+"0 counted · 1 returned"), the pin says "Already returned; nothing is packed to set a location on". A
 line that's never been scanned can be set.
 
 The dialog says "Choose a status and where it is. Only the pieces listed change; other
