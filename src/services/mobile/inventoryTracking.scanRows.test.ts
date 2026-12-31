@@ -49,7 +49,7 @@ describe('what one scan writes (offline)', () => {
   })
 
   it('a container tap writes the container and every line in it, on the phone and in the queue, entry for entry', async () => {
-    await scan({ kitId: 'box' })
+    await scan({ kitId: 'box', cascade: true })
     const rows = written()
     // The container's own row (no asset) and its three lines.
     expect(rows).toHaveLength(4)
@@ -59,7 +59,7 @@ describe('what one scan writes (offline)', () => {
   })
 
   it('the queued changes are the rows written to the phone: same client ids, records, quantities and one time', async () => {
-    await scan({ kitId: 'box' })
+    await scan({ kitId: 'box', cascade: true })
     const key = (r: any) => [r.client_id, r.kit_id, r.asset_id, r.quantity, r.status, r.scanned_at].join('|')
     expect(queued().map(key).sort()).toEqual(written().map(key).sort())
     expect(new Set(written().map((r) => r.scanned_at)).size).toBe(1)
@@ -70,5 +70,12 @@ describe('what one scan writes (offline)', () => {
     await scan({ kitId: 'box', assetId: 'di', quantity: 1 })
     expect(written().map((r) => r.asset_id)).toEqual(['di'])
     expect(queued().map((r) => r.asset_id)).toEqual(['di'])
+  })
+
+  it('a kit-level scan needs cascade: true; without it nothing is written (an undefined record id can never cascade by accident)', async () => {
+    await expect(scan({ kitId: 'box' })).rejects.toThrow(/cascade/)
+    expect(idbStore.putPackingList).not.toHaveBeenCalled()
+    expect(queued()).toHaveLength(0)
+    await expect(scan({ kitId: 'box', assetId: undefined })).rejects.toThrow(/cascade/)
   })
 })
