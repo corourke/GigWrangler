@@ -283,6 +283,66 @@ describe('packingListService.fetchGigPackingList', () => {
     vi.mocked(idbStore.getOutbox).mockResolvedValue([]);
   });
 
+  // #623: a row on the phone that the server doesn't have is real only while its change is waiting to send.
+  describe('rows on the phone that the server does not have (#623)', () => {
+    const tables = (serverRows: any[]) => ({
+      gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: null, is_container: false } }], error: null },
+      kit_components: { data: [], error: null },
+      inventory_tracking: { data: serverRows, error: null },
+    })
+    const localRow = (client_id: string) => ({ gig_id: 'gig-1', kit_id: 'rack', asset_id: null, status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z', scanned_by: 'user-1', client_id })
+    const entry = (id: number, client_id: string, over: Record<string, unknown> = {}) => ({ id, type: 'INVENTORY_SCAN', payload: { gig_id: 'gig-1', kit_id: 'rack', client_id }, timestamp: 1, attempts: 0, actor_id: 'user-1', ...over })
+    const run = async (cached: any[], outbox: any[], serverRows: any[] = []) => {
+      const { idbStore } = await import('../../utils/idb/store')
+      vi.mocked(idbStore.getPackingList).mockResolvedValue({ gig_id: 'gig-1', kits: [], tracking: cached })
+      vi.mocked(idbStore.getOutbox).mockResolvedValue(outbox as any)
+      const { createClient } = await import('../../utils/supabase/client')
+      vi.mocked(createClient).mockReturnValue(createSupabaseMock(tables(serverRows), { data: [], error: null }) as any)
+      const { packingListService } = await import('./packingList.service')
+      const result: any = await packingListService.fetchGigPackingList('gig-1')
+      vi.mocked(idbStore.getPackingList).mockResolvedValue(null)
+      vi.mocked(idbStore.getOutbox).mockResolvedValue([])
+      return result
+    }
+
+    it('keeps a row whose change is still waiting, marked pending', async () => {
+      const result = await run([localRow('c1')], [entry(1, 'c1')])
+      expect(result.tracking).toEqual([expect.objectContaining({ client_id: 'c1', pending: true })])
+      expect(result.unsent).toEqual([])
+    })
+
+    it('does not keep a row nothing is waiting to send: it is held apart, not deleted, and is not the status', async () => {
+      const result = await run([localRow('c1')], [])
+      expect(result.tracking).toEqual([])
+      expect(result.unsent).toEqual([expect.objectContaining({ reason: 'orphan', row: expect.objectContaining({ client_id: 'c1' }) })])
+    })
+
+    it('holds a row whose change gave up (failed) apart, with its change id', async () => {
+      const result = await run([localRow('c1')], [entry(7, 'c1', { failed: true, attempts: 5 })])
+      expect(result.tracking).toEqual([])
+      expect(result.unsent).toEqual([expect.objectContaining({ reason: 'failed', outbox_id: 7 })])
+    })
+
+    it('holds unsent rows from an earlier fetch too, until someone deals with them', async () => {
+      const { idbStore } = await import('../../utils/idb/store')
+      vi.mocked(idbStore.getPackingList).mockResolvedValue({ gig_id: 'gig-1', kits: [], tracking: [],
+        unsent: [{ reason: 'orphan', row: localRow('c5') }] })
+      vi.mocked(idbStore.getOutbox).mockResolvedValue([])
+      const { createClient } = await import('../../utils/supabase/client')
+      vi.mocked(createClient).mockReturnValue(createSupabaseMock(tables([]), { data: [], error: null }) as any)
+      const { packingListService } = await import('./packingList.service')
+      const result: any = await packingListService.fetchGigPackingList('gig-1')
+      vi.mocked(idbStore.getPackingList).mockResolvedValue(null)
+      expect(result.unsent).toEqual([expect.objectContaining({ reason: 'orphan', row: expect.objectContaining({ client_id: 'c5' }) })])
+    })
+
+    it('drops a local row once the server has it (same client id)', async () => {
+      const result = await run([localRow('c1')], [], [{ id: 's1', gig_id: 'gig-1', kit_id: 'rack', asset_id: null, status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z', created_at: '2026-12-02T10:00:01Z', client_id: 'c1' }])
+      expect(result.tracking.map((t: any) => t.id)).toEqual(['s1'])
+      expect(result.unsent).toEqual([])
+    })
+  })
+
   // #246 review: where things are now reads every row, a page at a time.
   it('reads every placement row, past the first page', async () => {
     const tableResponses: Record<string, any> = {

@@ -17,6 +17,7 @@ vi.mock('../../services/mobile/offlineSync.service', () => ({
 }))
 const idb = vi.hoisted(() => ({
   getPackingList: vi.fn(),
+  getAllPackingLists: vi.fn().mockResolvedValue([]),
   removeFromOutbox: vi.fn(),
   updateOutboxItem: vi.fn(),
   addToOutbox: vi.fn(),
@@ -92,6 +93,22 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
     expect(text).toContain('failed: 1')
     expect(text).not.toContain('Road Case')
     expect(text).not.toContain('Spring Gala')
+  })
+
+  it('lists scans held as not synced from the gigs on the phone, apart from the changes, with why', async () => {
+    const withUnsent = { ...list, unsent: [
+      { reason: 'orphan', row: { gig_id: 'g1', kit_id: 'kit-case', asset_id: null, status: 'Checked Out', quantity: 1, scanned_at: '2026-12-01T10:00:00Z', client_id: 'c9' } },
+    ] }
+    idb.getPackingList.mockResolvedValue(withUnsent)
+    idb.getAllPackingLists.mockResolvedValue([withUnsent])
+    sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [] })
+    render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+    const heading = await screen.findByRole('heading', { name: 'Not synced' })
+    const items = within(heading.closest('section') as HTMLElement).getAllByRole('listitem')
+    expect(items).toHaveLength(1)
+    expect(within(items[0]).getByText('Road Case')).toBeInTheDocument()
+    expect(within(items[0]).getByText(/never reached the server|no change is waiting/i)).toBeInTheDocument()
+    expect(screen.queryByText('Nothing is waiting to send.')).not.toBeInTheDocument()
   })
 
   it('says so when nothing is waiting', async () => {
