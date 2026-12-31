@@ -107,3 +107,13 @@ export function kitLocationSummary(summary: KitPackingSummary | undefined): Cell
   if (places.length === 1) return { text: places[0][0] ?? '', title: '' };
   return { text: 'Mixed', title: places.map(([p, n]) => `${p ?? NO_LOCATION} ${n}`).join(' · ') };
 }
+
+/**
+ * What the kit list's Tracking Status and the kit page's Tracking both say, so they never disagree: the pieces' lead status with
+ * "N of M" while some are packed, else the kit's newest row's status with no count. Null for a kit never scanned.
+ */
+export function kitStatusDisplay(status: string | null, summary: KitPackingSummary | undefined): { status: string; count: number | null; total: number | null } | null {
+  const lead = kitStatusLead(summary);
+  if (lead) return lead;
+  return status ? { status, count: null, total: null } : null;
+}

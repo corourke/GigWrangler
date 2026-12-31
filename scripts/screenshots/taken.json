@@ -86,8 +86,8 @@
       "src/components/kit/KitTrackingCard.tsx"
     ],
     "anchor": "2026-12-15",
-    "taken": "2026-12-30",
-    "appCommit": "d8edc76c"
+    "taken": "2026-12-31",
+    "appCommit": "966b11a6"
   },
   "equipment/kits-editor": {
     "page": "equipment/kits.md",

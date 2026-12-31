@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { kitLocationSummary, kitStatusLead, kitStatusSummary, packedPieces, summarizeKitPacking } from './packingSummary';
+import { kitLocationSummary, kitStatusDisplay, kitStatusLead, kitStatusSummary, packedPieces, summarizeKitPacking } from './packingSummary';
 import type { PackingListRow } from '../services/inventoryManagement.service';
 
 // The gig's Equipment card, per kit (Cameron, 10-09): what of each kit is packed, by status and
@@ -157,5 +157,22 @@ describe('kitStatusLead (#278)', () => {
   it('is null when nothing is packed', () => {
     expect(kitStatusLead(summaryOf(units(4, null)))).toBeNull();
     expect(kitStatusLead(undefined)).toBeNull();
+  });
+});
+
+// The kit list and the kit page say the same thing (the pieces lead with "N of M"), never two different statuses.
+describe('kitStatusDisplay: one rule for the kit list and the kit page', () => {
+  it('leads with the pieces\' most common status and its count while some are packed, whatever the newest row says', () => {
+    const packing = summaryOf([...units(3, 'In Transit'), ...units(6, 'On Site'), ...units(6, null)]);
+    expect(kitStatusDisplay('In Transit', packing)).toEqual({ status: 'On Site', count: 6, total: 15 });
+  });
+
+  it('falls back to the newest row\'s status, with no count, when no pieces are packed or there is no packing list', () => {
+    expect(kitStatusDisplay('In Warehouse', summaryOf(units(4, null)))).toEqual({ status: 'In Warehouse', count: null, total: null });
+    expect(kitStatusDisplay('On Site', undefined)).toEqual({ status: 'On Site', count: null, total: null });
+  });
+
+  it('is empty for a kit never scanned', () => {
+    expect(kitStatusDisplay(null, undefined)).toBeNull();
   });
 });
