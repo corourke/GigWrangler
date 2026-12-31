@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test/renderWithQuery'
 import userEvent from '@testing-library/user-event'
 import MobileInventoryMode from './MobileInventoryMode'
-import { SCANNING_MODES } from '../../config/inventoryWorkflow'
 
 const auth = vi.hoisted(() => ({ role: 'Admin' as string | undefined, orgId: 'org-1' }))
 vi.mock('../../contexts/AuthContext', () => ({
