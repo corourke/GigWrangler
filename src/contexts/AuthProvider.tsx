@@ -4,6 +4,7 @@ import { ACCOUNT_SETUP_REQUIRED_EVENT } from '../utils/api-error-utils';
 import type { User, Organization, OrganizationMembership } from '../utils/supabase/types';
 import { getCompleteUserData, createUserProfile } from '../services/user.service';
 import { convertPendingToActive } from '../services/organization.service';
+import { signOutDevice } from '../utils/supabase/signOutDevice';
 import { claimOfflineStore, releaseOfflineStore } from '../services/mobile/offlineOwner';
 import { claimQueryCache, releaseQueryCache } from '../lib/queryCacheOwner';
 import { clearAllListViewState } from '../utils/listViewState';
@@ -305,7 +306,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // While still signed in, so the server removes this device (a shared phone stops getting
     // the last person's notifications).
     await releasePushOnSignOut();
-    await supabase.auth.signOut();
+    await signOutDevice(supabase);
     releaseQueryCache();
     clearAllListViewState();
     setMustChangePassword(false);
