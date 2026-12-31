@@ -40,7 +40,7 @@ describe('SetLocationDialog (E2: set where equipment is)', () => {
     setup();
     const list = screen.getByRole('list', { name: 'What will change' });
     expect(list).toHaveTextContent('Amp (#A-1) · FOH Rack: Checked Out @ Dock');
-    expect(list).toHaveTextContent('4 of 10 XLR Cable · FOH Rack: Not tracked');
+    expect(list).toHaveTextContent('4 of 10 XLR Cable · FOH Rack: Not scanned');
   });
 
   it('shows what each line becomes once a status and location are chosen, using the real status names', () => {
@@ -49,7 +49,7 @@ describe('SetLocationDialog (E2: set where equipment is)', () => {
     fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Garage' } });
     const list = screen.getByRole('list', { name: 'What will change' });
     expect(list).toHaveTextContent('Checked Out @ Dock → In Warehouse @ Garage');
-    expect(list).toHaveTextContent('Not tracked → In Warehouse @ Garage');
+    expect(list).toHaveTextContent('Not scanned → In Warehouse @ Garage');
     expect(screen.queryByRole('button', { name: 'Returned' })).not.toBeInTheDocument();
   });
 
