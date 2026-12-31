@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../utils/idb/store', () => ({ idbStore: { clearAll: vi.fn().mockResolvedValue(undefined), clearCaches: vi.fn().mockResolvedValue(undefined), adoptUnownedOutbox: vi.fn().mockResolvedValue(undefined) } }));
+vi.mock('../../utils/idb/store', () => ({ idbStore: { clearCaches: vi.fn().mockResolvedValue(undefined), adoptUnownedOutbox: vi.fn().mockResolvedValue(undefined) } }));
 
 import { idbStore } from '../../utils/idb/store';
 import { claimOfflineStore, releaseOfflineStore, OFFLINE_OWNER_KEY } from './offlineOwner';
@@ -17,7 +17,6 @@ describe('offline store owner', () => {
     // Queued changes that aren't this person's are dropped when the outbox is processed.
     await claimOfflineStore('user-1');
     expect(idbStore.clearCaches).toHaveBeenCalledTimes(1);
-    expect(idbStore.clearAll).not.toHaveBeenCalled();
     expect(localStorage.getItem(OFFLINE_OWNER_KEY)).toBe('user-1');
   });
 
@@ -36,20 +35,21 @@ describe('offline store owner', () => {
   it('keeps the store when the same person signs in again', async () => {
     localStorage.setItem(OFFLINE_OWNER_KEY, 'user-1');
     await claimOfflineStore('user-1');
-    expect(idbStore.clearAll).not.toHaveBeenCalled();
+    expect(idbStore.clearCaches).not.toHaveBeenCalled();
   });
 
-  it('clears it when someone else signs in', async () => {
+  it("clears the cached data, never the queued changes, when someone else signs in (they may be real work; the other account's changes stay read-only)", async () => {
     localStorage.setItem(OFFLINE_OWNER_KEY, 'user-1');
     await claimOfflineStore('user-2');
-    expect(idbStore.clearAll).toHaveBeenCalledTimes(1);
+    expect(idbStore.clearCaches).toHaveBeenCalledTimes(1);
+    expect(Object.keys(idbStore)).not.toContain('clearAll');
     expect(localStorage.getItem(OFFLINE_OWNER_KEY)).toBe('user-2');
   });
 
-  it('clears it and forgets the owner on sign-out', async () => {
+  it('clears the cached data and forgets the owner on sign-out, but keeps the queued changes', async () => {
     localStorage.setItem(OFFLINE_OWNER_KEY, 'user-1');
     await releaseOfflineStore();
-    expect(idbStore.clearAll).toHaveBeenCalledTimes(1);
+    expect(idbStore.clearCaches).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(OFFLINE_OWNER_KEY)).toBeNull();
   });
 

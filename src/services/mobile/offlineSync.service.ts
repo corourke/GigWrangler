@@ -406,6 +406,8 @@ export function isTransportError(error: any): boolean {
   if (error instanceof TypeError) return true;
   const status = Number(error.status ?? error.statusCode ?? 0);
   if (status >= 500 || status === 408 || status === 429) return true;
+  // A 5xx from the gateway (see gatewayFetch): the database never answered.
+  if (/^HTTP_(408|429|50[234])$/.test(String(error.code ?? ''))) return true;
   if (error.code) return false;
   return /failed to fetch|network|timeout|timed out|offline|load failed|connection|fetch/i.test(String(error.message ?? error));
 }

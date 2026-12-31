@@ -3,7 +3,7 @@ import { idbStore } from '../../utils/idb/store';
 /**
  * The phone's offline copy (gigs, packing lists, staff assignments, kits and equipment, day-of-show
  * sheets, and changes waiting to sync) belongs to one signed-in person at a time. Claimed at sign-in: cleared first if
- * someone else had it (only the cached data if no owner was recorded). Cleared again at sign-out.
+ * someone else had it (only the cached data if no owner was recorded). The cached data is cleared again at sign-out; queued changes never are.
  */
 export const OFFLINE_OWNER_KEY = 'gw.offlineOwner';
 
@@ -28,8 +28,9 @@ export async function claimOfflineStore(userId: string): Promise<void> {
   const owner = readOwner();
   if (owner === userId) return;
   if (owner) {
-    // Someone else's: none of it is this person's.
-    await idbStore.clearAll();
+    // Someone else's cached data is none of this person's. Their queued changes are not deleted: they may be real work, and
+    // they stay on the phone as "Another account" (never sent as this person) until their owner signs in again.
+    await idbStore.clearCaches();
   } else {
     // No owner recorded (the first sign-in after this update, or storage blocked): the cached data
     // goes. Queued changes stay: those that name no one were queued on this phone by the older app,
@@ -42,6 +43,7 @@ export async function claimOfflineStore(userId: string): Promise<void> {
 }
 
 export async function releaseOfflineStore(): Promise<void> {
-  await idbStore.clearAll();
+  // The cached data goes; queued changes stay, so a scan made offline survives signing out and is sent when its owner signs in.
+  await idbStore.clearCaches();
   writeOwner(null);
 }
