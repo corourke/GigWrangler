@@ -2101,7 +2101,7 @@ describe('inventoryManagement.service', () => {
       const { getKitTrackingDetail } = await import('./inventoryManagement.service');
       mockTracking([kitRow('r1', {})], []);
       const d = await getKitTrackingDetail('org-1', 'k1', false);
-      expect(Object.keys(d).sort()).toEqual(['gigId', 'gigTitle', 'location', 'status']);
+      expect(Object.keys(d).sort()).toEqual(['gigId', 'gigTitle', 'location', 'rowGigId', 'rowGigTitle', 'status']);
       expect(mockSupabase.from).toHaveBeenCalledTimes(1);
     });
   });

@@ -19,8 +19,10 @@ import { summarizeKitPacking, type KitPackingSummary } from '../../utils/packing
 async function packingAtActiveGigs(organizationId: string, tracking: Map<string, KitTrackingSummary>): Promise<Map<string, KitPackingSummary>> {
   const kitsByGig = new Map<string, string[]>();
   for (const t of tracking.values()) {
-    if (t.isContainer || !t.gigId) continue;
-    kitsByGig.set(t.gigId, [...(kitsByGig.get(t.gigId) ?? []), t.kitId]);
+    // The gig of the newest row, even a returned one: pieces still packed there are counted (one returned piece isn't the kit home).
+    const gigId = t.rowGigId ?? t.gigId;
+    if (t.isContainer || !gigId) continue;
+    kitsByGig.set(gigId, [...(kitsByGig.get(gigId) ?? []), t.kitId]);
   }
   const result = new Map<string, KitPackingSummary>();
   await Promise.all([...kitsByGig].map(async ([gigId, kitIds]) => {

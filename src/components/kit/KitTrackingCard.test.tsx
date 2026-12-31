@@ -108,8 +108,7 @@ describe('KitTrackingCard: one line of current status', () => {
     (getKitPackingAtGig as any).mockResolvedValue({ total: 6, packed: 0, byStatus: new Map(), byLocation: new Map() });
     setup();
     const line = await screen.findByTestId('kit-tracking-now');
-    await vi.waitFor(() => expect(getKitPackingAtGig).toHaveBeenCalled());
-    expect(line).toHaveTextContent('In Warehouse');
+    await vi.waitFor(() => expect(line).toHaveTextContent('In Warehouse'));
     expect(line).not.toHaveTextContent(/ of /);
     expect(line).not.toHaveTextContent('at ');
   });

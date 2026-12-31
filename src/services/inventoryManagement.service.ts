@@ -51,6 +51,9 @@ export interface KitTrackingSummary {
   location?: string | null;
   gigTitle?: string | null;
   gigId?: string | null;
+  /** The gig the newest row was scanned for, even when that row says the kit came home: its still-packed pieces are counted there. */
+  rowGigId?: string | null;
+  rowGigTitle?: string | null;
   lastScannedAt?: string | null;
 }
 
@@ -1261,6 +1264,8 @@ export async function getKitTrackingSummary(
         location: representativeRecord?.location ?? null,
         gigTitle: isReturned ? null : (rawRecord?.gig?.title ?? null),
         gigId: isReturned ? null : (representativeRecord?.gig_id ?? null),
+        rowGigId: representativeRecord?.gig_id ?? null,
+        rowGigTitle: rawRecord?.gig?.title ?? null,
         lastScannedAt: representativeRecord?.scanned_at ?? null,
       });
     }
@@ -1340,7 +1345,7 @@ export async function getInventoryConflictFlags(organizationId: string): Promise
 }
 
 /** What a kit's Tracking line shows (E4): its current status, place, and the gig it is at. */
-export interface KitTrackingDetail { status: string | null; location: string | null; gigId: string | null; gigTitle: string | null }
+export interface KitTrackingDetail { status: string | null; location: string | null; gigId: string | null; gigTitle: string | null; rowGigId: string | null; rowGigTitle: string | null }
 
 /**
  * Where a kit is now, read from the tracking rows under it (E4): a logical kit by its newest row, a case by its own. At no gig when
@@ -1364,6 +1369,8 @@ export async function getKitTrackingDetail(organizationId: string, kitId: string
       location: rep?.location ?? null,
       gigId: returned ? null : rep?.gig_id ?? null,
       gigTitle: returned ? null : (rep as any)?.gig?.title ?? null,
+      rowGigId: rep?.gig_id ?? null,
+      rowGigTitle: (rep as any)?.gig?.title ?? null,
     };
   } catch (err) {
     return handleApiError(err, 'get the kit’s tracking');
