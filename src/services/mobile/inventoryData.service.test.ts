@@ -28,7 +28,7 @@ beforeEach(() => {
 // after a scan, the screen reads the device copy (#623).
 describe('the device copy shows what is waiting to send', () => {
   it('right after a scan, a row whose change is waiting is marked pending', async () => {
-    idb.getPackingList.mockResolvedValue({ gig_id: 'g1', tracking: [scan('c1'), { ...scan('s1'), id: 'srv' }] })
+    idb.getPackingList.mockResolvedValue({ gig_id: 'g1', tracking: [scan('c1'), { ...scan('s1', { kit_id: 'k2' }), id: 'srv' }] })
     idb.getOutbox.mockResolvedValue([entry(1, 'c1')])
     const list = await readPackingListOnDevice('g1')
     expect(list.tracking.find((t: any) => t.client_id === 'c1')).toEqual(expect.objectContaining({ pending: true }))
