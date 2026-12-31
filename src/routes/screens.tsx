@@ -772,10 +772,10 @@ function InventoryRoute({ legacy = false }: { legacy?: boolean }) {
 
 /** Pending scans (#623): what has not reached the server from this phone. Read-only. */
 function PendingScansRoute() {
-  const { userRole } = useOrgScope();
+  const { userRole, organization } = useOrgScope();
   const { isMobile } = useAppShell();
   const nav = useNav();
-  const screen = <PendingScansScreen userRole={userRole} onBack={() => nav.navigate('/settings')} />;
+  const screen = <PendingScansScreen userRole={userRole} organizationId={organization?.id} onBack={() => nav.navigate('/settings')} />;
   return isMobile ? <MobileShell active="mobile-settings">{screen}</MobileShell> : <div className="mx-auto max-w-md p-4">{screen}</div>;
 }
 
