@@ -27,6 +27,10 @@ export interface OutboxItem {
 }
 
 interface GigWranglerDB extends DBSchema {
+  held_scans: {
+    key: string;
+    value: HeldScan;
+  };
   gigs: {
     key: string;
     value: any;
@@ -73,8 +77,15 @@ export interface DayOfShowFile {
   saved_at: number;
 }
 
+/** A scan held as not synced, parked outside the cached data so clearing that never loses it (#623). */
+export interface HeldScan { key: string; gig_id: string; reason: string; row: any; outbox_id?: number }
+
+/** One key per scan: its client id, else the fields that identify it. */
+export const heldKey = (row: any) =>
+  `${row.gig_id}|${row.client_id ?? `${row.kit_id ?? ''}|${row.asset_id ?? ''}|${row.status ?? ''}|${row.scanned_at ?? ''}`}`;
+
 const DB_NAME = 'gig-manager-mobile';
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 
 let dbPromise: Promise<IDBPDatabase<GigWranglerDB>>;
 
@@ -117,6 +128,10 @@ export const getDB = () => {
           // Its documents, within size limits (dayOfShowFiles.service).
           db.createObjectStore('day_of_show_files', { keyPath: 'id' }).createIndex('by-gig', 'gig_id');
         }
+        if (oldVersion < 7) {
+          // Scans held as not synced: kept apart from the cached data, which is cleared at sign-out (#623).
+          db.createObjectStore('held_scans', { keyPath: 'key' });
+        }
       },
     });
   }
@@ -149,6 +164,11 @@ export const idbStore = {
   async getPackingList(gigId: string) {
     const db = await getDB();
     return db.get('packing_lists', gigId);
+  },
+  /** Every gig's packing list kept on this phone (the Pending scans screen reads the scans held as not synced from them). */
+  async getAllPackingLists() {
+    const db = await getDB();
+    return db.getAll('packing_lists');
   },
 
   async addToOutbox(item: Omit<OutboxItem, 'id' | 'timestamp' | 'attempts' | 'failed'> & { actor_id: string }) {
@@ -237,9 +257,28 @@ export const idbStore = {
     }
     await tx.done;
   },
+  /** Scans parked at a clearing of the cached data, for a gig. */
+  async getHeldScans(gigId: string) {
+    const db = await getDB();
+    return ((await db.getAll('held_scans')) as HeldScan[]).filter((h) => h.gig_id === gigId).map(({ reason, row, outbox_id }) => ({ reason, row, ...(outbox_id != null ? { outbox_id } : {}) }));
+  },
+  async getAllHeldScans() {
+    const db = await getDB();
+    return ((await db.getAll('held_scans')) as HeldScan[]).map(({ reason, row, outbox_id }) => ({ reason, row, ...(outbox_id != null ? { outbox_id } : {}) }));
+  },
+  async removeHeldScans(rows: any[]) {
+    const db = await getDB();
+    for (const row of rows) await db.delete('held_scans', heldKey(row));
+  },
   /** The cached data (not the queued changes), for a sign-in when no owner was recorded. */
   async clearCaches() {
     const db = await getDB();
+    // A scan made here that nothing is waiting to send is real data: park it before the cached lists go (never deleted automatically).
+    const orphans: HeldScan[] = ((await db.getAll('packing_lists')) as any[])
+      .flatMap((l) => (l?.unsent ?? []) as any[])
+      .filter((u) => u?.reason === 'orphan' && u.row)
+      .map((u) => ({ key: heldKey(u.row), gig_id: u.row.gig_id, reason: 'orphan', row: u.row }));
+    for (const held of orphans) await db.put('held_scans', held);
     const stores = ['gigs', 'packing_lists', 'staff_assignments', 'org_index', 'day_of_show', 'day_of_show_files'] as const;
     const tx = db.transaction([...stores], 'readwrite');
     await Promise.all([...stores.map((s) => tx.objectStore(s).clear()), tx.done]);

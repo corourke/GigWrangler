@@ -904,4 +904,33 @@ describe('inventoryTrackingService', () => {
       expect(inventoryTrackingService.lotHomeNow(cached(), 'lot-1', 'gig-1')).toBeNull()
     })
   })
+
+  // #623: a cached row and its queued change must be linkable, so the phone can tell a scan that is waiting from one that is lost.
+  describe('the scan\'s id', () => {
+    it('a scan is cached and queued under one client id', async () => {
+      vi.mocked(idbStore.getPackingList).mockResolvedValue({ gig_id: 'gig-1', kits: [{ kit: { id: 'kit-1', is_container: false, assets: [{ asset_id: 'asset-1' }] } }], tracking: [] })
+      await inventoryTrackingService.submitScan({ gigId: 'gig-1', kitId: 'kit-1', assetId: 'asset-1', status: 'Checked Out', organizationId: 'org-1', scannedBy: 'user-1' })
+      const cached = (vi.mocked(idbStore.putPackingList).mock.calls[0][1] as any).tracking[0]
+      const queued = vi.mocked(offlineSyncService.queueTrackingUpdate).mock.calls[0][0] as any
+      expect(cached.client_id).toEqual(expect.any(String))
+      expect(queued.client_id).toBe(cached.client_id)
+    })
+
+    it('every row of a kit scan has its own id', async () => {
+      vi.mocked(idbStore.getPackingList).mockResolvedValue({ gig_id: 'gig-1', kits: [{ kit: { id: 'kit-1', is_container: false, assets: [{ asset_id: 'asset-1' }, { asset_id: 'asset-2' }] } }], tracking: [] })
+      await inventoryTrackingService.submitScan({ gigId: 'gig-1', kitId: 'kit-1', status: 'Checked Out', organizationId: 'org-1', scannedBy: 'user-1' })
+      const ids = vi.mocked(offlineSyncService.queueTrackingUpdate).mock.calls.map((c) => (c[0] as any).client_id)
+      expect(ids.length).toBeGreaterThan(1)
+      expect(new Set(ids).size).toBe(ids.length)
+    })
+
+    it('a note is cached and queued under one client id too', async () => {
+      vi.mocked(idbStore.getPackingList).mockResolvedValue({ gig_id: 'gig-1', kits: [], tracking: [] })
+      await inventoryTrackingService.saveNote({ gigId: 'gig-1', kitId: 'kit-1', assetId: 'asset-1', organizationId: 'org-1', scannedBy: 'user-1', notes: 'x' } as any)
+      const cached = (vi.mocked(idbStore.putPackingList).mock.calls[0][1] as any).tracking[0]
+      const queued = vi.mocked(offlineSyncService.queueTrackingUpdate).mock.calls[0][0] as any
+      expect(cached.client_id).toEqual(expect.any(String))
+      expect(queued.client_id).toBe(cached.client_id)
+    })
+  })
 })

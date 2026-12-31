@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Card, CardContent } from '../ui/card';
-import { Barcode, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench } from 'lucide-react';
+import { Barcode, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench, Cloud } from 'lucide-react';
 import { RETURNED_STATUS, SCANNING_MODES } from '../../config/inventoryWorkflow';
 import { inventoryTrackingService } from '../../services/mobile/inventoryTracking.service';
 import { MobileBarcodeScanner } from './MobileBarcodeScanner';
@@ -21,7 +21,16 @@ import { useIsOffline } from './useIsOffline';
 import { type MobileInventoryModeProps, getLatestTrackingRecordForItem, getDisplayedTrackingRecord, isKitFullyScanned, type AnySlot } from './inventory/inventoryModel';
 
 /** Inventory Mode: scan a gig's packing list in or out (state and actions: useInventoryScreen). */
-export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps) {
+/** A very small cloud: this scan is counted but has not reached the server yet (#623). */
+function WaitingMarker() {
+  return (
+    <span role="img" aria-label="Waiting to send" title="Waiting to send" className="inline-flex w-3 h-3 items-center justify-center text-muted-foreground/70">
+      <Cloud className="w-3 h-3" aria-hidden />
+    </span>
+  );
+}
+
+export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInventoryModeProps) {
   const screen = useInventoryScreen(gigId);
   const isOffline = useIsOffline();
   const {
@@ -69,6 +78,10 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
 
   // Problems with a line (#598): on Unload, in a mode the person turns on from the header.
   const problemsOn = problemsMode && canReportProblems && selectedMode.resultingStatus === RETURNED_STATUS;
+
+  // Scans made on this phone: counted while waiting to send; the ones that won't go by themselves are held apart (#623).
+  const waitingCount = (packingList?.tracking || []).filter((r: any) => r.pending).length;
+  const unsentCount = (packingList?.unsent || []).length;
 
   const stats = useMemo(
     () => inventoryTrackingService.getScanProgress(packingList, selectedMode.resultingStatus),
@@ -218,6 +231,13 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                 <span>{loadingFirst ? 'Loading…' : `${stats.done} / ${plural(stats.total, 'piece')}`}</span>
                 {isOffline && <OfflineBadge />}
               </div>
+              {(waitingCount > 0 || unsentCount > 0) && (
+                <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                  {waitingCount > 0 && <span className="text-muted-foreground">{`${waitingCount} waiting to send`}</span>}
+                  {unsentCount > 0 && <span className="font-medium text-red-700">{`${unsentCount} couldn't send`}</span>}
+                  {onOpenPending && <button type="button" className="font-semibold text-sky-700 underline" onClick={onOpenPending}>Review</button>}
+                </div>
+              )}
             </div>
             <button
               className="flex items-center gap-2 px-4 h-11 rounded-full text-sm font-medium shadow-lg active:scale-95 transition-transform"
@@ -422,6 +442,7 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                             <div className="flex items-center gap-2 mt-1 flex-wrap">
                               <Badge variant="outline" className="text-[10px] py-0 h-4 px-1.5 font-normal">Kit</Badge>
                               <TrackingStatusBadge status={kitTracking?.status} />
+                              {(kitTracking as any)?.pending && <WaitingMarker />}
                               {hasNoTag ? (
                                 <Badge variant="destructive" className="text-[10px] py-0 h-4 px-1.5 font-normal gap-1">
                                   <AlertTriangle className="w-3 h-3" />
@@ -512,6 +533,7 @@ export default function MobileInventoryMode({ gigId }: MobileInventoryModeProps)
                                     {isLotLine && piecesHere > 0 && piecesHere < line ? `${piecesHere} / ${line}` : `Qty: ${line}`}
                                   </span>
                                   <TrackingStatusBadge status={writtenOff ? 'Missing' : assetTracking?.status} />
+                                  {(assetTracking as any)?.pending && <WaitingMarker />}
                                   {asset?.status === 'Maintenance' ? (
                                     <Badge variant="outline" className="text-[10px] py-0 h-4 px-1.5 font-normal border-orange-200 bg-orange-50 text-orange-700 gap-1">
                                       <Wrench className="w-3 h-3" />

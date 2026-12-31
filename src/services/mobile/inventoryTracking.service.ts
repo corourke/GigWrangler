@@ -22,6 +22,10 @@ type TrackingRecord = {
   location?: string | null;
   /** How many of the unit or lot are there as of this row (#185: state, not a delta). */
   quantity?: number;
+  /** The scan's own id, on the cached row and the queued change, so the two can be matched (#623). */
+  client_id?: string | null;
+  /** Made on this phone and still waiting to send. */
+  pending?: boolean;
   created_at?: string;
   scanned_by_user?: {
     id: string;
@@ -699,6 +703,7 @@ export const inventoryTrackingService = {
       notes: getLatestTrackingRecord(tracking, targetKitId, targetAssetId ?? undefined)?.notes || null,
       location: location ?? null,
       quantity: Math.max(1, Math.floor(n) || 1),
+      client_id: crypto.randomUUID(),
     });
 
     // Scanning a specific asset directly never cascades. Scanning a kit's
@@ -749,6 +754,7 @@ export const inventoryTrackingService = {
       scanned_at: new Date().toISOString(),
       scanned_by: scannedBy,
       notes: normalizeNotes(params.notes),
+      client_id: crypto.randomUUID(),
     };
     if (packingList) await idbStore.putPackingList(gigId, appendTrackingEntries(packingList, [record]));
     await offlineSyncService.queueTrackingUpdate(record, 'INVENTORY_SCAN');

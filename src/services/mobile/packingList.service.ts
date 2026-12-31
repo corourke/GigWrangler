@@ -3,6 +3,17 @@ import { idbStore } from '../../utils/idb/store';
 import { ITEM_EMBED, isRetired, recordKind, withItemFields } from '../../utils/equipmentItems';
 import { compareNewestFirst, piecesHome, placementOf, type TrackingRow } from '../../utils/locations';
 import { LOOSE_ITEMS_CARD } from '../../utils/gigLooseKits';
+import { reconcileLocalRows } from './localRows';
+
+/** Who is signed in, or none (offline with no session, or a client that can't say). */
+async function currentUserId(): Promise<string | null> {
+  try {
+    const { data } = await (getSupabase() as any).auth.getSession();
+    return data?.session?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** Tracking rows per request: PostgREST's default most. */
 const PLACEMENT_PAGE = 1000;
@@ -336,17 +347,16 @@ export const packingListService = {
       .single();
 
     const cached = await idbStore.getPackingList(gigId);
-    const localOnlyTracking = (cached?.tracking || []).filter((record: any) => !record.id);
-
-    const serverIds = new Set((enrichedTracking || []).map((record: any) => {
-      return `${record.kit_id}|${record.asset_id ?? ''}|${record.scanned_at}|${record.status}`;
-    }));
-    const unsyncedLocal = localOnlyTracking.filter((record: any) => {
-      const key = `${record.kit_id}|${record.asset_id ?? ''}|${record.scanned_at}|${record.status}`;
-      return !serverIds.has(key);
-    });
-
-    const mergedTracking = [...unsyncedLocal, ...enrichedTracking].sort(
+    // A row made on this phone that the server doesn't have is the gig's status only while its change is waiting to send (#623);
+    // otherwise it is held apart, never deleted.
+    const outbox = ((await idbStore.getOutbox()) || []) as any[];
+    const { tracking: reconciled, unsent } = reconcileLocalRows(
+      [...(cached?.tracking || []).filter((r: any) => !r.id), ...enrichedTracking] as any[],
+      outbox,
+      await currentUserId(),
+      [...(cached?.unsent || []), ...(await idbStore.getHeldScans(gigId))],
+    );
+    const mergedTracking = reconciled.sort(
       (left: any, right: any) => new Date(right.scanned_at).getTime() - new Date(left.scanned_at).getTime()
     );
 
@@ -380,10 +390,15 @@ export const packingListService = {
       last_records: lastRecords,
       extra_assets: extraAssets,
       tracking: mergedTracking,
+      // Scans made here that are not on the server and not waiting to go (failed, orphaned, another account's): held for review.
+      unsent,
       last_synced: Date.now()
     };
 
     await idbStore.putPackingList(gigId, packingListData);
+    // Parked scans are in the saved list's held rows now.
+    const parked = await idbStore.getHeldScans(gigId);
+    if (parked.length) await idbStore.removeHeldScans(parked.map((h: any) => h.row));
     return packingListData;
   },
 

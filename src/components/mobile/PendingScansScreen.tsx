@@ -5,7 +5,7 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { offlineSyncService, OUTBOX_CHANGED_EVENT, OUTBOX_SYNCED_EVENT, type ChangeState, type ChangeView } from '../../services/mobile/offlineSync.service';
 import { buildDiagnostic } from '../../services/mobile/outboxDiagnostic';
-import { idbStore } from '../../utils/idb/store';
+import { heldKey, idbStore } from '../../utils/idb/store';
 import { plural } from '../../utils/plural';
 import type { UserRole } from '../../utils/supabase/types';
 
@@ -74,6 +74,7 @@ const ago = (ms: number) => {
 export default function PendingScansScreen({ userRole, onBack }: Props) {
   const [view, setView] = useState<{ me: string | null; changes: ChangeView[] } | null>(null);
   const [labels, setLabels] = useState<Map<number, Labels>>(new Map());
+  const [heldRows, setHeldRows] = useState<{ reason: string; row: any; what: string; gig: string | null }[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -84,6 +85,17 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
         try { lists.set(gigId, await idbStore.getPackingList(gigId)); } catch { /* names are a courtesy */ }
       }
       setLabels(new Map(next.changes.map((c) => [c.item.id as number, labelsFor(c, lists)])));
+      // Scans held as not synced: on the phone, but not on the server and no change waiting to send them (read-only here).
+      const all = (await idbStore.getAllPackingLists?.()) ?? [];
+      // Scans parked when the cached data was cleared (sign-out) belong here too, until their gig's list is fetched again.
+      const inLists = new Set(all.flatMap((l: any) => (l?.unsent ?? []).map((u: any) => heldKey(u.row))));
+      const parked = ((await idbStore.getAllHeldScans?.()) ?? []).filter((u: any) => !inLists.has(heldKey(u.row)));
+      const sources = [...all, ...(parked.length ? [{ unsent: parked }] : [])];
+      setHeldRows(sources.flatMap((l: any) => (l?.unsent ?? []).map((u: any) => {
+        const asChange = { item: { type: 'INVENTORY_SCAN', payload: { ...u.row, gig_id: u.row.gig_id } }, state: 'failed' } as unknown as ChangeView;
+        const lab = labelsFor(asChange, new Map([[u.row.gig_id, l]]));
+        return { reason: u.reason, row: u.row, what: lab.what, gig: lab.gig };
+      })));
     } catch (error) {
       console.error('Could not read the pending changes:', error);
       setView({ me: null, changes: [] });
@@ -102,6 +114,7 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
 
   const isAdmin = userRole === 'Admin';
   const shown = (view?.changes ?? []).filter((c) => isAdmin || c.state !== 'other-account');
+  const held = heldRows;
 
   const copy = async () => {
     const text = buildDiagnostic(shown, { now: Date.now(), online: typeof navigator === 'undefined' ? true : navigator.onLine, signedIn: !!view?.me });
@@ -129,7 +142,7 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
         </Button>
       )}
 
-      {view && shown.length === 0 ? (
+      {view && shown.length === 0 && held.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing is waiting to send.</p>
       ) : (
         <ul className="space-y-2">
@@ -155,6 +168,32 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
             );
           })}
         </ul>
+      )}
+
+      {held.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold">Not synced</h2>
+          <p className="text-xs text-muted-foreground">Scans on this phone that the server does not have and that nothing is waiting to send. They are not counted as done, and nothing has been deleted.</p>
+          <ul className="space-y-2">
+            {held.map((h, i) => (
+              <li key={`${h.row.client_id ?? i}`} className="rounded-lg border p-3 text-sm space-y-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{h.what}</p>
+                    {h.gig && <p className="text-xs text-muted-foreground truncate">{h.gig}</p>}
+                  </div>
+                  <Badge variant="outline" className={`shrink-0 text-[10px] ${STATE_STYLE.failed}`}>Not synced</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {[h.row.status, h.row.quantity > 1 ? `× ${h.row.quantity}` : null, ago(Date.now() - Date.parse(h.row.scanned_at))].filter(Boolean).join(' · ')}
+                </p>
+                <p className="text-xs text-red-700">
+                  {h.reason === 'failed' ? 'Gave up sending this scan.' : h.reason === 'other-account' ? "Another account's scan." : 'No change is waiting to send this scan: it never reached the server.'}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

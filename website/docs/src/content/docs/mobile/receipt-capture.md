@@ -60,7 +60,7 @@ When the phone is back online, or you open the sheet while online, kept receipts
 
 A phone can keep up to 20 receipts (50 MB) for you. Past that you see "This phone is holding 20 receipts to send. Connect to send them before adding more."
 
-Signing out deletes any receipts still waiting on the phone. They aren't sent.
+Signing out doesn't delete receipts still waiting on the phone: they stay there and are sent when you sign in again. If someone else signs in on the phone meanwhile, your receipts are never sent or deleted as theirs. An Admin can see them under [Pending scans](/mobile/field-inventory/#when-scans-dont-send) as **Another account**.
 
 ## Related
 

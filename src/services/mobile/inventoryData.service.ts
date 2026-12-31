@@ -6,6 +6,24 @@ import { idbStore } from '../../utils/idb/store';
 import { packingListService } from './packingList.service';
 import { orgIndexService, type OrgIndex } from './orgIndex.service';
 import { getOrganizationMembers } from '../organization.service';
+import { currentUserId } from './offlineSync.service';
+import { reconcileLocalRows } from './localRows';
+
+/**
+ * The device copy as the screen should see it: each scan made here that the server doesn't have is checked against the outbox, so
+ * one whose change is waiting is marked pending (a small cloud, counted as waiting) and one that gave up, or belongs to another
+ * account, is held as not synced. Done on every read of the device copy, not only after a fetch (#623).
+ */
+async function withWaitingMarks(list: any): Promise<any> {
+  if (!list) return list;
+  try {
+    const outbox = ((await idbStore.getOutbox()) || []) as any[];
+    const { tracking, unsent } = reconcileLocalRows(list.tracking || [], outbox, await currentUserId(), list.unsent || []);
+    return { ...list, tracking, unsent };
+  } catch {
+    return list;
+  }
+}
 
 /**
  * The gig's packing list: any device copy goes to `onCached` at once; online, the fresh one is
@@ -13,14 +31,14 @@ import { getOrganizationMembers } from '../organization.service';
  */
 export async function loadGigPackingList(gigId: string, onCached: (cached: any) => void): Promise<any> {
   const cached = await idbStore.getPackingList(gigId);
-  if (cached) onCached(cached);
-  if (!navigator.onLine) return cached ?? null;
+  if (cached) onCached(await withWaitingMarks(cached));
+  if (!navigator.onLine) return cached ? withWaitingMarks(cached) : null;
   return packingListService.fetchGigPackingList(gigId);
 }
 
 /** The packing list as it stands on the device (after a scan written there). */
 export async function readPackingListOnDevice(gigId: string): Promise<any> {
-  return idbStore.getPackingList(gigId);
+  return withWaitingMarks(await idbStore.getPackingList(gigId));
 }
 
 /** The gig's title from the device: its cached gig, else its cached packing list. */

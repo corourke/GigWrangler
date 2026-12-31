@@ -118,6 +118,8 @@ describe('MobileInventoryMode: after a scan', () => {
       vi.mocked(idbStore.getPackingList).mockResolvedValue(list('g1', 'Cached Title', 'Cached Case g1', [
         { gig_id: 'g1', kit_id: 'kit-g1', asset_id: null, status: 'Checked Out', scanned_at: '2030-01-01T00:00:00Z', scanned_by: 'user-1' },
       ]) as any)
+      // A scan on the device is also a change waiting in the outbox.
+      vi.mocked(idbStore.getOutbox).mockResolvedValue([{ id: 1, type: 'INVENTORY_SCAN', timestamp: 1, attempts: 0, payload: { gig_id: 'g1', kit_id: 'kit-g1', asset_id: null, status: 'Checked Out', scanned_at: '2030-01-01T00:00:00Z' } }] as any)
       return undefined as any
     })
     render(<MobileInventoryMode gigId="g1" onSelectGig={vi.fn()} />)

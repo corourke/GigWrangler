@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+import { reconcileLocalRows } from './localRows'
+
+const server = (id: string, over: Record<string, unknown> = {}) => ({ id, gig_id: 'g1', kit_id: 'k1', asset_id: null, status: 'Checked Out', scanned_at: '2026-12-01T10:00:00Z', scanned_by: 'u1', ...over })
+const local = (client_id: string, over: Record<string, unknown> = {}) => ({ gig_id: 'g1', kit_id: 'k1', asset_id: 'a1', status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z', scanned_by: 'u1', client_id, ...over })
+const entry = (id: number, client_id: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, type: 'INVENTORY_SCAN', timestamp: 1, attempts: 0, actor_id: 'u1',
+  payload: { gig_id: 'g1', kit_id: 'k1', asset_id: 'a1', status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z', client_id }, ...over,
+}) as any
+
+describe('reconcileLocalRows: which rows without a server id are real, waiting scans', () => {
+  it('keeps server rows as they are', () => {
+    const rows = [server('s1')]
+    expect(reconcileLocalRows(rows as any, [])).toEqual({ tracking: rows, unsent: [] })
+  })
+
+  it('a local row whose change is waiting stays, marked pending', () => {
+    const r = reconcileLocalRows([local('c1'), server('s1')] as any, [entry(1, 'c1')])
+    expect(r.tracking.map((t: any) => [t.id ?? 'local', !!t.pending])).toEqual([['local', true], ['s1', false]])
+    expect(r.unsent).toEqual([])
+  })
+
+  it('a local row whose change failed leaves the status and is held as not synced', () => {
+    const r = reconcileLocalRows([local('c1')] as any, [entry(1, 'c1', { failed: true, attempts: 5, last_error: '23514: x' })])
+    expect(r.tracking).toEqual([])
+    expect(r.unsent).toEqual([expect.objectContaining({ reason: 'failed', outbox_id: 1, row: expect.objectContaining({ client_id: 'c1' }) })])
+  })
+
+  it('a local row with no change at all (an orphan) is held, never deleted, and never the status', () => {
+    const r = reconcileLocalRows([local('c9'), server('s1')] as any, [entry(2, 'other')])
+    expect(r.tracking.map((t: any) => t.id)).toEqual(['s1'])
+    expect(r.unsent).toEqual([expect.objectContaining({ reason: 'orphan', row: expect.objectContaining({ client_id: 'c9' }) })])
+    expect(r.unsent[0].outbox_id).toBeUndefined()
+  })
+
+  it('a row whose change belongs to another account is held, not the status', () => {
+    const r = reconcileLocalRows([local('c1')] as any, [entry(1, 'c1', { actor_id: 'u2' })], 'u1')
+    expect(r.tracking).toEqual([])
+    expect(r.unsent[0]).toMatchObject({ reason: 'other-account', outbox_id: 1 })
+  })
+
+  it('a row cached before scans carried an id is matched to its change by gig, kit, record, time and status', () => {
+    const old = { gig_id: 'g1', kit_id: 'k1', asset_id: 'a1', status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z', scanned_by: 'u1' }
+    const r = reconcileLocalRows([old] as any, [entry(1, undefined)])
+    expect(r.tracking).toHaveLength(1)
+    expect((r.tracking[0] as any).pending).toBe(true)
+    expect(reconcileLocalRows([old] as any, []).unsent).toHaveLength(1)
+  })
+
+  it('a local row already on the server (same client id) is dropped as a duplicate', () => {
+    const r = reconcileLocalRows([local('c1'), server('s2', { client_id: 'c1', asset_id: 'a1' })] as any, [])
+    expect(r.tracking.map((t: any) => t.id)).toEqual(['s2'])
+    expect(r.unsent).toEqual([])
+  })
+
+  it('a change for another gig does not claim the row', () => {
+    const r = reconcileLocalRows([local('c1')] as any, [entry(1, 'c1', { payload: { gig_id: 'g2', client_id: 'c1' } })])
+    expect(r.unsent).toHaveLength(1)
+  })
+})
