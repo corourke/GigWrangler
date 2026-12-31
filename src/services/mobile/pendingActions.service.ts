@@ -1,4 +1,5 @@
 import { idbStore, type OutboxItem } from '../../utils/idb/store';
+import { heldKey } from '../../utils/heldKey';
 import { offlineSyncService } from './offlineSync.service';
 import type { UnsentRow } from './localRows';
 import type { UserRole } from '../../utils/supabase/types';
@@ -55,7 +56,7 @@ export async function retryUnsent(gigId: string, held: UnsentRow, change?: Outbo
   if (list) {
     await idbStore.putPackingList(gigId, {
       ...list,
-      unsent: (list.unsent || []).filter((u: UnsentRow) => u.row.client_id !== held.row.client_id),
+      unsent: (list.unsent || []).filter((u: UnsentRow) => heldKey(u.row) !== heldKey(held.row)),
       tracking: [{ ...held.row, pending: true }, ...(list.tracking || [])],
     });
   }
@@ -69,5 +70,5 @@ export async function discardUnsent(gigId: string, held: UnsentRow): Promise<voi
   await idbStore.removeHeldScans([held.row]);
   const list = await idbStore.getPackingList(gigId);
   if (!list) return;
-  await idbStore.putPackingList(gigId, { ...list, unsent: (list.unsent || []).filter((u: UnsentRow) => u.row.client_id !== held.row.client_id) });
+  await idbStore.putPackingList(gigId, { ...list, unsent: (list.unsent || []).filter((u: UnsentRow) => heldKey(u.row) !== heldKey(held.row)) });
 }

@@ -211,7 +211,7 @@ export default function PendingScansScreen({ userRole, organizationId, onBack }:
           <p className="text-xs text-muted-foreground">Scans on this phone that the server does not have and that nothing is waiting to send. They are not counted as done, and nothing has been deleted.</p>
           <ul className="space-y-2">
             {held.map((h, i) => (
-              <li key={`${h.row.client_id ?? i}`} className="rounded-lg border p-3 text-sm space-y-1">
+              <li key={`${heldKey(h.row)}|${i}`} className="rounded-lg border p-3 text-sm space-y-1">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-medium truncate">{h.what}</p>

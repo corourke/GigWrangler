@@ -1,3 +1,4 @@
+import { heldKey } from '../../utils/heldKey';
 import type { OutboxItem } from '../../utils/idb/store';
 
 type Row = {
@@ -48,7 +49,7 @@ export function reconcileLocalRows(
   for (const h of held) {
     const r = h.row;
     if ((r.client_id && serverClientIds.has(r.client_id)) || serverKeys.has(keyOf(r))) continue;
-    if (!unsent.some((u) => u.row.client_id && u.row.client_id === r.client_id) && !kept.some((k) => k.client_id && k.client_id === r.client_id)) unsent.push(h);
+    if (!unsent.some((u) => heldKey(u.row) === heldKey(r)) && !kept.some((k) => heldKey(k) === heldKey(r))) unsent.push(h);
   }
   return { tracking: kept, unsent };
 }

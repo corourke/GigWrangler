@@ -1,4 +1,5 @@
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
+import { heldKey } from '../heldKey';
 
 export interface OutboxItem {
   id?: number;
@@ -80,9 +81,7 @@ export interface DayOfShowFile {
 /** A scan held as not synced, parked outside the cached data so clearing that never loses it (#623). */
 export interface HeldScan { key: string; gig_id: string; reason: string; row: any; outbox_id?: number }
 
-/** One key per scan: its client id, else the fields that identify it. */
-export const heldKey = (row: any) =>
-  `${row.gig_id}|${row.client_id ?? `${row.kit_id ?? ''}|${row.asset_id ?? ''}|${row.status ?? ''}|${row.scanned_at ?? ''}`}`;
+export { heldKey };
 
 const DB_NAME = 'gig-manager-mobile';
 const DB_VERSION = 7;
