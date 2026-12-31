@@ -388,7 +388,7 @@ let running: Promise<void> | null = null;
 /** After this many failed tries a change stops retrying and counts as one that couldn't sync. */
 export const MAX_SYNC_ATTEMPTS = 5;
 
-async function currentUserId(): Promise<string | null> {
+export async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data?.session?.user?.id ?? null;
 }
