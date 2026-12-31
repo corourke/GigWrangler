@@ -4,6 +4,8 @@ import { ACCOUNT_SETUP_REQUIRED_EVENT } from '../utils/api-error-utils';
 import type { User, Organization, OrganizationMembership } from '../utils/supabase/types';
 import { getCompleteUserData, createUserProfile } from '../services/user.service';
 import { convertPendingToActive } from '../services/organization.service';
+import { isTransportError } from '../services/mobile/offlineSync.service';
+import { readCachedAccount, saveCachedAccount } from '../services/cachedAccount';
 import { signOutDevice } from '../utils/supabase/signOutDevice';
 import { claimOfflineStore, releaseOfflineStore } from '../services/mobile/offlineOwner';
 import { claimQueryCache, releaseQueryCache } from '../lib/queryCacheOwner';
@@ -106,17 +108,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Fetch complete user data in one single secure RPC call
         if (import.meta.env.DEV) console.log('[TRACE] AuthContext: Fetching complete user data...');
         let completeUserData: Awaited<ReturnType<typeof getCompleteUserData>>;
+        let fromSaved = false;
         try {
           completeUserData = await getCompleteUserData(session.user.id);
         } catch (loadError: any) {
           // A failed request is not a new user (#94): keep whatever is loaded,
           // don't create a profile, and let RequireAuth offer a retry.
           if (import.meta.env.DEV) console.error('[TRACE] AuthContext: Could not load user data:', loadError);
-          setProfileLoadError(loadError?.message || 'Could not load your account');
-          return;
+          // The server couldn't be reached: the last saved account for this same person opens the screens (#634).
+          const saved = isTransportError(loadError) ? readCachedAccount(session.user.id) : null;
+          if (!saved) {
+            setProfileLoadError(loadError?.message || 'Could not load your account');
+            return;
+          }
+          completeUserData = saved;
+          fromSaved = true;
         }
         setProfileLoadError(null);
         const { profile, organizations: orgs } = completeUserData;
+        if (!fromSaved) saveCachedAccount(session.user.id, profile, orgs);
         
         if (import.meta.env.DEV) console.log('[TRACE] AuthContext: Complete user data fetch finished', { 
           hasProfile: !!profile, 
