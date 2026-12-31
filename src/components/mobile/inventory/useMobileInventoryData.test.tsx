@@ -71,6 +71,17 @@ describe('useMobileInventoryData', () => {
     expect(data.loadGigPackingList).toHaveBeenCalledTimes(1)
   })
 
+  it('re-reads the device copy when a background send finishes, so "waiting to send" clears without leaving the screen', async () => {
+    const { result } = renderHook(() => useMobileInventoryData('g1', 'org-1'), { wrapper })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    data.readPackingListOnDevice.mockClear()
+    data.readPackingListOnDevice.mockResolvedValue({ gig_title: 'Sent', kits: [], tracking: [] })
+    await act(async () => { window.dispatchEvent(new Event('gigwrangler:outbox-synced')) })
+    await waitFor(() => expect(data.readPackingListOnDevice).toHaveBeenCalledWith('g1'))
+    await waitFor(() => expect(result.current.packingList?.gig_title).toBe('Sent'))
+    expect(data.loadGigPackingList).toHaveBeenCalledTimes(1)
+  })
+
   it('reloadPackingList loads it again and resolves when done', async () => {
     const { result } = renderHook(() => useMobileInventoryData('g1', 'org-1'), { wrapper })
     await waitFor(() => expect(result.current.loading).toBe(false))
