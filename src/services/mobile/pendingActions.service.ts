@@ -51,13 +51,16 @@ export async function retryUnsent(gigId: string, held: UnsentRow, change?: Outbo
   }
   const list = await idbStore.getPackingList(gigId);
   const { pending: _pending, ...payload } = held.row as any;
+  // One id for the scan, on the queued change and on the local copy, so the server's row (which carries it) matches the copy and
+  // the scan is never listed again or sent twice under another id.
+  const stamped = { ...payload, client_id: payload.client_id ?? crypto.randomUUID() };
   // Queue first: if it can't be queued the scan stays where it is, held.
-  await offlineSyncService.queueTrackingUpdate(payload, 'INVENTORY_SCAN');
+  await offlineSyncService.queueTrackingUpdate(stamped, 'INVENTORY_SCAN');
   if (list) {
     await idbStore.putPackingList(gigId, {
       ...list,
       unsent: (list.unsent || []).filter((u: UnsentRow) => heldKey(u.row) !== heldKey(held.row)),
-      tracking: [{ ...held.row, pending: true }, ...(list.tracking || [])],
+      tracking: [{ ...held.row, client_id: stamped.client_id, pending: true }, ...(list.tracking || [])],
     });
   }
   await idbStore.removeHeldScans([held.row]);

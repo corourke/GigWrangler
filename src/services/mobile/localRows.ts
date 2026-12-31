@@ -1,4 +1,4 @@
-import { heldKey } from '../../utils/heldKey';
+import { heldKey, scanInstant } from '../../utils/heldKey';
 import type { OutboxItem } from '../../utils/idb/store';
 
 type Row = {
@@ -11,7 +11,7 @@ export type UnsentReason = 'failed' | 'orphan' | 'other-account';
 export interface UnsentRow { reason: UnsentReason; row: Row; outbox_id?: number }
 
 const keyOf = (r: { kit_id?: string | null; asset_id?: string | null; scanned_at?: string; status?: string }) =>
-  `${r.kit_id ?? ''}|${r.asset_id ?? ''}|${r.scanned_at}|${r.status}`;
+  `${r.kit_id ?? ''}|${r.asset_id ?? ''}|${scanInstant(r.scanned_at)}|${r.status}`;
 
 const actorOf = (item: OutboxItem): string | null => item.actor_id ?? item.payload?.scanned_by ?? item.payload?.assigned_by ?? null;
 

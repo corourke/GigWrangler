@@ -1,5 +1,5 @@
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
-import { heldKey } from '../heldKey';
+import { heldKey, legacyHeldKey } from '../heldKey';
 
 export interface OutboxItem {
   id?: number;
@@ -267,7 +267,10 @@ export const idbStore = {
   },
   async removeHeldScans(rows: any[]) {
     const db = await getDB();
-    for (const row of rows) await db.delete('held_scans', heldKey(row));
+    for (const row of rows) {
+      await db.delete('held_scans', heldKey(row));
+      await db.delete('held_scans', legacyHeldKey(row));
+    }
   },
   /** The cached data (not the queued changes), for a sign-in when no owner was recorded. */
   async clearCaches() {
