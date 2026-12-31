@@ -169,6 +169,28 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
       expect(screen.getByText('Road Case (whole box)')).toBeInTheDocument()
     })
 
+    it('a long label wraps to two lines (the tag, count and box at its end stay readable) with the full text in a title', async () => {
+      idb.getPackingList.mockResolvedValue(boxList)
+      sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [scan(1, 'waiting', {}, { asset_id: 'lot-1', quantity: 10 })] })
+      render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+      const label = await screen.findByText("20' XLR ×10 · in Road Case")
+      expect(label.className).toContain('line-clamp-2')
+      expect(label.className).not.toContain('truncate')
+      expect(label).toHaveAttribute('title', "20' XLR ×10 · in Road Case")
+    })
+
+    it('a held scan\'s label wraps the same way', async () => {
+      const held = { reason: 'orphan', row: { gig_id: 'g1', kit_id: 'kit-case', asset_id: 'lot-1', status: 'Checked Out', quantity: 10, scanned_at: '2026-12-01T10:00:00Z', client_id: 'c5' } }
+      const l = { ...boxList, unsent: [held] }
+      idb.getPackingList.mockResolvedValue(l)
+      idb.getAllPackingLists.mockResolvedValue([l])
+      sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [] })
+      render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+      const label = await screen.findByText("20' XLR ×10 · in Road Case")
+      expect(label.className).toContain('line-clamp-2')
+      expect(label).toHaveAttribute('title', "20' XLR ×10 · in Road Case")
+    })
+
     it('still gives the gig, the status and how long ago on each entry', async () => {
       idb.getPackingList.mockResolvedValue(boxList)
       sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [scan(1, 'waiting', {}, { asset_id: 'lot-1', quantity: 10 })] })
