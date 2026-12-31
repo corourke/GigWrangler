@@ -22,7 +22,7 @@ interface Props {
 }
 
 const where = (status: string | null, location: string | null) =>
-  status ? `${status}${location ? ` @ ${location}` : ''}` : 'Not tracked';
+  status ? `${status}${location ? ` @ ${location}` : ''}` : 'Not scanned';
 
 /** What a line is called in the list: "4 of 10 XLR Cable", "Amp (#A-1)". */
 const lineName = (l: EquipmentLine) =>

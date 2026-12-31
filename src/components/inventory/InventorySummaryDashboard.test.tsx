@@ -143,6 +143,15 @@ describe('InventorySummaryDashboard', () => {
     expect(onTrack).toHaveBeenCalledWith(mockGig.id);
   });
 
+  it('a gig line with no row yet says Not scanned, not Not tracked', async () => {
+    const noRows = { ...mockGig, kit_assignments: [{ ...mockGig.kit_assignments[0], tracking_records: [] }] };
+    (getActiveGigsWithTracking as any).mockResolvedValue([noRows]);
+    render(<InventorySummaryDashboard organizationId="org-1" userId="user-1" userRole="Admin" />);
+    await waitFor(() => expect(screen.getByText('Summer Festival')).toBeInTheDocument());
+    expect(screen.getAllByText('Not scanned').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Not tracked')).not.toBeInTheDocument();
+  });
+
   it('renders gig title after loading', async () => {
     render(
       <InventorySummaryDashboard
