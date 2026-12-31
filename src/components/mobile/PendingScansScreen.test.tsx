@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, within, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import PendingScansScreen from './PendingScansScreen'
+import type { ChangeView } from '../../services/mobile/offlineSync.service'
+
+const sync = vi.hoisted(() => ({
+  reviewChanges: vi.fn(),
+  processOutbox: vi.fn(),
+  queueTrackingUpdate: vi.fn(),
+  sendOutbox: vi.fn(),
+}))
+vi.mock('../../services/mobile/offlineSync.service', () => ({ offlineSyncService: sync }))
+const idb = vi.hoisted(() => ({
+  getPackingList: vi.fn(),
+  removeFromOutbox: vi.fn(),
+  updateOutboxItem: vi.fn(),
+  addToOutbox: vi.fn(),
+  putPackingList: vi.fn(),
+}))
+vi.mock('../../utils/idb/store', () => ({ idbStore: idb }))
+
+const NOW = Date.now()
+const scan = (id: number, state: ChangeView['state'], over: Record<string, unknown> = {}, payload: Record<string, unknown> = {}): ChangeView => ({
+  state,
+  item: {
+    id, type: 'INVENTORY_SCAN', timestamp: NOW - 2 * 3600_000, attempts: state === 'failed' ? 5 : 0, failed: state === 'failed', actor_id: state === 'other-account' ? 'u-2' : 'u-1',
+    payload: { gig_id: 'g1', kit_id: 'kit-case', asset_id: null, status: 'Checked Out', quantity: 1, scanned_at: 't', ...payload },
+    ...over,
+  } as any,
+})
+
+const list = { gig_id: 'g1', gig_title: 'Spring Gala', kits: [{ kit_id: 'kit-case', kit: { id: 'kit-case', name: 'Road Case', is_container: true, assets: [] } }] }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  idb.getPackingList.mockResolvedValue(list)
+  sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [
+    scan(1, 'waiting'), scan(2, 'failed', { last_error: '23514: check violation' }), scan(3, 'other-account'),
+  ] })
+})
+
+describe('PendingScansScreen: what is waiting on this phone (read-only)', () => {
+  it('lists each change with what it is, where, its state, attempts and last error', async () => {
+    render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+    const items = await screen.findAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(within(items[0]).getByText('Road Case')).toBeInTheDocument()
+    expect(within(items[0]).getByText('Spring Gala')).toBeInTheDocument()
+    expect(within(items[0]).getByText('Waiting to send')).toBeInTheDocument()
+    expect(within(items[1]).getByText("Couldn't send")).toBeInTheDocument()
+    expect(within(items[1]).getByText(/5 tries/)).toBeInTheDocument()
+    expect(within(items[1]).getByText(/23514/)).toBeInTheDocument()
+    expect(within(items[2]).getByText('Another account')).toBeInTheDocument()
+  })
+
+  it('an Admin sees every change on the phone; anyone else only their own', async () => {
+    const { unmount } = render(<PendingScansScreen userRole="Staff" onBack={vi.fn()} />)
+    expect(await screen.findAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByText('Another account')).not.toBeInTheDocument()
+    unmount()
+    render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+    expect(await screen.findAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('makes no change of any kind: nothing sent, retried, queued, removed or saved', async () => {
+    const user = userEvent.setup()
+    render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+    await screen.findAllByRole('listitem')
+    await user.click(screen.getByRole('button', { name: 'Copy diagnostic' }))
+    expect(sync.processOutbox).not.toHaveBeenCalled()
+    expect(sync.sendOutbox).not.toHaveBeenCalled()
+    expect(sync.queueTrackingUpdate).not.toHaveBeenCalled()
+    for (const fn of [idb.removeFromOutbox, idb.updateOutboxItem, idb.addToOutbox, idb.putPackingList]) expect(fn).not.toHaveBeenCalled()
+    // Nothing on the screen offers to retry or discard yet.
+    expect(screen.queryByRole('button', { name: /retry|resend|discard|delete|clear/i })).not.toBeInTheDocument()
+  })
+
+  it('Copy diagnostic puts text on the clipboard that has no names', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+    await screen.findAllByRole('listitem')
+    await user.click(screen.getByRole('button', { name: 'Copy diagnostic' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+    const text = writeText.mock.calls[0][0] as string
+    expect(text).toContain('failed: 1')
+    expect(text).not.toContain('Road Case')
+    expect(text).not.toContain('Spring Gala')
+  })
+
+  it('says so when nothing is waiting', async () => {
+    sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [] })
+    render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+    expect(await screen.findByText('Nothing is waiting to send.')).toBeInTheDocument()
+  })
+})

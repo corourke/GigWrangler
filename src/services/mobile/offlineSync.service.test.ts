@@ -442,14 +442,14 @@ describe('offlineSyncService: whose changes sync, and how often', () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: null }))
   })
 
-  it('drops a change someone else queued on this device, without sending it', async () => {
+  it('keeps a change someone else queued on this device: not sent, and never deleted', async () => {
     vi.mocked(idbStore.getOutbox).mockResolvedValueOnce([item({ actor_id: 'user-2' })])
     await offlineSyncService.processOutbox()
     expect(mockFrom).not.toHaveBeenCalled()
-    expect(idbStore.removeFromOutbox).toHaveBeenCalledWith(31)
+    expect(idbStore.removeFromOutbox).not.toHaveBeenCalled()
   })
 
-  it('reads an older change\'s owner from its payload', async () => {
+  it('reads an older change\'s owner from its payload; one whose owner can\'t be told is kept, not sent', async () => {
     vi.mocked(idbStore.getOutbox).mockResolvedValueOnce([
       item({ id: 32, actor_id: undefined }),
       item({ id: 33, actor_id: undefined, payload: { scanned_by: 'user-2' } }),
@@ -459,7 +459,7 @@ describe('offlineSyncService: whose changes sync, and how often', () => {
     await offlineSyncService.processOutbox()
     expect(mockFrom).toHaveBeenCalledTimes(1)
     expect(mockRpc).not.toHaveBeenCalled()
-    expect(vi.mocked(idbStore.removeFromOutbox).mock.calls.map(c => c[0]).sort()).toEqual([32, 33, 34])
+    expect(vi.mocked(idbStore.removeFromOutbox).mock.calls.map(c => c[0])).toEqual([32])
   })
 
   it('sends nothing while no one is signed in', async () => {
@@ -470,12 +470,47 @@ describe('offlineSyncService: whose changes sync, and how often', () => {
     expect(idbStore.removeFromOutbox).not.toHaveBeenCalled()
   })
 
-  it('stops retrying after the fifth failure, and says how many changes couldn\'t sync', async () => {
-    mockFrom.mockReturnValue(makeChain({ data: null, error: { message: 'network' } }))
+  it('stops retrying after the fifth refusal by the server, and says how many changes couldn\'t sync', async () => {
+    mockFrom.mockReturnValue(makeChain({ data: null, error: { code: '23514', message: 'check violation' } }))
     vi.mocked(idbStore.getOutbox).mockResolvedValueOnce([item({ attempts: 4 })])
     await offlineSyncService.processOutbox()
-    expect(idbStore.updateOutboxItem).toHaveBeenCalledWith(expect.objectContaining({ id: 31, attempts: 5, failed: true }))
+    expect(idbStore.updateOutboxItem).toHaveBeenCalledWith(expect.objectContaining({ id: 31, attempts: 5, failed: true, last_error: expect.stringContaining('23514') }))
     expect(toast.error).toHaveBeenCalledWith("1 change couldn't sync")
+  })
+
+  // A weak connection fails the request itself: that says nothing about the change, so it never uses up the five tries.
+  it('a failed request (no connection, a timeout) does not count toward the five, however often it happens', async () => {
+    mockFrom.mockReturnValue(makeChain({ data: null, error: { message: 'TypeError: Failed to fetch', code: '' } }))
+    let saved: any = item({})
+    vi.mocked(idbStore.getOutbox).mockImplementation(async () => [saved])
+    vi.mocked(idbStore.updateOutboxItem).mockImplementation(async (i: any) => { saved = { ...i } })
+    for (let n = 0; n < 8; n++) await offlineSyncService.processOutbox({ force: true })
+    expect(saved.attempts).toBe(0)
+    expect(saved.failed).toBeFalsy()
+    expect(saved.last_error).toContain('Failed to fetch')
+    expect(saved.last_attempt_at).toEqual(expect.any(Number))
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(idbStore.removeFromOutbox).not.toHaveBeenCalled()
+    vi.mocked(idbStore.getOutbox).mockReset().mockResolvedValue([])
+    vi.mocked(idbStore.updateOutboxItem).mockReset().mockResolvedValue(undefined)
+  })
+
+  it('waits before trying a change again after a failed request, longer each time, unless asked to try now', async () => {
+    mockFrom.mockReturnValue(makeChain({ data: null, error: { message: 'Failed to fetch', code: '' } }))
+    let saved: any = item({})
+    vi.mocked(idbStore.getOutbox).mockImplementation(async () => [saved])
+    vi.mocked(idbStore.updateOutboxItem).mockImplementation(async (i: any) => { saved = { ...i } })
+    await offlineSyncService.processOutbox({ force: true })
+    expect(saved.next_attempt_at).toBeGreaterThan(Date.now())
+    const firstWait = saved.next_attempt_at - saved.last_attempt_at
+    mockFrom.mockClear()
+    await offlineSyncService.processOutbox()
+    expect(mockFrom).not.toHaveBeenCalled()
+    await offlineSyncService.processOutbox({ force: true })
+    expect(mockFrom).toHaveBeenCalledTimes(1)
+    expect(saved.next_attempt_at - saved.last_attempt_at).toBeGreaterThan(firstWait)
+    vi.mocked(idbStore.getOutbox).mockReset().mockResolvedValue([])
+    vi.mocked(idbStore.updateOutboxItem).mockReset().mockResolvedValue(undefined)
   })
 
   it('leaves a failed change alone afterwards', async () => {
@@ -771,5 +806,41 @@ describe('offlineSyncService: add at pack-out, then Uncheck, offline then synced
 
     expect(outbox).toHaveLength(0)
     expect(state.rows).toHaveLength(0)
+  })
+})
+
+// What is waiting on this phone, for the Pending scans screen (read-only) and its copyable diagnostic.
+describe('offlineSyncService: reviewing the changes on this device', () => {
+  const row = (o: Partial<OutboxItem>): OutboxItem => ({
+    id: 1, type: 'INVENTORY_SCAN', timestamp: Date.now() - 60_000, attempts: 0, actor_id: 'user-1',
+    payload: { organization_id: 'o1', gig_id: 'g1', kit_id: 'k1', status: 'Checked Out', scanned_at: 't', scanned_by: 'user-1', client_id: 'c-1', notes: 'private note' },
+    ...o,
+  } as OutboxItem)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } } })
+  })
+
+  it('names the state of every change, whoever queued it, without sending or changing anything', async () => {
+    vi.mocked(idbStore.getOutbox).mockResolvedValueOnce([
+      row({ id: 1 }), row({ id: 2, attempts: 5, failed: true, last_error: '23514: check violation' }), row({ id: 3, actor_id: 'user-2' }),
+    ])
+    const { me, changes } = await offlineSyncService.reviewChanges()
+    expect(me).toBe('user-1')
+    expect(changes.map((c) => [c.item.id, c.state])).toEqual([[1, 'waiting'], [2, 'failed'], [3, 'other-account']])
+    expect(mockFrom).not.toHaveBeenCalled()
+    expect(idbStore.removeFromOutbox).not.toHaveBeenCalled()
+    expect(idbStore.updateOutboxItem).not.toHaveBeenCalled()
+    expect(idbStore.addToOutbox).not.toHaveBeenCalled()
+  })
+
+  it('with no one signed in, every change is shown as waiting for a sign-in, and nothing is lost', async () => {
+    mockGetSession.mockResolvedValueOnce({ data: { session: null } })
+    vi.mocked(idbStore.getOutbox).mockResolvedValueOnce([row({ id: 1 })])
+    const { me, changes } = await offlineSyncService.reviewChanges()
+    expect(me).toBeNull()
+    expect(changes.map((c) => c.state)).toEqual(['signed-out'])
+    expect(idbStore.removeFromOutbox).not.toHaveBeenCalled()
   })
 })
