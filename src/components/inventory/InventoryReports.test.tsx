@@ -459,3 +459,44 @@ describe('PackingList: the Location of an "Any" line', () => {
     expect(row.querySelectorAll('td')[4]).toHaveTextContent('—')
   })
 })
+
+// #624: an "Any" line packed at this gig and then returned says "returned", never "short".
+describe('PackingList: an "Any" line packed and then returned (#624)', () => {
+  const anyRow = (over: Partial<PackingListRow>): PackingListRow => ({
+    kit_id: 'kit-lighting', kit_name: 'Lighting Kit', is_container: false, kind: 'any', item_id: 'item-xlr', asset_id: null, asset_name: "20' XLR",
+    tag_number: null, quantity: 1, packed: 0, packed_units: [], counted: true, returned: 0, ...lighting, ...blank, ...over,
+  })
+  const progress = async (row: PackingListRow) => {
+    (getPackingListReport as any).mockResolvedValue([row])
+    await renderPackingListTab({ columns: new Set(['status']) as any })
+    return ((await screen.findByText("20' XLR")).closest('tr') as HTMLElement)
+  }
+
+  it('a counted line packed and returned reads "0 counted · 1 returned", not short', async () => {
+    const row = await progress(anyRow({ quantity: 1, packed: 0, returned: 1 }))
+    expect(row).toHaveTextContent('0 counted · 1 returned')
+    expect(row).not.toHaveTextContent('short')
+  })
+
+  it('part packed, part returned, part never packed says each', async () => {
+    const row = await progress(anyRow({ quantity: 4, packed: 2, returned: 1 }))
+    expect(row).toHaveTextContent('2 counted · 1 returned · 1 short')
+  })
+
+  it('a line never packed is still short', async () => {
+    const row = await progress(anyRow({ quantity: 4, packed: 0, returned: 0 }))
+    expect(row).toHaveTextContent('0 counted · 4 short')
+    expect(row).not.toHaveTextContent('returned')
+  })
+
+  it('a scanned line says "1 of 2 · 1 returned"', async () => {
+    const row = await progress(anyRow({ quantity: 2, packed: 1, returned: 1, counted: false }))
+    expect(row).toHaveTextContent('1 of 2 · 1 returned')
+  })
+
+  it('a fully counted line is unchanged', async () => {
+    const row = await progress(anyRow({ quantity: 3, packed: 3, returned: 0 }))
+    expect(row).toHaveTextContent('3 counted')
+    expect(row).not.toHaveTextContent('short')
+  })
+})

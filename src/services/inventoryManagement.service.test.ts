@@ -988,6 +988,46 @@ describe('inventoryManagement.service', () => {
       expect(rows.find((r) => r.asset_id === 'stands')).toMatchObject({ kind: 'lot', lot_of: 6, quantity: 2, packed: 2 });
     });
 
+    // #624: pieces packed for an "any" line at this gig and then returned are "returned", not missing.
+    it('an "any" line says how many of its pieces were packed here and then returned', async () => {
+      const { getPackingListReport } = await import('./inventoryManagement.service');
+      anyKit({
+        ...base,
+        assets: { data: [], error: null },
+        inventory_tracking: { data: [
+          // Counted cables: 2 still out, 1 packed and sent home the next day.
+          scan('cables-a', 'item-xlr', { quantity: 2 }),
+          scan('cables-b', 'item-xlr', { quantity: 1, status: 'In Warehouse', scanned_at: '2026-10-10T10:00:00Z', created_at: '2026-10-10T10:00:00Z' }),
+          // A line packed and fully returned, and one never packed.
+          scan('k1', 'item-k12', { quantity: 1, status: 'In Warehouse', scanned_at: '2026-10-10T10:00:00Z', created_at: '2026-10-10T10:00:00Z' }),
+        ], error: null },
+      });
+      const rows = await getPackingListReport('org-1', 'gig-1');
+      expect(rows.find((r) => r.item_id === 'item-xlr')).toMatchObject({ quantity: 10, packed: 2, returned: 1 });
+      expect(rows.find((r) => r.item_id === 'item-k12')).toMatchObject({ quantity: 2, packed: 0, returned: 1 });
+    });
+
+    it('a line nothing was packed for has none returned', async () => {
+      const { getPackingListReport } = await import('./inventoryManagement.service');
+      anyKit({ ...base, assets: { data: [], error: null }, inventory_tracking: { data: [], error: null } });
+      const rows = await getPackingListReport('org-1', 'gig-1');
+      expect(rows.find((r) => r.item_id === 'item-xlr')).toMatchObject({ packed: 0, returned: 0 });
+    });
+
+    it('never says more returned than the line has left to account for', async () => {
+      const { getPackingListReport } = await import('./inventoryManagement.service');
+      anyKit({
+        ...base,
+        assets: { data: [], error: null },
+        inventory_tracking: { data: [
+          scan('cables-a', 'item-xlr', { quantity: 8 }),
+          scan('cables-b', 'item-xlr', { quantity: 9, status: 'In Warehouse', scanned_at: '2026-10-10T10:00:00Z', created_at: '2026-10-10T10:00:00Z' }),
+        ], error: null },
+      });
+      const rows = await getPackingListReport('org-1', 'gig-1');
+      expect(rows.find((r) => r.item_id === 'item-xlr')).toMatchObject({ quantity: 10, packed: 8, returned: 2 });
+    });
+
     // #186 step 4: a line it can't fill because of maintenance says so: a unit or lot line whose
     // record is in maintenance, and an "any" line with the item's pieces in maintenance.
     it('says what is in maintenance: a line\'s own record, and an "any" line\'s item', async () => {

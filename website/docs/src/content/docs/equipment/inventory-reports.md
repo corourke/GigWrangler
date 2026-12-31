@@ -83,6 +83,11 @@ missing, such as "7 counted · 3 short", and then "10 counted" once they're all 
 When a line is short and some of the item is in maintenance, it says so, such as
 "7 counted · 3 short · 2 in maintenance".
 
+After the gig, pieces that were packed and then scanned or counted back in show as
+returned, not short: "2 counted · 1 returned · 1 short" for an item with no tags, or
+"1 of 2 · 1 returned" for one with tags. Only pieces that were never packed count as
+short.
+
 Its **Location** names where the units packed for it are, each place once, such as
 "Stage, Dock". It shows "—" while nothing is packed, or when the packed units have no
 place yet.
@@ -126,8 +131,10 @@ the packing list. (You don't see this if your organization is Inactive on the gi
   for all equipment at Harvest Gala Dinner & Dance").
 
 An "any" line can be set only for the units and lots packed for it. While nothing is
-packed for it, its pin is grayed out: "Scan or count these on the phone first". A line
-that's never been scanned can be set.
+packed for it, its pin is grayed out: "Scan or count these on the phone first". Once
+everything packed for it has been returned (its **Status** reads, for example,
+"0 counted · 1 returned"), the pin says "Already returned; nothing is packed to set a location on". A
+line that's never been scanned can be set.
 
 The dialog says "Choose a status and where it is. Only the pieces listed change; other
 pieces of a lot, at other places, stay as they are." Choose a **Status** (Checked Out,

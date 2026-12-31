@@ -44,6 +44,17 @@ describe('a packing row as lines to set', () => {
     expect(rowBlockedReason(row({}))).toBeNull()
   })
 
+  it('an "Any" line whose pieces were packed and then returned says so, not "scan or count"', () => {
+    const back = row({ kind: 'any', asset_id: null, quantity: 1, packed: 0, packed_units: [], returned: 1 })
+    expect(rowLines(back, gig)).toEqual([])
+    expect(rowBlockedReason(back)).toBe('Already returned; nothing is packed to set a location on')
+    // Part returned, part never packed: still nothing to set, and the line is still short, so the older hint holds.
+    expect(rowBlockedReason(row({ kind: 'any', asset_id: null, quantity: 4, packed: 0, packed_units: [], returned: 1 })))
+      .toBe('Already returned; nothing is packed to set a location on')
+    expect(rowBlockedReason(row({ kind: 'any', asset_id: null, quantity: 4, packed: 0, packed_units: [], returned: 0 })))
+      .toBe('Scan or count these on the phone first')
+  })
+
   it('a kit’s lines are its rows’ lines; a line packed under two kits is not set twice', () => {
     const rows = [row({}), row({ asset_id: 'u2', asset_name: 'Mixer', tag_number: 'M-1' }), row({ kind: 'any', asset_id: null, quantity: 2, packed_units: [] }),
       row({ kit_id: 'other', group_kit_id: 'other', group_kit_name: 'Other', asset_id: 'u9', asset_name: 'Sub' })]

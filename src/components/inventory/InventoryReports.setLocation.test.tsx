@@ -77,6 +77,18 @@ describe('Set location on the packing list', () => {
     expect(screen.getByRole('button', { name: 'Set location: Amp' }).closest('[data-slot="tooltip-trigger"]')).toBeNull()
   })
 
+  it('the hint on a line that was packed and returned says so', async () => {
+    const user = userEvent.setup()
+    ;(getPackingListReport as any).mockResolvedValue([
+      ...ROWS,
+      { kit_id: 'kit-rack', kit_name: 'FOH Rack', is_container: false, kind: 'any', asset_id: null, asset_name: 'Spare Tape', item_id: 'item-spare', tag_number: null, quantity: 1, packed: 0, returned: 1, packed_units: [], ...rack, ...blank },
+    ])
+    await show({ userId: 'user-1' })
+    const trigger = (await screen.findByRole('button', { name: 'Set location: Spare Tape' })).closest('[data-slot="tooltip-trigger"]') as HTMLElement
+    await user.hover(trigger)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Already returned; nothing is packed to set a location on')
+  })
+
   it('a line opens the dialog "Set location: <line>" with just that line', async () => {
     const user = userEvent.setup()
     await show({ userId: 'user-1' })

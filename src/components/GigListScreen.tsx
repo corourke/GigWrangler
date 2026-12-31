@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { prepCalendarItems, type PrepGig } from '../utils/prepCalendarItems';
 import { useGigListFilters } from '../hooks/useGigListFilters';
 import { Calendar as BigCalendar, dateFnsLocalizer } from 'react-big-calendar';
-import { format, parse, startOfWeek, getDay, addDays } from 'date-fns';
+import { format, parse, startOfWeek, getDay, addDays, addMonths, subMonths } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { Button } from './ui/button';
@@ -638,14 +638,15 @@ export default function GigListScreen({
   };
 
   const handleCalendarNavigate = (action: 'PREV' | 'NEXT' | 'TODAY') => {
-    const newDate = new Date(calendarDate);
+    // A month by date-fns, which stops at the month's last day: setMonth from the 31st lands in the month after next.
+    let newDate = new Date(calendarDate);
     switch (action) {
       case 'PREV':
-        if (calendarView === 'month') newDate.setMonth(newDate.getMonth() - 1);
+        if (calendarView === 'month') newDate = subMonths(newDate, 1);
         else newDate.setDate(newDate.getDate() - 7);
         break;
       case 'NEXT':
-        if (calendarView === 'month') newDate.setMonth(newDate.getMonth() + 1);
+        if (calendarView === 'month') newDate = addMonths(newDate, 1);
         else newDate.setDate(newDate.getDate() + 7);
         break;
       case 'TODAY':
