@@ -31,7 +31,7 @@ describe('the day-of-show store on the phone (§3e)', () => {
 
   it('is added by the version 5 upgrade, and its documents store by version 6', async () => {
     await idbStore.getDayOfShow('g1');
-    expect(created).toEqual(['day_of_show', 'day_of_show_files']);
+    expect(created).toEqual(['day_of_show', 'day_of_show_files', 'held_scans']);
   });
 
   it('keeps one saved sheet per gig', async () => {

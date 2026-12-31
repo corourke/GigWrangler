@@ -23,12 +23,13 @@ vi.mock('../../services/mobile/offlineSync.service', () => ({
 const idb = vi.hoisted(() => ({
   getPackingList: vi.fn(),
   getAllPackingLists: vi.fn().mockResolvedValue([]),
+  getAllHeldScans: vi.fn().mockResolvedValue([]),
   removeFromOutbox: vi.fn(),
   updateOutboxItem: vi.fn(),
   addToOutbox: vi.fn(),
   putPackingList: vi.fn(),
 }))
-vi.mock('../../utils/idb/store', () => ({ idbStore: idb }))
+vi.mock('../../utils/idb/store', () => ({ idbStore: idb, heldKey: (r: any) => `${r.gig_id}|${r.client_id}` }))
 
 const NOW = Date.now()
 const scan = (id: number, state: ChangeView['state'], over: Record<string, unknown> = {}, payload: Record<string, unknown> = {}): ChangeView => ({
@@ -46,6 +47,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   idb.getAllPackingLists.mockResolvedValue([])
   idb.getPackingList.mockResolvedValue(list)
+  idb.getAllHeldScans.mockResolvedValue([])
   sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [
     scan(1, 'waiting'), scan(2, 'failed', { last_error: '23514: check violation' }), scan(3, 'other-account'),
   ] })
@@ -115,6 +117,16 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
     expect(within(items[0]).getByText('Road Case')).toBeInTheDocument()
     expect(within(items[0]).getByText(/never reached the server|no change is waiting/i)).toBeInTheDocument()
     expect(screen.queryByText('Nothing is waiting to send.')).not.toBeInTheDocument()
+  })
+
+  it('lists scans parked at sign-out too, though their gig has no saved list on the phone now', async () => {
+    idb.getPackingList.mockResolvedValue(undefined)
+    idb.getAllPackingLists.mockResolvedValue([])
+    idb.getAllHeldScans.mockResolvedValue([{ reason: 'orphan', row: { gig_id: 'g1', kit_id: 'kit-case', asset_id: null, status: 'Checked Out', quantity: 1, scanned_at: '2026-12-01T10:00:00Z', client_id: 'c4' } }])
+    sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [] })
+    render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+    const heading = await screen.findByRole('heading', { name: 'Not synced' })
+    expect(within(heading.closest('section') as HTMLElement).getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('says so when nothing is waiting', async () => {

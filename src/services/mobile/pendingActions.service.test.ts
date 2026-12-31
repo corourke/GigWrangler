@@ -5,6 +5,7 @@ const idb = vi.hoisted(() => ({
   putPackingList: vi.fn(),
   removeFromOutbox: vi.fn(),
   updateOutboxItem: vi.fn(),
+  removeHeldScans: vi.fn(),
 }))
 vi.mock('../../utils/idb/store', () => ({ idbStore: idb }))
 const sync = vi.hoisted(() => ({ processOutbox: vi.fn(), queueTrackingUpdate: vi.fn() }))
@@ -101,5 +102,26 @@ describe('discardUnsent', () => {
     await discardUnsent('g1', { reason: 'failed', row: row(), outbox_id: 7 })
     expect(idb.removeFromOutbox).toHaveBeenCalledWith(7)
     expect(idb.putPackingList.mock.calls[0][1].unsent.map((u: any) => u.row.client_id)).toEqual(['c2'])
+  })
+})
+
+describe('scans parked at sign-out are dealt with like any held scan (#623)', () => {
+  it('Discard lets a parked scan go, even when its gig has no saved list', async () => {
+    idb.getPackingList.mockResolvedValue(undefined)
+    await discardUnsent('g1', { reason: 'orphan', row: row() } as any)
+    expect(idb.removeHeldScans).toHaveBeenCalledWith([expect.objectContaining({ client_id: 'c1' })])
+  })
+  it('Retry queues a parked scan again and unparks it, even when its gig has no saved list', async () => {
+    idb.getPackingList.mockResolvedValue(undefined)
+    sync.queueTrackingUpdate.mockResolvedValue(undefined)
+    await retryUnsent('g1', { reason: 'orphan', row: row() } as any)
+    expect(sync.queueTrackingUpdate).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'c1' }), 'INVENTORY_SCAN')
+    expect(idb.removeHeldScans).toHaveBeenCalledWith([expect.objectContaining({ client_id: 'c1' })])
+  })
+  it('a Retry that cannot queue leaves the parked scan where it is', async () => {
+    idb.getPackingList.mockResolvedValue(undefined)
+    sync.queueTrackingUpdate.mockRejectedValue(new Error('storage full'))
+    await expect(retryUnsent('g1', { reason: 'orphan', row: row() } as any)).rejects.toThrow()
+    expect(idb.removeHeldScans).not.toHaveBeenCalled()
   })
 })

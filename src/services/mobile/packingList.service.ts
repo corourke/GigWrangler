@@ -354,7 +354,7 @@ export const packingListService = {
       [...(cached?.tracking || []).filter((r: any) => !r.id), ...enrichedTracking] as any[],
       outbox,
       await currentUserId(),
-      cached?.unsent || [],
+      [...(cached?.unsent || []), ...(await idbStore.getHeldScans(gigId))],
     );
     const mergedTracking = reconciled.sort(
       (left: any, right: any) => new Date(right.scanned_at).getTime() - new Date(left.scanned_at).getTime()
@@ -396,6 +396,9 @@ export const packingListService = {
     };
 
     await idbStore.putPackingList(gigId, packingListData);
+    // Parked scans are in the saved list's held rows now.
+    const parked = await idbStore.getHeldScans(gigId);
+    if (parked.length) await idbStore.removeHeldScans(parked.map((h: any) => h.row));
     return packingListData;
   },
 
