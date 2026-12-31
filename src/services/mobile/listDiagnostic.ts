@@ -1,4 +1,5 @@
 import { inventoryTrackingService } from './inventoryTracking.service';
+import { RETURNED_STATUS, SCANNING_MODES } from '../../config/inventoryWorkflow';
 
 const short = (id: unknown) => (typeof id === 'string' && id ? id.slice(0, 8) : '-');
 
@@ -9,8 +10,8 @@ const age = (ms: number) => {
   return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`;
 };
 
-const PACK_OUT = 'Checked Out';
-const UNLOAD = 'In Warehouse';
+const PACK_OUT = SCANNING_MODES.find((m) => m.id === 'pack-out')!.resultingStatus;
+const UNLOAD = RETURNED_STATUS;
 
 /**
  * Counts for the packing lists kept on this phone, to help find out why a total looks wrong: per gig, the total on each screen,
