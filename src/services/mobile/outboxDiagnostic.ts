@@ -1,4 +1,5 @@
 import type { ChangeView } from './offlineSync.service';
+import { describeGigLists } from './listDiagnostic';
 
 const STATE_LABEL: Record<ChangeView['state'], string> = {
   waiting: 'waiting', failed: 'failed', 'other-account': 'other account', 'signed-out': 'signed out',
@@ -18,7 +19,7 @@ const short = (id: unknown) => (typeof id === 'string' && id ? id.slice(0, 8) : 
  * the connection and sign-in state. It has no names, notes or error messages (only codes), and gigs by the first characters of
  * their id, so it is safe to paste anywhere.
  */
-export function buildDiagnostic(changes: readonly ChangeView[], env: { now: number; online: boolean; signedIn: boolean }): string {
+export function buildDiagnostic(changes: readonly ChangeView[], env: { now: number; online: boolean; signedIn: boolean; lists?: readonly any[] }): string {
   const count = <K extends string>(keys: K[]) => keys.reduce<Record<string, number>>((m, k) => ({ ...m, [k]: (m[k] ?? 0) + 1 }), {});
   const byState = count(changes.map((c) => c.state));
   const byType = count(changes.map((c) => c.item.type));
@@ -37,5 +38,6 @@ export function buildDiagnostic(changes: readonly ChangeView[], env: { now: numb
   for (const c of changes) {
     lines.push(`- ${c.item.type} ${STATE_LABEL[c.state]} attempts ${c.item.attempts ?? 0}, age ${age(env.now - c.item.timestamp)}, gig ${short(c.item.payload?.gig_id)}`);
   }
+  if (env.lists?.length) lines.push('', 'Lists on this phone', ...describeGigLists(env.lists, env.now));
   return lines.join('\n');
 }

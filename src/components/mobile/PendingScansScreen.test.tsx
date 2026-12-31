@@ -124,6 +124,23 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
     expect(within(heading.closest('section') as HTMLElement).getAllByRole('listitem')).toHaveLength(1)
   })
 
+  it('Copy diagnostic also carries counts for the lists on this phone, still no names, and the screen says when to use it', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    idb.getAllPackingLists.mockResolvedValue([{ ...list, last_synced: Date.now() }])
+    render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+    await screen.findAllByRole('listitem')
+    expect(screen.getByText(/If a total looks wrong, copy the diagnostic from the phone that shows it/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Copy diagnostic' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalled())
+    const text = writeText.mock.calls[0][0] as string
+    expect(text).toContain('Lists on this phone')
+    expect(text).toContain('gig ')
+    expect(text).not.toContain('Spring Gala')
+    expect(text).not.toContain('Road Case')
+  })
+
   it('says so when nothing is waiting', async () => {
     sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [] })
     render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)

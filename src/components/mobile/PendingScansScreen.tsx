@@ -75,6 +75,7 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
   const [view, setView] = useState<{ me: string | null; changes: ChangeView[] } | null>(null);
   const [labels, setLabels] = useState<Map<number, Labels>>(new Map());
   const [heldRows, setHeldRows] = useState<{ reason: string; row: any; what: string; gig: string | null }[]>([]);
+  const [lists, setLists] = useState<any[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -87,6 +88,7 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
       setLabels(new Map(next.changes.map((c) => [c.item.id as number, labelsFor(c, lists)])));
       // Scans held as not synced: on the phone, but not on the server and no change waiting to send them (read-only here).
       const all = (await idbStore.getAllPackingLists?.()) ?? [];
+      setLists(all);
       // Scans parked when the cached data was cleared (sign-out) belong here too, until their gig's list is fetched again.
       const inLists = new Set(all.flatMap((l: any) => (l?.unsent ?? []).map((u: any) => heldKey(u.row))));
       const parked = ((await idbStore.getAllHeldScans?.()) ?? []).filter((u: any) => !inLists.has(heldKey(u.row)));
@@ -117,7 +119,7 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
   const held = heldRows;
 
   const copy = async () => {
-    const text = buildDiagnostic(shown, { now: Date.now(), online: typeof navigator === 'undefined' ? true : navigator.onLine, signedIn: !!view?.me });
+    const text = buildDiagnostic(shown, { now: Date.now(), online: typeof navigator === 'undefined' ? true : navigator.onLine, signedIn: !!view?.me, lists });
     try {
       await navigator.clipboard.writeText(text);
       toast.success('Diagnostic copied');
@@ -141,6 +143,7 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
           <Copy className="w-4 h-4 mr-2" />Copy diagnostic
         </Button>
       )}
+      {view && <p className="text-xs text-muted-foreground">If a total looks wrong, copy the diagnostic from the phone that shows it. It holds counts only, no names.</p>}
 
       {view && shown.length === 0 && held.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing is waiting to send.</p>
