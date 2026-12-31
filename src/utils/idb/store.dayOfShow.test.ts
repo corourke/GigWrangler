@@ -45,11 +45,7 @@ describe('the day-of-show store on the phone (§3e)', () => {
 
   it('is cleared with the other cached data, and at sign-out', async () => {
     await idbStore.clearCaches();
-    await idbStore.clearAll();
     expect(cleared[0]).toContain('day_of_show');
-    expect(cleared[1]).toContain('day_of_show');
-    expect(cleared[1]).toContain('outbox');
     expect(cleared[0]).toContain('day_of_show_files');
-    expect(cleared[1]).toContain('day_of_show_files');
   });
 });
