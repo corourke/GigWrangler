@@ -202,7 +202,7 @@ export default function PendingScansScreen({ userRole, organizationId, onBack }:
               <li key={c.item.id} className="rounded-lg border p-3 text-sm space-y-1">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-medium truncate">{l?.what ?? KIND_LABEL[c.item.type] ?? c.item.type}</p>
+                    <p className="font-medium line-clamp-2 break-words" title={l?.what ?? KIND_LABEL[c.item.type] ?? c.item.type}>{l?.what ?? KIND_LABEL[c.item.type] ?? c.item.type}</p>
                     {l?.gig && <p className="text-xs text-muted-foreground truncate">{l.gig}</p>}
                   </div>
                   <Badge variant="outline" className={`shrink-0 text-[10px] ${STATE_STYLE[c.state]}`}>{STATE_LABEL[c.state]}</Badge>
@@ -237,7 +237,7 @@ export default function PendingScansScreen({ userRole, organizationId, onBack }:
               <li key={`${heldKey(h.row)}|${i}`} className="rounded-lg border p-3 text-sm space-y-1">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-medium truncate">{h.what}</p>
+                    <p className="font-medium line-clamp-2 break-words" title={h.what}>{h.what}</p>
                     {h.gig && <p className="text-xs text-muted-foreground truncate">{h.gig}</p>}
                   </div>
                   <Badge variant="outline" className={`shrink-0 text-[10px] ${STATE_STYLE.failed}`}>Not synced</Badge>
