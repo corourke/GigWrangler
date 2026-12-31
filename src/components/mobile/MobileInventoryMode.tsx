@@ -389,7 +389,10 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
 
                 const kitTracking = getDisplayedTrackingRecord(packingList?.tracking || [], kit.id);
                 const isKitChecked = packingList ? isKitFullyScanned(packingList.tracking || [], packingList, kit, selectedMode.resultingStatus) : false;
-                const isExpanded = expandedKits.has(kit.id);
+                // A container is ONE row on the checkout list: what is inside travels with it, so its lines are never listed or tapped
+                // (Unload, which reports problems line by line, is left as it was).
+                const contentsHidden = !!kit.is_container && selectedMode.resultingStatus !== RETURNED_STATUS;
+                const isExpanded = !contentsHidden && expandedKits.has(kit.id);
                 // Only a container is expected to have a physical tag — a
                 // non-container kit is organizational, so a missing tag
                 // there isn't an anomaly worth flagging.
@@ -431,12 +434,12 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                             </div>
                           </button>
                           <div
-                            role="button"
-                            tabIndex={0}
-                            aria-expanded={isExpanded}
-                            className="flex-1 min-w-0 px-0 py-3 pr-2 cursor-pointer"
-                            onClick={() => toggleKit(kit.id)}
-                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleKit(kit.id); } }}
+                            {...(contentsHidden ? {} : { role: 'button', tabIndex: 0, 'aria-expanded': isExpanded })}
+                            className={cn('flex-1 min-w-0 px-0 py-3 pr-2', !contentsHidden && 'cursor-pointer')}
+                            {...(contentsHidden ? {} : {
+                              onClick: () => toggleKit(kit.id),
+                              onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleKit(kit.id); } },
+                            })}
                           >
                             <h3 className="font-bold text-sm leading-tight truncate">{kit.name}</h3>
                             <div className="flex items-center gap-2 mt-1 flex-wrap">
@@ -474,12 +477,14 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                             >
                               <FileText className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              className="w-12 flex items-center justify-center active:bg-muted/50 transition-colors"
-                              onClick={() => toggleKit(kit.id)}
-                            >
-                              {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                            </button>
+                            {contentsHidden ? null : (
+                              <button
+                                className="w-12 flex items-center justify-center active:bg-muted/50 transition-colors"
+                                onClick={() => toggleKit(kit.id)}
+                              >
+                                {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                              </button>
+                            )}
                           </div>
                         </div>
                       </CardContent>

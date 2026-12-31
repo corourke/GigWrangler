@@ -42,7 +42,10 @@ Tap **Scan** and point the camera at a tag. If there's no camera, enter the tag 
 - **A unit's tag** checks off that unit.
 - **A kit's tag** checks off everything in the kit at once.
 - **A container's tag**, such as the "Mic Case", checks off the case. What's inside
-  travels with it, so you don't scan the contents.
+  travels with it, so you don't scan the contents. Tapping the container's own circle
+  does the same. In **Pack-Out**, **Load Truck**, **Load-In** and **Load-Out** a
+  container is one line: what's inside isn't listed. (In **Unload** you can still open
+  it to see its contents.)
 
 A tag that isn't on the gig shows "… isn't on this gig." In **Pack-Out** and
 **Load Truck** you can add it instead; see
