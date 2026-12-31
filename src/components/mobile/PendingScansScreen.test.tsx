@@ -153,42 +153,38 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
       kits: [{ kit_id: 'kit-case', kit: { id: 'kit-case', name: 'Road Case', is_container: true, assets: [{ asset_id: 'unit-di', quantity: 1, asset: { id: 'unit-di', manufacturer_model: 'DI Box', tag_number: 'DI-1' } }], any_lines: [{ item_id: 'item-xlr', item_name: "20' XLR", quantity: 11 }] } }],
       item_records: { 'item-xlr': [{ id: 'lot-1', quantity: 10 }, { id: 'lot-2', quantity: 1 }] } }
 
-    it('a lot filling an "any" line: the item, how many, and the box it is in', async () => {
+    // At 320 px a long item and box name must never be cut: the item and count, then the box on its own line, each wrapping.
+    it('a lot filling an "any" line: the item and how many on one line, the box on its own', async () => {
       idb.getPackingList.mockResolvedValue(boxList)
       sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [scan(1, 'waiting', {}, { asset_id: 'lot-1', quantity: 10 }), scan(2, 'waiting', {}, { asset_id: 'lot-2', quantity: 1 })] })
       render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
-      expect(await screen.findByText("20' XLR ×10 · in Road Case")).toBeInTheDocument()
-      expect(screen.getByText("20' XLR ×1 · in Road Case")).toBeInTheDocument()
+      expect(await screen.findByText("20' XLR ×10")).toBeInTheDocument()
+      expect(screen.getByText("20' XLR ×1")).toBeInTheDocument()
+      expect(screen.getAllByText('in Road Case')).toHaveLength(2)
     })
 
-    it('a unit line: its name, tag and box; the whole box: the box and "(whole box)"', async () => {
+    it('a unit line: its name and tag, then the box; the whole box: the box and "(whole box)" on one line', async () => {
       idb.getPackingList.mockResolvedValue(boxList)
       sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [scan(1, 'waiting', {}, { asset_id: 'unit-di', quantity: 1 }), scan(2, 'waiting', {}, { asset_id: null })] })
       render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
-      expect(await screen.findByText('DI Box (DI-1) · in Road Case')).toBeInTheDocument()
+      expect(await screen.findByText('DI Box (DI-1)')).toBeInTheDocument()
+      expect(screen.getByText('in Road Case')).toBeInTheDocument()
       expect(screen.getByText('Road Case (whole box)')).toBeInTheDocument()
     })
 
-    it('a long label wraps to two lines (the tag, count and box at its end stay readable) with the full text in a title', async () => {
-      idb.getPackingList.mockResolvedValue(boxList)
-      sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [scan(1, 'waiting', {}, { asset_id: 'lot-1', quantity: 10 })] })
-      render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
-      const label = await screen.findByText("20' XLR ×10 · in Road Case")
-      expect(label.className).toContain('line-clamp-2')
-      expect(label.className).not.toContain('truncate')
-      expect(label).toHaveAttribute('title', "20' XLR ×10 · in Road Case")
-    })
-
-    it('a held scan\'s label wraps the same way', async () => {
+    it('every part of a label wraps: nothing is cut with truncate or a line limit, for pending and held entries', async () => {
       const held = { reason: 'orphan', row: { gig_id: 'g1', kit_id: 'kit-case', asset_id: 'lot-1', status: 'Checked Out', quantity: 10, scanned_at: '2026-12-01T10:00:00Z', client_id: 'c5' } }
       const l = { ...boxList, unsent: [held] }
       idb.getPackingList.mockResolvedValue(l)
       idb.getAllPackingLists.mockResolvedValue([l])
-      sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [] })
+      sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [scan(1, 'waiting', {}, { asset_id: 'lot-1', quantity: 10 })] })
       render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
-      const label = await screen.findByText("20' XLR ×10 · in Road Case")
-      expect(label.className).toContain('line-clamp-2')
-      expect(label).toHaveAttribute('title', "20' XLR ×10 · in Road Case")
+      await screen.findAllByText("20' XLR ×10")
+      for (const el of [...screen.getAllByText("20' XLR ×10"), ...screen.getAllByText('in Road Case')]) {
+        expect(el.className).not.toMatch(/truncate|line-clamp/)
+        expect(el.className).toContain('break-words')
+      }
+      expect(screen.getAllByText("20' XLR ×10")).toHaveLength(2)
     })
 
     it('still gives the gig, the status and how long ago on each entry', async () => {
