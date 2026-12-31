@@ -4,6 +4,11 @@ import userEvent from '@testing-library/user-event'
 import PendingScansScreen from './PendingScansScreen'
 import type { ChangeView } from '../../services/mobile/offlineSync.service'
 
+const actions = vi.hoisted(() => ({ retryChange: vi.fn(), discardChange: vi.fn(), retryUnsent: vi.fn(), discardUnsent: vi.fn() }))
+vi.mock('../../services/mobile/pendingActions.service', async () => {
+  const real = await vi.importActual<typeof import('../../services/mobile/pendingActions.service')>('../../services/mobile/pendingActions.service')
+  return { ...real, ...actions }
+})
 const sync = vi.hoisted(() => ({
   reviewChanges: vi.fn(),
   processOutbox: vi.fn(),
@@ -80,8 +85,8 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
     expect(sync.sendOutbox).not.toHaveBeenCalled()
     expect(sync.queueTrackingUpdate).not.toHaveBeenCalled()
     for (const fn of [idb.removeFromOutbox, idb.updateOutboxItem, idb.addToOutbox, idb.putPackingList]) expect(fn).not.toHaveBeenCalled()
-    // Nothing on the screen offers to retry or discard yet.
-    expect(screen.queryByRole('button', { name: /retry|resend|discard|delete|clear/i })).not.toBeInTheDocument()
+    // Looking changes nothing: the actions only run when a person presses them.
+    for (const fn of Object.values(actions)) expect(fn).not.toHaveBeenCalled()
   })
 
   it('Copy diagnostic puts text on the clipboard that has no names', async () => {
@@ -128,5 +133,73 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
     sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [] })
     render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
     expect(await screen.findByText('Nothing is waiting to send.')).toBeInTheDocument()
+  })
+})
+
+describe('PendingScansScreen: Retry and Discard (#623)', () => {
+  it('a change that gave up can be retried or discarded by an Admin, and a waiting one only discarded or retried now', async () => {
+    render(<PendingScansScreen userRole="Admin" organizationId="org-1" onBack={vi.fn()} />)
+    const items = await screen.findAllByRole('listitem')
+    expect(within(items[1]).getByRole('button', { name: /^Retry/ })).toBeInTheDocument()
+    expect(within(items[1]).getByRole('button', { name: /^Discard/ })).toBeInTheDocument()
+    // Another account's change: an Admin may discard it, never resend it as themselves.
+    expect(within(items[2]).queryByRole('button', { name: /^Retry/ })).not.toBeInTheDocument()
+    expect(within(items[2]).getByRole('button', { name: /^Discard/ })).toBeInTheDocument()
+  })
+
+  it('Retry runs the retry', async () => {
+    const user = userEvent.setup()
+    render(<PendingScansScreen userRole="Admin" organizationId="org-1" onBack={vi.fn()} />)
+    const items = await screen.findAllByRole('listitem')
+    await user.click(within(items[1]).getByRole('button', { name: /^Retry/ }))
+    expect(actions.retryChange).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }))
+  })
+
+  it('Discard asks first, says what it does, and does nothing if cancelled', async () => {
+    const user = userEvent.setup()
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<PendingScansScreen userRole="Admin" organizationId="org-1" onBack={vi.fn()} />)
+    const items = await screen.findAllByRole('listitem')
+    await user.click(within(items[1]).getByRole('button', { name: /^Discard/ }))
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringMatching(/discard.*can't be undone|can't be undone/i))
+    expect(actions.discardChange).not.toHaveBeenCalled()
+    confirmSpy.mockReturnValue(true)
+    await user.click(within(items[1]).getByRole('button', { name: /^Discard/ }))
+    await waitFor(() => expect(actions.discardChange).toHaveBeenCalledWith(expect.objectContaining({ id: 2 })))
+    confirmSpy.mockRestore()
+  })
+
+  it('a scanner can act on their own changes only; a Viewer on none', async () => {
+    const { unmount } = render(<PendingScansScreen userRole="Staff" organizationId="org-1" onBack={vi.fn()} />)
+    const items = await screen.findAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    for (const li of items) expect(within(li).getAllByRole('button').length).toBeGreaterThan(0)
+    unmount()
+    render(<PendingScansScreen userRole="Viewer" organizationId="org-1" onBack={vi.fn()} />)
+    await screen.findAllByRole('listitem')
+    expect(screen.queryByRole('button', { name: /^(Retry|Discard)/ })).not.toBeInTheDocument()
+  })
+
+  it('an Inactive organization on the gig gets no actions', async () => {
+    idb.getPackingList.mockResolvedValue({ ...list, participants: [{ organization_id: 'org-1', inactive: true }] })
+    render(<PendingScansScreen userRole="Admin" organizationId="org-1" onBack={vi.fn()} />)
+    await screen.findAllByRole('listitem')
+    expect(screen.queryByRole('button', { name: /^(Retry|Discard)/ })).not.toBeInTheDocument()
+  })
+
+  it('a held scan in Not synced can be resent or discarded', async () => {
+    const user = userEvent.setup()
+    const held = { reason: 'orphan', row: { gig_id: 'g1', kit_id: 'kit-case', asset_id: null, status: 'Checked Out', quantity: 1, scanned_at: '2026-12-01T10:00:00Z', scanned_by: 'u-1', client_id: 'c9' } }
+    const withUnsent = { ...list, unsent: [held] }
+    idb.getPackingList.mockResolvedValue(withUnsent)
+    idb.getAllPackingLists.mockResolvedValue([withUnsent])
+    sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [] })
+    render(<PendingScansScreen userRole="Admin" organizationId="org-1" onBack={vi.fn()} />)
+    const section = (await screen.findByRole('heading', { name: 'Not synced' })).closest('section') as HTMLElement
+    await user.click(within(section).getByRole('button', { name: /^Retry/ }))
+    expect(actions.retryUnsent).toHaveBeenCalledWith('g1', held)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await user.click(within(section).getByRole('button', { name: /^Discard/ }))
+    await waitFor(() => expect(actions.discardUnsent).toHaveBeenCalledWith('g1', held))
   })
 })

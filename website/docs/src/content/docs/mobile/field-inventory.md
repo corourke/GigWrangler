@@ -210,7 +210,7 @@ send**, **Couldn't send** (with "Last error: …"), **Another account**, or **Si
 send**. An Admin sees every change on the phone; anyone else sees only their own. When
 nothing is left, it says "Nothing is waiting to send."
 
-**Pending scans** only shows what's on the phone; it doesn't send, change or remove anything. If
+Opening **Pending scans** doesn't send, change or remove anything by itself. If
 you need help, tap **Copy diagnostic** ("Diagnostic copied") and send it to whoever
 is helping you. It holds counts and error codes, not names or notes.
 
@@ -229,6 +229,22 @@ that the server does not have and that nothing is waiting to send. They are not
 counted as done, and nothing has been deleted."), each with a **Not synced** badge and
 the reason: "Gave up sending this scan.", "Another account's scan.", or "No change is
 waiting to send this scan: it never reached the server."
+
+### Retrying or discarding
+
+On **Pending scans**, a change or a **Not synced** scan can have **Retry** and
+**Discard** buttons:
+
+- **Retry** gives a stuck change its tries back and sends it now. A **Not synced** scan
+  is queued to send again; if it did reach GigWrangler after all, it isn't counted
+  twice. If it still fails, you see "Couldn't retry." or its error again.
+- **Discard** always asks first: "Discard this scan? It is removed from this phone and
+  will never be sent. This can't be undone." If it fails, you see "Couldn't discard.
+  Nothing was removed."
+
+You can retry or discard your own scans. An Admin can also discard anyone's, including
+another account's, but never sends another account's scans as their own. Viewers, and
+people in an organization that's Inactive on the gig, don't see the buttons.
 
 ## Related
 

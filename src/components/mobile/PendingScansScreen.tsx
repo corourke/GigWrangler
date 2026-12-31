@@ -5,12 +5,15 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { offlineSyncService, OUTBOX_CHANGED_EVENT, OUTBOX_SYNCED_EVENT, type ChangeState, type ChangeView } from '../../services/mobile/offlineSync.service';
 import { buildDiagnostic } from '../../services/mobile/outboxDiagnostic';
+import { canAct, discardChange, discardUnsent, retryChange, retryUnsent } from '../../services/mobile/pendingActions.service';
+import type { UnsentRow } from '../../services/mobile/localRows';
 import { heldKey, idbStore } from '../../utils/idb/store';
 import { plural } from '../../utils/plural';
 import type { UserRole } from '../../utils/supabase/types';
 
 interface Props {
   userRole?: UserRole;
+  organizationId?: string;
   onBack: () => void;
 }
 
@@ -58,6 +61,9 @@ function labelsFor(change: ChangeView, lists: Map<string, any>): Labels {
   return { gig: list?.gig_title ?? null, what: asset ?? kit?.name ?? KIND_LABEL[change.item.type] ?? change.item.type };
 }
 
+const isInactive = (list: any, organizationId?: string) =>
+  !!organizationId && (list?.participants ?? []).some((p: any) => p.organization_id === organizationId && p.inactive);
+
 const ago = (ms: number) => {
   const minutes = Math.max(0, Math.round(ms / 60_000));
   if (minutes < 1) return 'just now';
@@ -66,15 +72,20 @@ const ago = (ms: number) => {
   return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
 };
 
+const DISCARD_CONFIRM = "Discard this scan? It is removed from this phone and will never be sent. This can't be undone.";
+
 /**
  * Pending scans: every change queued on this phone that has not reached the server, and why (waiting, couldn't send, another
- * account's). Read-only: it never sends, retries, changes or removes anything. An Admin sees every change on the phone; anyone
- * else only their own. "Copy diagnostic" puts counts and error codes (no names) on the clipboard to send for help.
+ * account's). Looking never sends, retries, changes or removes anything: Retry and Discard act only when a person presses them
+ * (Discard asks first). An Admin sees every change on the phone and may discard any; the scanner may retry or discard their own;
+ * a Viewer, or an Inactive organization on the gig, may do neither. "Copy diagnostic" puts counts and error codes (no names) on
+ * the clipboard to send for help.
  */
-export default function PendingScansScreen({ userRole, onBack }: Props) {
+export default function PendingScansScreen({ userRole, organizationId, onBack }: Props) {
   const [view, setView] = useState<{ me: string | null; changes: ChangeView[] } | null>(null);
   const [labels, setLabels] = useState<Map<number, Labels>>(new Map());
-  const [heldRows, setHeldRows] = useState<{ reason: string; row: any; what: string; gig: string | null }[]>([]);
+  const [heldRows, setHeldRows] = useState<{ reason: string; row: any; what: string; gig: string | null; unsent: UnsentRow; inactive: boolean }[]>([]);
+  const [inactiveGigs, setInactiveGigs] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     try {
@@ -84,6 +95,7 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
       for (const gigId of new Set(next.changes.map((c) => c.item.payload?.gig_id).filter(Boolean) as string[])) {
         try { lists.set(gigId, await idbStore.getPackingList(gigId)); } catch { /* names are a courtesy */ }
       }
+      setInactiveGigs(new Set([...lists].filter(([, l]) => isInactive(l, organizationId)).map(([id]) => id)));
       setLabels(new Map(next.changes.map((c) => [c.item.id as number, labelsFor(c, lists)])));
       // Scans held as not synced: on the phone, but not on the server and no change waiting to send them (read-only here).
       const all = (await idbStore.getAllPackingLists?.()) ?? [];
@@ -94,13 +106,13 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
       setHeldRows(sources.flatMap((l: any) => (l?.unsent ?? []).map((u: any) => {
         const asChange = { item: { type: 'INVENTORY_SCAN', payload: { ...u.row, gig_id: u.row.gig_id } }, state: 'failed' } as unknown as ChangeView;
         const lab = labelsFor(asChange, new Map([[u.row.gig_id, l]]));
-        return { reason: u.reason, row: u.row, what: lab.what, gig: lab.gig };
+        return { reason: u.reason, row: u.row, what: lab.what, gig: lab.gig, unsent: u as UnsentRow, inactive: isInactive(l, organizationId) };
       })));
     } catch (error) {
       console.error('Could not read the pending changes:', error);
       setView({ me: null, changes: [] });
     }
-  }, []);
+  }, [organizationId]);
 
   useEffect(() => {
     void load();
@@ -115,6 +127,17 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
   const isAdmin = userRole === 'Admin';
   const shown = (view?.changes ?? []).filter((c) => isAdmin || c.state !== 'other-account');
   const held = heldRows;
+
+  const me = view?.me ?? null;
+  const rights = (actor: string | null | undefined, inactive: boolean) => canAct({ actor_id: actor }, { role: userRole, me, inactive });
+  const run = async (what: () => Promise<void>, failure: string) => {
+    try { await what(); } catch (error) { console.error(failure, error); toast.error(failure); }
+    await load();
+  };
+  const discard = (what: () => Promise<void>) => {
+    if (!window.confirm(DISCARD_CONFIRM)) return;
+    void run(what, "Couldn't discard. Nothing was removed.");
+  };
 
   const copy = async () => {
     const text = buildDiagnostic(shown, { now: Date.now(), online: typeof navigator === 'undefined' ? true : navigator.onLine, signedIn: !!view?.me });
@@ -164,6 +187,15 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
                   {tries > 0 ? ` · ${plural(tries, 'try', 'tries')}` : ''}
                 </p>
                 {c.item.last_error && <p className="text-xs text-red-700 break-words">{`Last error: ${c.item.last_error}`}</p>}
+                {(() => {
+                  const can = rights(c.item.actor_id ?? c.item.payload?.scanned_by, inactiveGigs.has(c.item.payload?.gig_id));
+                  return (can.retry || can.discard) && (
+                    <div className="flex gap-2 pt-1">
+                      {can.retry && <Button variant="outline" size="sm" className="h-9" onClick={() => void run(() => retryChange(c.item), "Couldn't retry.")}>Retry</Button>}
+                      {can.discard && <Button variant="outline" size="sm" className="h-9 text-red-700" onClick={() => discard(() => discardChange(c.item))}>Discard</Button>}
+                    </div>
+                  );
+                })()}
               </li>
             );
           })}
@@ -190,6 +222,15 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
                 <p className="text-xs text-red-700">
                   {h.reason === 'failed' ? 'Gave up sending this scan.' : h.reason === 'other-account' ? "Another account's scan." : 'No change is waiting to send this scan: it never reached the server.'}
                 </p>
+                {(() => {
+                  const can = rights(h.row.scanned_by ?? h.row.actor_id, h.inactive);
+                  return (can.retry || can.discard) && (
+                    <div className="flex gap-2 pt-1">
+                      {can.retry && <Button variant="outline" size="sm" className="h-9" onClick={() => void run(() => retryUnsent(h.row.gig_id, h.unsent), "Couldn't retry.")}>Retry</Button>}
+                      {can.discard && <Button variant="outline" size="sm" className="h-9 text-red-700" onClick={() => discard(() => discardUnsent(h.row.gig_id, h.unsent))}>Discard</Button>}
+                    </div>
+                  );
+                })()}
               </li>
             ))}
           </ul>
