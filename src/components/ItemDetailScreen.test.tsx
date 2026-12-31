@@ -184,6 +184,32 @@ describe('ItemDetailScreen (#182)', () => {
     expect(within(row).getByRole('button', { name: 'Kit 1' }).closest('td')?.className).toContain('text-xs')
   })
 
+  // #619 notes: the summary follows the same rule as the cell, and a long kit name is cut with its name in the title.
+  it('a kit that only names a retired record is not in the summary, as the cell shows a dash', async () => {
+    vi.mocked(getItem).mockResolvedValueOnce({ ...item, records: [{ ...item.records[0], status: 'Missing', retired_on: '2026-10-09' }] } as never)
+    vi.mocked(getItemKitLines).mockResolvedValueOnce([
+      { id: 'r1', quantity: 1, asset_id: item.records[0].id, equipment_item_id: null, kit: { id: 'kit-r', name: 'Old Kit', tag_number: null, is_container: false, loose: false } },
+    ] as never)
+    render(<ItemDetailScreen {...props} />)
+    const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
+    await within(units).findByText('DSL-0101')
+    expect(within(units).queryByText(/in 1 kit/)).not.toBeInTheDocument()
+    expect(within(units).queryByRole('button', { name: 'Old Kit' })).not.toBeInTheDocument()
+  })
+
+  it('a long kit name is cut to one line and named in its title', async () => {
+    const long = 'Front of House Monitor Wedge And Side Fill Complete Touring Package'
+    vi.mocked(getItemKitLines).mockResolvedValueOnce([
+      { id: 'm1', quantity: 1, asset_id: 'k12-1', equipment_item_id: null, kit: { id: 'kit-long', name: long, tag_number: null, is_container: false, loose: false } },
+    ] as never)
+    render(<ItemDetailScreen {...props} />)
+    const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
+    const link = await within(units).findByRole('button', { name: long })
+    expect(link).toHaveAttribute('title', long)
+    expect(link.className).toContain('truncate')
+    expect(link.className).toMatch(/max-w-/)
+  })
+
   it('names the number of kits in the table summary', async () => {
     render(<ItemDetailScreen {...props} />)
     const units = (await screen.findByRole('heading', { name: /^Units and lots/ })).closest('[data-slot="card"]') as HTMLElement
