@@ -103,6 +103,16 @@ describe('KitTrackingCard: one line of current status', () => {
     expect(getKitPackingAtGig).toHaveBeenCalledWith('org-1', 'g1', 'k1');
   });
 
+  it('a partly returned kit shows where the packed pieces are, not where the returned piece went', async () => {
+    (getKitTrackingDetail as any).mockResolvedValue(now({ status: 'In Warehouse', location: 'Warehouse', gigId: null, gigTitle: null, rowGigId: 'g1', rowGigTitle: 'Spring Gala' }));
+    (getKitPackingAtGig as any).mockResolvedValue({ total: 29, packed: 5, byStatus: new Map([['Checked Out', 5]]), byLocation: new Map([['Staging Area', 5]]) });
+    setup();
+    await screen.findByText('5 of 29');
+    const line = screen.getByTestId('kit-tracking-now');
+    expect(line).toHaveTextContent('Staging Area');
+    expect(line).not.toHaveTextContent('Warehouse');
+  });
+
   it('a fully returned kit still says In Warehouse, at no gig, with no count', async () => {
     (getKitTrackingDetail as any).mockResolvedValue(now({ status: 'In Warehouse', location: 'Garage', gigId: null, gigTitle: null, rowGigId: 'g1', rowGigTitle: 'Spring Gala' }));
     (getKitPackingAtGig as any).mockResolvedValue({ total: 6, packed: 0, byStatus: new Map(), byLocation: new Map() });

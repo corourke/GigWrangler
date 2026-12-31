@@ -99,6 +99,21 @@ describe('KitListScreen', () => {
     expect((await findAllByText('Active Gig')).length).toBeGreaterThan(0)
   })
 
+  it('a partly returned kit shows the packed pieces\' place and gig in Last Location and Active Gig, not a dash', async () => {
+    vi.mocked(getKits).mockResolvedValueOnce([{ id: 'kit-9', organization_id: 'org-1', name: 'Part Kit', category: 'Audio', is_container: false, kit_components: [] }] as any)
+    vi.mocked(getKitTrackingSummary).mockResolvedValueOnce(new Map([['kit-9', {
+      kitId: 'kit-9', isContainer: false, status: 'In Warehouse', location: 'Returned Bay', gigId: null, gigTitle: null, rowGigId: 'g9', rowGigTitle: 'Autumn Ball',
+    } as any]]))
+    vi.mocked(getPackingListReport).mockResolvedValueOnce([
+      { kit_id: 'kit-9', kit_name: 'Part Kit', is_container: false, kind: 'unit', asset_id: 'u1', quantity: 1, packed: 1, status: 'Checked Out', location: 'Staging Area', has_conflict: false, group_kit_id: 'kit-9', group_kit_name: 'Part Kit', group_is_container: false, group_tag_number: null },
+      { kit_id: 'kit-9', kit_name: 'Part Kit', is_container: false, kind: 'unit', asset_id: 'u2', quantity: 1, packed: 0, status: 'In Warehouse', location: 'Returned Bay', has_conflict: false, group_kit_id: 'kit-9', group_kit_name: 'Part Kit', group_is_container: false, group_tag_number: null },
+    ] as any)
+    render(<KitListScreen {...mockProps} />)
+    expect(await screen.findByText('Autumn Ball')).toBeInTheDocument()
+    expect(screen.getByText('Staging Area')).toBeInTheDocument()
+    expect(screen.queryByText('Returned Bay')).not.toBeInTheDocument()
+  })
+
   it('renders tracking status filter dropdown', async () => {
     const { findAllByText } = render(<KitListScreen {...mockProps} />)
     expect((await findAllByText('Tracking Status:')).length).toBeGreaterThan(0)

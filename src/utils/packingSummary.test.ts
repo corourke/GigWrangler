@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { kitLocationSummary, kitStatusDisplay, kitStatusLead, kitStatusSummary, packedPieces, summarizeKitPacking } from './packingSummary';
+import { kitLeadPlace, kitLocationSummary, kitStatusDisplay, kitStatusLead, kitStatusSummary, packedPieces, summarizeKitPacking } from './packingSummary';
 import type { PackingListRow } from '../services/inventoryManagement.service';
 
 // The gig's Equipment card, per kit (Cameron, 10-09): what of each kit is packed, by status and
@@ -174,5 +174,26 @@ describe('kitStatusDisplay: one rule for the kit list and the kit page', () => {
 
   it('is empty for a kit never scanned', () => {
     expect(kitStatusDisplay(null, undefined)).toBeNull();
+  });
+});
+
+// A partly returned kit: the newest row is the returned piece, but the lead is the pieces still packed, so the place and the gig
+// are theirs too (#639 notes).
+describe('kitLeadPlace: the place and gig that go with the lead', () => {
+  const newest = { location: 'Warehouse', gigTitle: null, rowGigTitle: 'Spring Gala' };
+
+  it('while the pieces lead, their place and the gig of the newest row (even though it says returned)', () => {
+    const packing = summaryOf(units(5, 'Checked Out', 'Staging Area'));
+    expect(kitLeadPlace(newest, packing)).toEqual({ location: 'Staging Area', gigTitle: 'Spring Gala' });
+  });
+
+  it('says Mixed when the packed pieces are in different places', () => {
+    const packing = summaryOf([...units(2, 'Checked Out', 'Stage'), ...units(2, 'Checked Out', 'Truck')]);
+    expect(kitLeadPlace(newest, packing).location).toBe('Mixed');
+  });
+
+  it('with no packed pieces, the newest row\'s place and gig as before (a returned kit is at no gig)', () => {
+    expect(kitLeadPlace(newest, summaryOf(units(4, null)))).toEqual({ location: 'Warehouse', gigTitle: null });
+    expect(kitLeadPlace({ location: 'Stage', gigTitle: 'Spring Gala', rowGigTitle: 'Spring Gala' }, undefined)).toEqual({ location: 'Stage', gigTitle: 'Spring Gala' });
   });
 });
