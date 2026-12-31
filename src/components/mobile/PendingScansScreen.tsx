@@ -5,7 +5,7 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { offlineSyncService, OUTBOX_CHANGED_EVENT, OUTBOX_SYNCED_EVENT, type ChangeState, type ChangeView } from '../../services/mobile/offlineSync.service';
 import { buildDiagnostic } from '../../services/mobile/outboxDiagnostic';
-import { idbStore } from '../../utils/idb/store';
+import { heldKey, idbStore } from '../../utils/idb/store';
 import { plural } from '../../utils/plural';
 import type { UserRole } from '../../utils/supabase/types';
 
@@ -87,7 +87,11 @@ export default function PendingScansScreen({ userRole, onBack }: Props) {
       setLabels(new Map(next.changes.map((c) => [c.item.id as number, labelsFor(c, lists)])));
       // Scans held as not synced: on the phone, but not on the server and no change waiting to send them (read-only here).
       const all = (await idbStore.getAllPackingLists?.()) ?? [];
-      setHeldRows(all.flatMap((l: any) => (l?.unsent ?? []).map((u: any) => {
+      // Scans parked when the cached data was cleared (sign-out) belong here too, until their gig's list is fetched again.
+      const inLists = new Set(all.flatMap((l: any) => (l?.unsent ?? []).map((u: any) => heldKey(u.row))));
+      const parked = ((await idbStore.getAllHeldScans?.()) ?? []).filter((u: any) => !inLists.has(heldKey(u.row)));
+      const sources = [...all, ...(parked.length ? [{ unsent: parked }] : [])];
+      setHeldRows(sources.flatMap((l: any) => (l?.unsent ?? []).map((u: any) => {
         const asChange = { item: { type: 'INVENTORY_SCAN', payload: { ...u.row, gig_id: u.row.gig_id } }, state: 'failed' } as unknown as ChangeView;
         const lab = labelsFor(asChange, new Map([[u.row.gig_id, l]]));
         return { reason: u.reason, row: u.row, what: lab.what, gig: lab.gig };

@@ -7,6 +7,8 @@ vi.mock('idb', () => ({
   openDB: vi.fn(async (_name: string, _version: number, opts: any) => {
     opts.upgrade({ createObjectStore: () => ({ createIndex: vi.fn() }) }, 5, 5, { objectStoreNames: [] });
     return {
+      getAll: vi.fn(async () => []),
+      put: vi.fn(),
       transaction: (stores: string[]) => {
         cleared.push([...stores]);
         return { objectStore: () => ({ clear: vi.fn(async () => {}) }), done: Promise.resolve() };
