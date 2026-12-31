@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeGigLists } from './listDiagnostic'
+import { describeGigLists, addUpNote } from './listDiagnostic'
 import { buildDiagnostic } from './outboxDiagnostic'
 
 const GIG = 'aaaaaaaa-1111-4222-8333-444444444444'
@@ -68,5 +68,29 @@ describe('the list diagnostic: counts for a gig, no names', () => {
     expect(out).toContain('Pending scans')
     expect(out).toContain('gig aaaaaaaa')
     expect(out).not.toContain('Drum Group')
+  })
+  it('says "not in a kit count" when the kits add up to less than the total, and "counted more than once" for more', () => {
+    // 12 in the group + 4 in the items kit = 16 = the total: no note.
+    expect(text).not.toMatch(/counted more than once|not in a kit count/)
+    // The same kit listed twice at the top level is counted twice in the kits, once in the total.
+    const twice = describeGigLists([list({ top_level_kit_ids: [GROUP, GROUP, ITEMS] })], Date.now()).join('\n')
+    expect(twice).toMatch(/kits add up to 28 \(12 counted more than once\)/)
+    expect(twice).not.toMatch(/-\d/)
+  })
+
+  it('counts what is waiting to send from the outbox, live, not from the copy\'s marks', () => {
+    const changes = [
+      { state: 'waiting', item: { type: 'INVENTORY_SCAN', payload: { gig_id: GIG } } },
+      { state: 'waiting', item: { type: 'INVENTORY_SCAN', payload: { gig_id: GIG } } },
+      { state: 'failed', item: { type: 'INVENTORY_SCAN', payload: { gig_id: GIG } } },
+      { state: 'waiting', item: { type: 'INVENTORY_SCAN', payload: { gig_id: 'ffffffff-0000-4000-8000-000000000000' } } },
+    ] as any
+    const live = describeGigLists([list({ tracking: [] })], Date.now(), 10, changes).join('\n')
+    expect(live).toMatch(/2 waiting to send/)
+  })
+  it('words the gap by its sign', () => {
+    expect(addUpNote(16, 16)).toBe('')
+    expect(addUpNote(28, 16)).toBe(' (12 counted more than once)')
+    expect(addUpNote(6, 16)).toBe(' (10 not in a kit count)')
   })
 })
