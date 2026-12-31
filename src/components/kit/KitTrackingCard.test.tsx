@@ -3,8 +3,10 @@ import { screen } from '@testing-library/react';
 import { renderWithQuery as render } from '../../test/renderWithQuery';
 import KitTrackingCard from './KitTrackingCard';
 import { getKitTrackingDetail } from '../../services/inventoryManagement.service';
+import { getKitPackingAtGig } from '../../services/kitPacking.service';
 
 vi.mock('../../services/inventoryManagement.service', () => ({ getKitTrackingDetail: vi.fn() }));
+vi.mock('../../services/kitPacking.service', () => ({ getKitPackingAtGig: vi.fn() }));
 vi.mock('../../services/kitGigs.service', () => ({ getKitUpcomingGigs: vi.fn() }));
 
 const now = (over: Record<string, unknown> = {}) => ({ status: 'On Site', location: 'Stage', gigId: 'g1', gigTitle: 'Spring Gala', ...over });
@@ -13,6 +15,7 @@ const setup = () => render(<KitTrackingCard organizationId="org-1" kitId="k1" is
 beforeEach(() => {
   vi.clearAllMocks();
   (getKitTrackingDetail as any).mockResolvedValue(now());
+  (getKitPackingAtGig as any).mockResolvedValue(undefined);
 });
 
 describe('KitTrackingCard: one line of current status', () => {
@@ -63,5 +66,27 @@ describe('KitTrackingCard: one line of current status', () => {
     setup();
     await vi.waitFor(() => expect(getKitTrackingDetail).toHaveBeenCalled());
     expect(screen.queryByText("Couldn't load tracking.")).not.toBeInTheDocument();
+  });
+
+  it('says the same as the kit list: the pieces lead with "N of M", not just the newest row', async () => {
+    (getKitTrackingDetail as any).mockResolvedValue(now({ status: 'In Transit' }));
+    (getKitPackingAtGig as any).mockResolvedValue({ total: 15, packed: 9, byStatus: new Map([['On Site', 6], ['In Transit', 3]]), byLocation: new Map() });
+    setup();
+    const line = await screen.findByTestId('kit-tracking-now');
+    await screen.findByText('6 of 15');
+    expect(line).toHaveTextContent('On Site');
+    expect(line).not.toHaveTextContent('In Transit');
+    expect(line).toHaveTextContent('at Spring Gala');
+    expect(getKitPackingAtGig).toHaveBeenCalledWith('org-1', 'g1', 'k1');
+  });
+
+  it('asks for no packing count for a case (one piece) or a kit at no gig', async () => {
+    (getKitTrackingDetail as any).mockResolvedValue(now({ gigId: null, gigTitle: null, status: 'In Warehouse' }));
+    setup();
+    await screen.findByTestId('kit-tracking-now');
+    expect(getKitPackingAtGig).not.toHaveBeenCalled();
+    render(<KitTrackingCard organizationId="org-1" kitId="k2" isContainer />);
+    await screen.findAllByTestId('kit-tracking-now');
+    expect(getKitPackingAtGig).not.toHaveBeenCalled();
   });
 });
