@@ -59,12 +59,14 @@ export async function retryUnsent(gigId: string, held: UnsentRow, change?: Outbo
       tracking: [{ ...held.row, pending: true }, ...(list.tracking || [])],
     });
   }
+  await idbStore.removeHeldScans([held.row]);
   await offlineSyncService.processOutbox({ force: true });
 }
 
 /** Throw a held scan away (and its change, if it has one). Asked for by a person, after a confirmation. */
 export async function discardUnsent(gigId: string, held: UnsentRow): Promise<void> {
   if (held.outbox_id != null) await idbStore.removeFromOutbox(held.outbox_id);
+  await idbStore.removeHeldScans([held.row]);
   const list = await idbStore.getPackingList(gigId);
   if (!list) return;
   await idbStore.putPackingList(gigId, { ...list, unsent: (list.unsent || []).filter((u: UnsentRow) => u.row.client_id !== held.row.client_id) });
