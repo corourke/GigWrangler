@@ -23,10 +23,10 @@ describe('the saved account for an offline reload', () => {
     expect(got.organizations[0].organization).toEqual(expect.objectContaining({ id: 'o1', name: 'Example Org' }))
   })
 
-  it('keeps only what the Home needs: no contact details, addresses, domains or tokens', () => {
+  it('keeps only what the Home needs: no email, phone, address, domains or tokens', () => {
     saveCachedAccount('u1', profile, orgs, 1000)
     const raw = localStorage.getItem(CACHED_ACCOUNT_KEY)!
-    for (const unwanted of ['555-0100', '555-0101', '1 Example Way', '2 Example Way', 'example.test/a.png', 'allowed_domains', 'token']) {
+    for (const unwanted of ['sam@example.test', 'email', '555-0100', '555-0101', '1 Example Way', '2 Example Way', 'example.test/a.png', 'allowed_domains', 'token']) {
       expect(raw).not.toContain(unwanted)
     }
   })
