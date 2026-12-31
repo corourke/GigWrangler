@@ -89,7 +89,8 @@ export default function ItemDetailScreen({
   const columns = useColumnVisibility('item-units', UNIT_COLUMNS);
   const show = columns.isVisible;
   const kitsOf = useMemo(() => (item ? usedInKits(item.id, item.records, kitLines) : new Map<string, UsedKit[]>()), [item, kitLines]);
-  const realKitCount = new Set(kitLines.filter((l) => !l.kit?.loose).map((l) => l.kit?.id)).size;
+  // The same rule as the Used in kits cells: a kit counts when some active unit or lot is listed in it.
+  const realKitCount = new Set([...kitsOf.values()].flat().map((k) => k.id)).size;
   const deleteBlocked = !item ? null
     : item.records.length > 0 ? `Move or delete its ${item.records.length} units or lots first.`
     : kitLines.some((l) => l.equipment_item_id === itemId && !l.kit?.loose) ? 'A kit uses this item ("any" lines). Remove those lines first.'
@@ -367,8 +368,8 @@ export default function ItemDetailScreen({
                                 {inKits.slice(0, KITS_SHOWN).map((k) => (
                                   <span key={k.id} className="inline-flex items-center gap-1">
                                     {onViewKit ? (
-                                      <button type="button" className="p-0 text-left text-xs font-medium hover:text-sky-700 hover:underline" onClick={(e) => { e.stopPropagation(); onViewKit(k.id); }}>{k.name}</button>
-                                    ) : <span className="font-medium">{k.name}</span>}
+                                      <button type="button" className="p-0 text-left text-xs font-medium max-w-[14rem] truncate hover:text-sky-700 hover:underline" title={k.name} onClick={(e) => { e.stopPropagation(); onViewKit(k.id); }}>{k.name}</button>
+                                    ) : <span className="font-medium max-w-[14rem] truncate" title={k.name}>{k.name}</span>}
                                     {k.any && <span className="text-muted-foreground" title="Counted by item, not tied to this unit or lot">(any)</span>}
                                   </span>
                                 ))}
