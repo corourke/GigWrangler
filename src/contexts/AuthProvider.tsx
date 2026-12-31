@@ -57,6 +57,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [selectedOrganization, organizations]);
 
   const isRefreshing = React.useRef(false);
+  // Whether an account is already loaded: a failed refresh then keeps it, and the saved account is for a cold load only.
+  const userLoaded = React.useRef(false);
+  userLoaded.current = !!user;
 
   const refreshProfile = useCallback(async (providedSession?: any) => {
     if (isRefreshing.current) {
@@ -116,7 +119,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           // don't create a profile, and let RequireAuth offer a retry.
           if (import.meta.env.DEV) console.error('[TRACE] AuthContext: Could not load user data:', loadError);
           // The server couldn't be reached: the last saved account for this same person opens the screens (#634).
-          const saved = isTransportError(loadError) ? readCachedAccount(session.user.id) : null;
+          const saved = !userLoaded.current && isTransportError(loadError) ? readCachedAccount(session.user.id) : null;
           if (!saved) {
             setProfileLoadError(loadError?.message || 'Could not load your account');
             return;
