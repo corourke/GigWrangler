@@ -197,7 +197,7 @@ function KitRow({ assignment, gigId, conflictKitIds, canOverride, onOverride }: 
               progress.latestStatus ? (
                 <TrackingStatusBadge status={progress.latestStatus} />
               ) : (
-                <span className="text-muted-foreground">Not tracked</span>
+                <span className="text-muted-foreground">Not scanned</span>
               )
             ) : (
               <span>
