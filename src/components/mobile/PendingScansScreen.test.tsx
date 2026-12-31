@@ -60,7 +60,7 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
     render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
     const items = await screen.findAllByRole('listitem')
     expect(items).toHaveLength(3)
-    expect(within(items[0]).getByText('Road Case')).toBeInTheDocument()
+    expect(within(items[0]).getByText('Road Case (whole box)')).toBeInTheDocument()
     expect(within(items[0]).getByText('Spring Gala')).toBeInTheDocument()
     expect(within(items[0]).getByText('Waiting to send')).toBeInTheDocument()
     expect(within(items[1]).getByText("Couldn't send")).toBeInTheDocument()
@@ -116,7 +116,7 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
     const heading = await screen.findByRole('heading', { name: 'Not synced' })
     const items = within(heading.closest('section') as HTMLElement).getAllByRole('listitem')
     expect(items).toHaveLength(1)
-    expect(within(items[0]).getByText('Road Case')).toBeInTheDocument()
+    expect(within(items[0]).getByText('Road Case (whole box)')).toBeInTheDocument()
     expect(within(items[0]).getByText(/never reached the server|no change is waiting/i)).toBeInTheDocument()
     expect(screen.queryByText('Nothing is waiting to send.')).not.toBeInTheDocument()
   })
@@ -146,6 +146,57 @@ describe('PendingScansScreen: what is waiting on this phone (read-only)', () => 
     expect(text).toContain('gig ')
     expect(text).not.toContain('Spring Gala')
     expect(text).not.toContain('Road Case')
+  })
+
+  describe('says what was scanned (#623)', () => {
+    const boxList = { ...list,
+      kits: [{ kit_id: 'kit-case', kit: { id: 'kit-case', name: 'Road Case', is_container: true, assets: [{ asset_id: 'unit-di', quantity: 1, asset: { id: 'unit-di', manufacturer_model: 'DI Box', tag_number: 'DI-1' } }], any_lines: [{ item_id: 'item-xlr', item_name: "20' XLR", quantity: 11 }] } }],
+      item_records: { 'item-xlr': [{ id: 'lot-1', quantity: 10 }, { id: 'lot-2', quantity: 1 }] } }
+
+    // At 320 px a long item and box name must never be cut: the item and count, then the box on its own line, each wrapping.
+    it('a lot filling an "any" line: the item and how many on one line, the box on its own', async () => {
+      idb.getPackingList.mockResolvedValue(boxList)
+      sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [scan(1, 'waiting', {}, { asset_id: 'lot-1', quantity: 10 }), scan(2, 'waiting', {}, { asset_id: 'lot-2', quantity: 1 })] })
+      render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+      expect(await screen.findByText("20' XLR ×10")).toBeInTheDocument()
+      expect(screen.getByText("20' XLR ×1")).toBeInTheDocument()
+      expect(screen.getAllByText('in Road Case')).toHaveLength(2)
+    })
+
+    it('a unit line: its name and tag, then the box; the whole box: the box and "(whole box)" on one line', async () => {
+      idb.getPackingList.mockResolvedValue(boxList)
+      sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [scan(1, 'waiting', {}, { asset_id: 'unit-di', quantity: 1 }), scan(2, 'waiting', {}, { asset_id: null })] })
+      render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+      expect(await screen.findByText('DI Box (DI-1)')).toBeInTheDocument()
+      expect(screen.getByText('in Road Case')).toBeInTheDocument()
+      expect(screen.getByText('Road Case (whole box)')).toBeInTheDocument()
+    })
+
+    it('every part of a label wraps: nothing is cut with truncate or a line limit, for pending and held entries', async () => {
+      const held = { reason: 'orphan', row: { gig_id: 'g1', kit_id: 'kit-case', asset_id: 'lot-1', status: 'Checked Out', quantity: 10, scanned_at: '2026-12-01T10:00:00Z', client_id: 'c5' } }
+      const l = { ...boxList, unsent: [held] }
+      idb.getPackingList.mockResolvedValue(l)
+      idb.getAllPackingLists.mockResolvedValue([l])
+      sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [scan(1, 'waiting', {}, { asset_id: 'lot-1', quantity: 10 })] })
+      render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+      await screen.findAllByText("20' XLR ×10")
+      for (const el of [...screen.getAllByText("20' XLR ×10"), ...screen.getAllByText('in Road Case')]) {
+        expect(el.className).not.toMatch(/truncate|line-clamp/)
+        expect(el.className).toContain('break-words')
+      }
+      for (const gig of screen.getAllByText('Spring Gala')) expect(gig.className).not.toMatch(/truncate|line-clamp/)
+      expect(screen.getAllByText("20' XLR ×10")).toHaveLength(2)
+    })
+
+    it('still gives the gig, the status and how long ago on each entry', async () => {
+      idb.getPackingList.mockResolvedValue(boxList)
+      sync.reviewChanges.mockResolvedValue({ me: 'u-1', changes: [scan(1, 'waiting', {}, { asset_id: 'lot-1', quantity: 10 })] })
+      render(<PendingScansScreen userRole="Admin" onBack={vi.fn()} />)
+      const item = (await screen.findAllByRole('listitem'))[0]
+      expect(within(item).getByText('Spring Gala')).toBeInTheDocument()
+      expect(within(item).getByText(/Checked Out/)).toBeInTheDocument()
+      expect(within(item).getByText(/2 h ago/)).toBeInTheDocument()
+    })
   })
 
   it('lists whatever the Inventory screen counts as couldn\'t send: a row on the phone with no change and no server row, though the saved held list is empty', async () => {
