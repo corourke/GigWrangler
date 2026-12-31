@@ -62,7 +62,7 @@ describe('inventoryTrackingService', () => {
       ],
     })
 
-    await inventoryTrackingService.submitScan({
+    await inventoryTrackingService.submitScan({ cascade: true,
       gigId: 'gig-1',
       kitId: 'kit-1',
       status: 'In Warehouse',
@@ -101,7 +101,7 @@ describe('inventoryTrackingService', () => {
       tracking: [],
     })
 
-    await inventoryTrackingService.submitScan({
+    await inventoryTrackingService.submitScan({ cascade: true,
       gigId: 'gig-1',
       kitId: 'kit-container',
       status: 'In Warehouse',
@@ -148,7 +148,7 @@ describe('inventoryTrackingService', () => {
       tracking: [],
     })
 
-    await inventoryTrackingService.submitScan({
+    await inventoryTrackingService.submitScan({ cascade: true,
       gigId: 'gig-1',
       kitId: 'kit-full-rack',
       status: 'In Warehouse',
@@ -190,7 +190,7 @@ describe('inventoryTrackingService', () => {
       ],
       tracking: [],
     })
-    await inventoryTrackingService.submitScan({
+    await inventoryTrackingService.submitScan({ cascade: true,
       gigId: 'gig-1', kitId: 'kit-top', status: 'Checked Out', organizationId: 'org-1', scannedBy: 'user-1', scannedAt: '2026-10-09T10:00:00.000Z',
     })
     const written = (vi.mocked(idbStore.putPackingList).mock.calls[0][1] as any).tracking as any[]
@@ -533,7 +533,7 @@ describe('inventoryTrackingService', () => {
 
     it('a kit scan writes one row per line, with the sum', async () => {
       vi.mocked(idbStore.getPackingList).mockResolvedValue(list() as any)
-      await inventoryTrackingService.submitScan({ gigId: 'gig-1', kitId: 'T', status: 'Checked Out', organizationId: 'org-1', scannedBy: 'u' })
+      await inventoryTrackingService.submitScan({ cascade: true, gigId: 'gig-1', kitId: 'T', status: 'Checked Out', organizationId: 'org-1', scannedBy: 'u' })
       const rows = vi.mocked(offlineSyncService.queueTrackingUpdate).mock.calls.map(([r]: any[]) => [r.kit_id, r.asset_id, r.quantity])
       expect(rows).toEqual(expect.arrayContaining([['T', 'lot', 8], ['T', 'di', 1], ['T', 'xlr-lot', 8]]))
       expect(rows).toHaveLength(3)
@@ -643,7 +643,7 @@ describe('inventoryTrackingService', () => {
       item_records: { 'item-di': [{ id: 'lot-b', quantity: 5, at_home: 5, at_gig: 0 }] },
       tracking: [],
     })
-    await inventoryTrackingService.submitScan({ gigId: 'gig-1', kitId: 'top', status: 'Checked Out', organizationId: 'org-1', scannedBy: 'user-1' })
+    await inventoryTrackingService.submitScan({ cascade: true, gigId: 'gig-1', kitId: 'top', status: 'Checked Out', organizationId: 'org-1', scannedBy: 'user-1' })
     expect(vi.mocked(offlineSyncService.queueTrackingUpdate).mock.calls.map((c: any) => [c[0].kit_id, c[0].asset_id, c[0].quantity]))
       .toEqual([['top', 'lot-b', 3]])
   })
@@ -918,7 +918,7 @@ describe('inventoryTrackingService', () => {
 
     it('every row of a kit scan has its own id', async () => {
       vi.mocked(idbStore.getPackingList).mockResolvedValue({ gig_id: 'gig-1', kits: [{ kit: { id: 'kit-1', is_container: false, assets: [{ asset_id: 'asset-1' }, { asset_id: 'asset-2' }] } }], tracking: [] })
-      await inventoryTrackingService.submitScan({ gigId: 'gig-1', kitId: 'kit-1', status: 'Checked Out', organizationId: 'org-1', scannedBy: 'user-1' })
+      await inventoryTrackingService.submitScan({ cascade: true, gigId: 'gig-1', kitId: 'kit-1', status: 'Checked Out', organizationId: 'org-1', scannedBy: 'user-1' })
       const ids = vi.mocked(offlineSyncService.queueTrackingUpdate).mock.calls.map((c) => (c[0] as any).client_id)
       expect(ids.length).toBeGreaterThan(1)
       expect(new Set(ids).size).toBe(ids.length)
