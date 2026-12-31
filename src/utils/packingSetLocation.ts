@@ -2,9 +2,13 @@ import type { EquipmentLine, PackingListRow } from '../services/inventoryManagem
 
 type GigRef = { id: string; title: string | null };
 
-/** Why a packing row can't be set yet; null when it can. An "Any" line is set only for the units and lots packed for it. */
+/**
+ * Why a packing row can't be set yet; null when it can. An "Any" line is set only for the units and lots packed for it: with none
+ * packed, the hint depends on whether they were packed here and returned (#624) or never packed.
+ */
 export function rowBlockedReason(row: PackingListRow): string | null {
-  return row.kind === 'any' && (row.packed_units?.length ?? 0) === 0 ? 'Scan or count these on the phone first' : null;
+  if (row.kind !== 'any' || (row.packed_units?.length ?? 0) > 0) return null;
+  return (row.returned ?? 0) > 0 ? 'Already returned; nothing is packed to set a location on' : 'Scan or count these on the phone first';
 }
 
 /**
