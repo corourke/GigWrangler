@@ -6,6 +6,7 @@ import { AuthProvider } from './AuthProvider';
 import { createClient } from '../utils/supabase/client';
 import * as userService from '../services/user.service';
 import { queryClient } from '../lib/queryClient';
+import { saveCachedAccount, CACHED_ACCOUNT_KEY } from '../services/cachedAccount';
 
 // Mock Supabase client
 vi.mock('../utils/supabase/client', () => ({
@@ -269,6 +270,66 @@ describe('AuthContext Hang Reproduction', () => {
       expect(result.current.user).toEqual({ id: 'user-1', email: 'test@example.com' });
       expect(result.current.organizations).toHaveLength(1);
       expect(result.current.selectedOrganization?.id).toBe('org-1');
+    });
+
+    describe('offline reload (#634): the saved account', () => {
+      const org = { id: 'org-1', name: 'Org One' };
+      const save = (userId = 'user-1', at = Date.now()) =>
+        saveCachedAccount(userId, { id: userId, first_name: 'Sam', last_name: 'Lee', email: 'sam@example.test' } as any,
+          [{ user_id: userId, organization_id: 'org-1', role: 'Staff', joined_at: 'x', organization: org }] as any, at);
+      const signIn = async (getHandler: () => any) => {
+        const hook = renderHook(() => useAuth(), { wrapper });
+        await act(async () => { getHandler()('SIGNED_IN', { user: { id: 'user-1' } }); });
+        await vi.waitFor(() => expect(hook.result.current.isLoading).toBe(false), { timeout: 1000 });
+        return hook;
+      };
+
+      it('offline reload opens from the saved account when the server can\'t be reached', async () => {
+        const getHandler = captureAuthHandler();
+        save();
+        (userService.getCompleteUserData as any).mockRejectedValueOnce(new Error('Failed to fetch'));
+        const { result } = await signIn(getHandler);
+        expect(result.current.profileLoadError).toBeNull();
+        expect(result.current.user).toEqual(expect.objectContaining({ id: 'user-1', first_name: 'Sam' }));
+        expect(result.current.selectedOrganization?.id).toBe('org-1');
+        expect(userService.createUserProfile).not.toHaveBeenCalled();
+      });
+
+      it('a real refusal from the server still offers Retry, saved account or not', async () => {
+        const getHandler = captureAuthHandler();
+        save();
+        (userService.getCompleteUserData as any).mockRejectedValueOnce(Object.assign(new Error('permission denied'), { code: '42501' }));
+        const { result } = await signIn(getHandler);
+        expect(result.current.profileLoadError).toBeTruthy();
+        expect(result.current.user).toBeNull();
+      });
+
+      it('a saved account for a different person than the session is ignored', async () => {
+        const getHandler = captureAuthHandler();
+        save('someone-else');
+        (userService.getCompleteUserData as any).mockRejectedValueOnce(new Error('Failed to fetch'));
+        const { result } = await signIn(getHandler);
+        expect(result.current.profileLoadError).toBeTruthy();
+        expect(result.current.user).toBeNull();
+      });
+
+      it('an expired saved account is ignored: Retry or Sign in', async () => {
+        const getHandler = captureAuthHandler();
+        save('user-1', Date.now() - 15 * 24 * 3600_000);
+        (userService.getCompleteUserData as any).mockRejectedValueOnce(new Error('Failed to fetch'));
+        const { result } = await signIn(getHandler);
+        expect(result.current.profileLoadError).toBeTruthy();
+      });
+
+      it('every successful load saves the account for next time', async () => {
+        const getHandler = captureAuthHandler();
+        (userService.getCompleteUserData as any).mockResolvedValueOnce({
+          profile: { id: 'user-1', first_name: 'Sam', last_name: 'Lee', email: 'sam@example.test' },
+          organizations: [{ user_id: 'user-1', organization_id: 'org-1', role: 'Admin', joined_at: 'x', organization: org }],
+        });
+        await signIn(getHandler);
+        expect(localStorage.getItem(CACHED_ACCOUNT_KEY)).toContain('org-1');
+      });
     });
 
     it('still creates a profile for a genuinely new user', async () => {

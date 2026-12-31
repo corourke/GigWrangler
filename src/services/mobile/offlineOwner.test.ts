@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../utils/idb/store', () => ({ idbStore: { clearCaches: vi.fn().mockResolvedValue(undefined), adoptUnownedOutbox: vi.fn().mockResolvedValue(undefined) } }));
 
 import { idbStore } from '../../utils/idb/store';
+import { CACHED_ACCOUNT_KEY } from '../cachedAccount';
 import { claimOfflineStore, releaseOfflineStore, OFFLINE_OWNER_KEY } from './offlineOwner';
 
 // The phone's offline copy (gigs, packing lists, staff assignments, kits and equipment, and changes
@@ -58,5 +59,20 @@ describe('offline store owner', () => {
     await claimOfflineStore('user-1');
     expect(idbStore.clearCaches).toHaveBeenCalledTimes(1);
     get.mockRestore();
+  });
+
+  it('sign out clears the saved account, so a signed-out phone has nothing to show', async () => {
+    localStorage.setItem(CACHED_ACCOUNT_KEY, '{"user_id":"user-1"}');
+    await releaseOfflineStore();
+    expect(localStorage.getItem(CACHED_ACCOUNT_KEY)).toBeNull();
+  });
+
+  it('another person signing in clears the saved account; the same person keeps it', async () => {
+    localStorage.setItem(OFFLINE_OWNER_KEY, 'user-1');
+    localStorage.setItem(CACHED_ACCOUNT_KEY, '{"user_id":"user-1"}');
+    await claimOfflineStore('user-1');
+    expect(localStorage.getItem(CACHED_ACCOUNT_KEY)).not.toBeNull();
+    await claimOfflineStore('user-2');
+    expect(localStorage.getItem(CACHED_ACCOUNT_KEY)).toBeNull();
   });
 });
