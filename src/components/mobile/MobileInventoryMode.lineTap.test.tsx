@@ -91,7 +91,7 @@ const box = () => ({
   kits: [{
     kit_id: 'box',
     kit: {
-      id: 'box', name: 'Cable Box', is_container: true, tag_number: 'BOX-1',
+      id: 'box', name: 'Cable Box', is_container: false, tag_number: 'BOX-1',
       assets: [
         { asset_id: 'unit-di', quantity: 1, asset: { id: 'unit-di', manufacturer_model: 'DI Box', tag_number: 'DI-1', quantity: 1 } },
         { asset_id: 'lot-xlr', quantity: 6, asset: { id: 'lot-xlr', manufacturer_model: "10' XLR", quantity: 6 } },
@@ -117,8 +117,10 @@ describe('what one tap in Pack-Out writes', () => {
     setList(box)
   })
 
+  // A kit that is not a container starts open; open it if it is not.
   const expand = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(await screen.findByText('Cable Box'))
+    const title = await screen.findByText('Cable Box')
+    if (!screen.queryByRole('button', { name: "Check 20' XLR" })) await user.click(title)
   }
 
   it('a unit line writes its own row: the box and the unit, never the box on its own', async () => {

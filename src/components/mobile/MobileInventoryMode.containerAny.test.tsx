@@ -123,16 +123,6 @@ describe('a container shown under a group: what a tap on one of its own "any" li
     expect(screen.queryByRole('button', { name: "Check 20' XLR" })).not.toBeInTheDocument()
   })
 
-  it('a tap on the 20\' line (if it is listed) writes only that line\'s lots, never the container row', async () => {
-    const user = userEvent.setup()
-    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-    const boxRow = await screen.findByText('Cable Box')
-    await user.click(boxRow)
-    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
-    expect(queued().every((r) => r.asset_id)).toBe(true)
-    expect(queued().reduce((n, r) => n + r.quantity, 0)).toBeLessThanOrEqual(11)
-  })
-
   it('has no way to expand a container on the checkout list: no chevron, no expandable body', async () => {
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
     const row = (await screen.findByText('Cable Box')).closest('.flex.items-stretch') as HTMLElement

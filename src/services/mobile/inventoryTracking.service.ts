@@ -47,6 +47,11 @@ type SubmitScanParams = {
   location?: string | null;
   /** A direct lot scan: how many were counted (#185). Defaults to 1. */
   quantity?: number;
+  /**
+   * The whole kit or container is meant: its own row and a row for every line in it. A kit with no record and no `cascade` is
+   * refused, so a missing record id can never turn a line scan into a whole-box scan.
+   */
+  cascade?: boolean;
 };
 
 type ClearTrackingParams = {
@@ -687,7 +692,10 @@ export const inventoryTrackingService = {
   },
 
   async submitScan(params: SubmitScanParams) {
-    const { gigId, kitId, assetId, status, organizationId, scannedBy, scannedAt, location, quantity } = params;
+    const { gigId, kitId, assetId, status, organizationId, scannedBy, scannedAt, location, quantity, cascade } = params;
+    if (!assetId && kitId && !cascade) {
+      throw new Error('A scan of a whole kit needs cascade: true; a line scan needs its record.');
+    }
     const timestamp = scannedAt || new Date().toISOString();
     const packingList = await idbStore.getPackingList(gigId);
     const tracking = packingList?.tracking || [];
