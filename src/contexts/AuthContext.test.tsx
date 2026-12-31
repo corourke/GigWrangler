@@ -327,6 +327,37 @@ describe('AuthContext: offline store', () => {
     expect(releaseOfflineStore).toHaveBeenCalled();
   });
 
+  // Signing out while the server can't be reached still ends the local session (#623 follow-up).
+  it('sign out offline clears the local session', async () => {
+    mockSupabase.auth.signOut.mockResolvedValueOnce({ error: { message: 'Failed to fetch', name: 'AuthRetryableFetchError' } });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => { await result.current.logout(); });
+    expect(mockSupabase.auth.signOut).toHaveBeenCalledTimes(2);
+    expect(mockSupabase.auth.signOut).toHaveBeenLastCalledWith({ scope: 'local' });
+    expect(result.current.user).toBeNull();
+  });
+
+  it('sign out offline clears the local session when the call throws', async () => {
+    mockSupabase.auth.signOut.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => { await result.current.logout(); });
+    expect(mockSupabase.auth.signOut).toHaveBeenLastCalledWith({ scope: 'local' });
+    expect(result.current.user).toBeNull();
+  });
+
+  it('sign out with the server reachable signs out once, everywhere', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => { await result.current.logout(); });
+    expect(mockSupabase.auth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('sign out offline still keeps the queued changes (only cached data is cleared)', async () => {
+    mockSupabase.auth.signOut.mockResolvedValueOnce({ error: { message: 'Failed to fetch' } });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => { await result.current.logout(); });
+    expect(releaseOfflineStore).toHaveBeenCalledTimes(1);
+  });
+
   it('clears it when the session ends elsewhere', async () => {
     renderHook(() => useAuth(), { wrapper });
     await act(async () => { authChangeHandler('SIGNED_OUT', null); });
