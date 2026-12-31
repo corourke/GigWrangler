@@ -323,13 +323,13 @@ export default function ItemDetailScreen({
                     <th className="px-3 py-2.5"><span className="sr-only">Kind</span></th>
                     <th className="px-3 py-2.5">Tag #</th>
                     {show('serial') && <th className="px-3 py-2.5">Serial #</th>}
-                    <th className="px-3 py-2.5 text-right">Qty</th>
+                    <th className="px-2 py-2.5 text-right">Qty</th>
                     {show('status') && <th className="px-3 py-2.5">Status</th>}
                     {show('location') && <th className="px-3 py-2.5">Location</th>}
                     {show('kits') && <th className="px-3 py-2.5">Used in kits</th>}
                     {show('purchase') && <th className="px-3 py-2.5">Purchase</th>}
-                    {show('cost') && <th className="px-3 py-2.5 text-right">Cost</th>}
-                    {show('replacement') && <th className="px-3 py-2.5 text-right">Replacement</th>}
+                    {show('cost') && <th className="px-2 py-2.5 text-right">Cost</th>}
+                    {show('replacement') && <th className="px-2 py-2.5 text-right">Replacement</th>}
                     {show('recovery') && <th className="px-3 py-2.5">Recovery</th>}
                   </tr>
                 </thead>
@@ -349,14 +349,14 @@ export default function ItemDetailScreen({
                           ) : <span className="text-muted-foreground">—</span>}
                         </td>
                         {show('serial') && <td className="px-3 py-2 whitespace-nowrap font-mono text-[13px] text-gray-700">{r.serial_number || <span className="text-muted-foreground">—</span>}</td>}
-                        <td className="px-3 py-2 text-right tabular-nums">{r.quantity ?? 1}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">{r.quantity ?? 1}</td>
                         {show('status') && <td className="px-3 py-2"><StatusBadge status={r.status} /></td>}
                         {show('location') && (
                           <td className="px-3 py-2">
                             {t ? (
-                              <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-2">
                                 <TrackingStatusBadge status={t.status} />
-                                {t.location && <span className="text-xs">{t.location}</span>}
+                                {t.location && <span className="text-xs max-w-[10rem] truncate" title={t.location}>{t.location}</span>}
                               </span>
                             ) : <span className="text-xs text-muted-foreground">Not tracked</span>}
                           </td>
@@ -380,9 +380,16 @@ export default function ItemDetailScreen({
                             )}
                           </td>
                         )}
-                        {show('purchase') && <td className="px-3 py-2 text-xs whitespace-nowrap">{[r.vendor, r.acquisition_date].filter(Boolean).join(' · ') || '—'}</td>}
-                        {show('cost') && <td className="px-3 py-2 text-right text-xs tabular-nums">{r.item_cost != null ? money(Number(r.item_cost)) : '—'}</td>}
-                        {show('replacement') && <td className="px-3 py-2 text-right text-xs tabular-nums">{r.replacement_value != null ? wholeMoney(Number(r.replacement_value)) : '—'}</td>}
+                        {show('purchase') && (
+                          <td className="px-3 py-2 text-xs">
+                            {(() => {
+                              const text = [r.vendor, r.acquisition_date].filter(Boolean).join(' · ');
+                              return text ? <span className="block max-w-[12rem] break-words" title={text}>{text}</span> : '—';
+                            })()}
+                          </td>
+                        )}
+                        {show('cost') && <td className="px-2 py-2 text-right text-xs tabular-nums">{r.item_cost != null ? money(Number(r.item_cost)) : '—'}</td>}
+                        {show('replacement') && <td className="px-2 py-2 text-right text-xs tabular-nums">{r.replacement_value != null ? wholeMoney(Number(r.replacement_value)) : '—'}</td>}
                         {show('recovery') && <td className="px-3 py-2 text-xs whitespace-nowrap">{r.recovery_period || '—'}</td>}
                       </tr>
                     );
