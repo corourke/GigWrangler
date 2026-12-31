@@ -249,11 +249,4 @@ export const idbStore = {
     const tx = db.transaction([...stores], 'readwrite');
     await Promise.all([...stores.map((s) => tx.objectStore(s).clear()), tx.done]);
   },
-  /** Everything, for a sign-out or a different person signing in on this device. */
-  async clearAll() {
-    const db = await getDB();
-    const stores = ['gigs', 'packing_lists', 'staff_assignments', 'org_index', 'day_of_show', 'day_of_show_files', 'outbox'] as const;
-    const tx = db.transaction([...stores], 'readwrite');
-    await Promise.all([...stores.map((s) => tx.objectStore(s).clear()), tx.done]);
-  },
 };
