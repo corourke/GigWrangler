@@ -191,14 +191,17 @@ saving.
 Scans, counts and other changes are kept on the phone until they reach GigWrangler. With
 no connection, or a weak one, they wait and are sent when you're back online. Waiting
 doesn't use them up: a change is only marked as failed when GigWrangler refuses it, not
-because the phone couldn't get through.
+because the phone couldn't get through or GigWrangler was briefly unavailable.
+Signing out doesn't delete them either: they stay on the phone and are sent when you
+sign in again.
 
 If changes are still on the phone, a line under the header says so, with **Review**:
 
 - "3 changes waiting to send": they've waited more than two minutes.
 - "1 change couldn't send": GigWrangler refused it.
 - "2 changes on this phone are from another account": someone else signed in on this
-  phone and made them. They're kept, and they're never sent as you.
+  phone and made them. They're kept until that person signs in again and they're sent,
+  and they're never sent as you.
 
 **Review**, or the **Pending scans** card in **Settings**, opens **Pending scans**
 ("Changes on this phone that have not reached the server"). It lists each change with
