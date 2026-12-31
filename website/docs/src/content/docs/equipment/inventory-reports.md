@@ -140,7 +140,7 @@ The dialog says "Choose a status and where it is. Only the pieces listed change;
 pieces of a lot, at other places, stay as they are." Choose a **Status** (Checked Out,
 In Transit, On Site or In Warehouse), a **Location** and any **Notes**. **What will
 change** lists every line first, such as "4 of 10 XLR Cable", with where it is now
-("Not tracked" if it's never been scanned or set) and where it will be, and a count
+("Not scanned" if it hasn't been scanned or set at this gig) and where it will be, and a count
 like "3 lines · 12 pieces". Select **Set location**; you see "Set location for 12 pieces". The
 list reloads with the new status and location.
 
