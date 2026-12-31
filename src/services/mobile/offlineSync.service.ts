@@ -7,6 +7,9 @@ const supabase = getSupabase();
 /** Fired on the window when the outbox has sent something, so a screen showing "waiting to send" can refresh. */
 export const OUTBOX_SYNCED_EVENT = 'gigwrangler:outbox-synced';
 
+/** Fired when a change is queued, so a banner showing what is waiting can refresh. */
+export const OUTBOX_CHANGED_EVENT = 'gigwrangler:outbox-changed';
+
 type SyncHandler = (payload: any) => Promise<void>;
 
 const syncHandlers: Record<string, SyncHandler> = {};
@@ -394,6 +397,30 @@ async function currentUserId(): Promise<string | null> {
 const actorOf = (item: OutboxItem): string | null =>
   item.actor_id ?? item.payload?.scanned_by ?? item.payload?.assigned_by ?? null;
 
+/**
+ * A request that never got an answer from the database (no connection, a timeout, the server unreachable), as against one the
+ * database refused. The first says nothing about the change, so it never uses up the tries; the database's own errors carry a code.
+ */
+export function isTransportError(error: any): boolean {
+  if (!error) return false;
+  if (error instanceof TypeError) return true;
+  const status = Number(error.status ?? error.statusCode ?? 0);
+  if (status >= 500 || status === 408 || status === 429) return true;
+  if (error.code) return false;
+  return /failed to fetch|network|timeout|timed out|offline|load failed|connection|fetch/i.test(String(error.message ?? error));
+}
+
+/** How long a change waits after its n-th failed request: 30 s, doubling, up to 15 minutes. */
+const backoffMs = (failures: number) => Math.min(15 * 60_000, 30_000 * 2 ** Math.max(0, failures - 1));
+
+const describeError = (error: any) => {
+  const code = error?.code ? `${error.code}: ` : '';
+  return `${code}${String(error?.message ?? error)}`.slice(0, 300);
+};
+
+export type ChangeState = 'waiting' | 'failed' | 'other-account' | 'signed-out';
+export interface ChangeView { item: OutboxItem; state: ChangeState }
+
 export const offlineSyncService = {
   /**
    * Sends the signed-in person's queued changes. A change someone else queued on this device (or
@@ -401,14 +428,15 @@ export const offlineSyncService = {
    * MAX_SYNC_ATTEMPTS times is marked failed and left alone, and the person is told how many
    * couldn't sync.
    */
-  processOutbox(): Promise<void> {
+  processOutbox(options: { force?: boolean } = {}): Promise<void> {
     if (!running) {
-      running = this.sendOutbox().finally(() => { running = null; });
+      running = this.sendOutbox(options).finally(() => { running = null; });
     }
     return running;
   },
 
-  async sendOutbox() {
+  /** `force`: try changes that are waiting out a failed request now (coming back online, or a person asking). */
+  async sendOutbox(options: { force?: boolean } = {}) {
     const outbox = await idbStore.getOutbox();
     if (outbox.length === 0) return;
     const me = await currentUserId();
@@ -420,15 +448,14 @@ export const offlineSyncService = {
     // A group whose change failed this pass: its later changes wait for the next one, so they can't land out of order.
     const held = new Set<string>();
     for (const item of outbox) {
-      if (actorOf(item) !== me) {
-        await idbStore.removeFromOutbox(item.id!);
-        continue;
-      }
+      // Another account's change stays where it is: not sent as this person, and never deleted. It may be real work.
+      if (actorOf(item) !== me) continue;
       if (item.failed) {
         failed += 1;
         continue;
       }
       if (item.group && held.has(item.group)) continue;
+      if (!options.force && item.next_attempt_at && item.next_attempt_at > Date.now()) continue;
       try {
         await this.syncItem(item);
         await idbStore.removeFromOutbox(item.id!);
@@ -436,11 +463,19 @@ export const offlineSyncService = {
       } catch (error) {
         console.error('Sync failed for item:', item, error);
         if (item.group) held.add(item.group);
-        item.attempts = (item.attempts || 0) + 1;
-        if (item.attempts >= MAX_SYNC_ATTEMPTS) {
-          item.failed = true;
-          newlyFailed += 1;
-          failed += 1;
+        item.last_error = describeError(error);
+        item.last_attempt_at = Date.now();
+        if (isTransportError(error)) {
+          // The request itself failed: wait, then try again, without using up one of the tries.
+          item.transport_failures = (item.transport_failures || 0) + 1;
+          item.next_attempt_at = Date.now() + backoffMs(item.transport_failures);
+        } else {
+          item.attempts = (item.attempts || 0) + 1;
+          if (item.attempts >= MAX_SYNC_ATTEMPTS) {
+            item.failed = true;
+            newlyFailed += 1;
+            failed += 1;
+          }
         }
         await idbStore.updateOutboxItem(item);
       }
@@ -467,7 +502,23 @@ export const offlineSyncService = {
     const stamped = type === 'INVENTORY_SCAN' && !payload?.client_id
       ? { ...payload, client_id: crypto.randomUUID() }
       : payload;
-    return idbStore.addToOutbox({ type, payload: stamped, actor_id: me, ...(options.group ? { group: options.group } : {}) });
+    const id = await idbStore.addToOutbox({ type, payload: stamped, actor_id: me, ...(options.group ? { group: options.group } : {}) });
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(OUTBOX_CHANGED_EVENT));
+    return id;
+  },
+
+  /**
+   * Every change queued on this device and its state, whoever queued it, for the Pending scans screen. Reads only: nothing is sent,
+   * changed or removed.
+   */
+  async reviewChanges(): Promise<{ me: string | null; changes: ChangeView[] }> {
+    const me = await currentUserId();
+    const all = await idbStore.getOutbox();
+    const changes = all.map((item): ChangeView => ({
+      item,
+      state: !me ? 'signed-out' : actorOf(item) !== me ? 'other-account' : item.failed ? 'failed' : 'waiting',
+    }));
+    return { me, changes };
   },
 
   /** The signed-in person's queued changes, oldest first: of one group (a gig's plan), or all of them. */
@@ -487,6 +538,6 @@ export const offlineSyncService = {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
-    offlineSyncService.processOutbox();
+    offlineSyncService.processOutbox({ force: true });
   });
 }

@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { SwitchCamera } from 'lucide-react';
+import PendingSyncBanner from './PendingSyncBanner';
 
 interface MobileLayoutProps {
   children: React.ReactNode;
@@ -125,6 +126,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, currentRoute, onN
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        <PendingSyncBanner onReview={() => onNavigate('mobile-pending')} />
       </header>
 
       <main

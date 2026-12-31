@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/card';
-import { Settings, LogOut, Smartphone, Trash2, Plus, Fingerprint, Loader2, Lock, Bell } from 'lucide-react';
+import { Settings, LogOut, Smartphone, Trash2, Plus, Fingerprint, Loader2, Lock, Bell, CloudUpload } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useMobileSettingsData } from './useMobileSettingsData';
 import { toast } from 'sonner';
@@ -9,9 +9,11 @@ import NotificationSettingsSection from '../settings/NotificationSettingsSection
 interface MobileSettingsProps {
   onLogout: () => void;
   onLock: () => void;
+  /** Opens Pending scans: what has not reached the server from this phone. */
+  onOpenPending?: () => void;
 }
 
-export default function MobileSettings({ onLogout, onLock }: MobileSettingsProps) {
+export default function MobileSettings({ onLogout, onLock, onOpenPending }: MobileSettingsProps) {
   const { devicesQuery, enrollDevice: enrollMutation, removeDevice: removeMutation } = useMobileSettingsData();
   const devices = devicesQuery.data ?? [];
   const loading = devicesQuery.isPending;
@@ -139,6 +141,23 @@ export default function MobileSettings({ onLogout, onLock }: MobileSettingsProps
           <NotificationSettingsSection />
         </CardContent>
       </Card>
+
+      {onOpenPending && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center">
+              <CloudUpload className="w-4 h-4 mr-2" />
+              Pending scans
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">Changes on this phone that have not reached the server, and why.</p>
+            <Button variant="outline" className="w-full justify-start h-11" onClick={onOpenPending}>
+              Pending scans
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader className="pb-3">

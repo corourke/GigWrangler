@@ -10,7 +10,11 @@ const sync = vi.hoisted(() => ({
   queueTrackingUpdate: vi.fn(),
   sendOutbox: vi.fn(),
 }))
-vi.mock('../../services/mobile/offlineSync.service', () => ({ offlineSyncService: sync }))
+vi.mock('../../services/mobile/offlineSync.service', () => ({
+  offlineSyncService: sync,
+  OUTBOX_SYNCED_EVENT: 'gigwrangler:outbox-synced',
+  OUTBOX_CHANGED_EVENT: 'gigwrangler:outbox-changed',
+}))
 const idb = vi.hoisted(() => ({
   getPackingList: vi.fn(),
   removeFromOutbox: vi.fn(),

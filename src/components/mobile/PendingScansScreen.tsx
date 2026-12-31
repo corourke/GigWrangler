@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Copy } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '../ui/button';
+import { Badge } from '../ui/badge';
+import { offlineSyncService, OUTBOX_CHANGED_EVENT, OUTBOX_SYNCED_EVENT, type ChangeState, type ChangeView } from '../../services/mobile/offlineSync.service';
+import { buildDiagnostic } from '../../services/mobile/outboxDiagnostic';
+import { idbStore } from '../../utils/idb/store';
+import { plural } from '../../utils/plural';
+import type { UserRole } from '../../utils/supabase/types';
+
+interface Props {
+  userRole?: UserRole;
+  onBack: () => void;
+}
+
+const STATE_LABEL: Record<ChangeState, string> = {
+  waiting: 'Waiting to send',
+  failed: "Couldn't send",
+  'other-account': 'Another account',
+  'signed-out': 'Sign in to send',
+};
+const STATE_STYLE: Record<ChangeState, string> = {
+  waiting: 'border-amber-200 bg-amber-50 text-amber-800',
+  failed: 'border-red-200 bg-red-50 text-red-700',
+  'other-account': 'border-gray-300 bg-gray-50 text-gray-700',
+  'signed-out': 'border-gray-300 bg-gray-50 text-gray-700',
+};
+
+const KIND_LABEL: Record<string, string> = {
+  INVENTORY_SCAN: 'Scan', INVENTORY_CLEAR: 'Uncheck', INVENTORY_NOTE_UPDATE: 'Note', ASSET_STATUS_UPDATE: 'Status change',
+  MAINTENANCE_SEND: 'To maintenance', MAINTENANCE_RETURN: 'Back from maintenance', MAINTENANCE_UPDATE: 'Maintenance details',
+  KIT_ASSIGNMENT_ADD: 'Kit added to the gig', KIT_ASSIGNMENT_REMOVE: 'Kit removed from the gig', GIG_KIT_PLAN_ADD: 'Kit planned',
+  GIG_KIT_PLAN_REMOVE: 'Kit unplanned', GIG_LOOSE_LINE_SET: 'Loose items', GIG_LOOSE_LINE_REMOVE: 'Loose items', CREW_ARRIVAL: 'Arrival time',
+  RECEIPT_UPLOAD: 'Receipt', STAFF_ASSIGNMENT_UPDATE: 'Staff reply', BIO_ENROLL: 'Device',
+};
+
+interface Labels { gig: string | null; what: string }
+
+/** What a change is for, in words, from the packing list kept on this phone for its gig. */
+function labelsFor(change: ChangeView, lists: Map<string, any>): Labels {
+  const p = change.item.payload ?? {};
+  const list = p.gig_id ? lists.get(p.gig_id) : null;
+  const kit = (list?.kits ?? []).map((a: any) => a.kit).find((k: any) => k?.id === p.kit_id);
+  let asset: string | null = null;
+  if (p.asset_id && list) {
+    for (const a of (list.kits ?? []).flatMap((x: any) => [...(x.kit?.assets ?? []), ...(x.kit?.direct_assets ?? [])])) {
+      if ((a.asset_id ?? a.asset?.id) === p.asset_id && a.asset?.manufacturer_model) { asset = a.asset.manufacturer_model; break; }
+    }
+    if (!asset) {
+      for (const records of Object.values(list.item_records ?? {}) as any[][]) {
+        const r = records.find((x) => x.id === p.asset_id);
+        if (r) { asset = r.manufacturer_model ?? null; break; }
+      }
+    }
+    asset ??= list.extra_assets?.[p.asset_id]?.manufacturer_model ?? null;
+  }
+  return { gig: list?.gig_title ?? null, what: asset ?? kit?.name ?? KIND_LABEL[change.item.type] ?? change.item.type };
+}
+
+const ago = (ms: number) => {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
+};
+
+/**
+ * Pending scans: every change queued on this phone that has not reached the server, and why (waiting, couldn't send, another
+ * account's). Read-only: it never sends, retries, changes or removes anything. An Admin sees every change on the phone; anyone
+ * else only their own. "Copy diagnostic" puts counts and error codes (no names) on the clipboard to send for help.
+ */
+export default function PendingScansScreen({ userRole, onBack }: Props) {
+  const [view, setView] = useState<{ me: string | null; changes: ChangeView[] } | null>(null);
+  const [labels, setLabels] = useState<Map<number, Labels>>(new Map());
+
+  const load = useCallback(async () => {
+    try {
+      const next = await offlineSyncService.reviewChanges();
+      setView(next);
+      const lists = new Map<string, any>();
+      for (const gigId of new Set(next.changes.map((c) => c.item.payload?.gig_id).filter(Boolean) as string[])) {
+        try { lists.set(gigId, await idbStore.getPackingList(gigId)); } catch { /* names are a courtesy */ }
+      }
+      setLabels(new Map(next.changes.map((c) => [c.item.id as number, labelsFor(c, lists)])));
+    } catch (error) {
+      console.error('Could not read the pending changes:', error);
+      setView({ me: null, changes: [] });
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    window.addEventListener(OUTBOX_SYNCED_EVENT, load);
+    window.addEventListener(OUTBOX_CHANGED_EVENT, load);
+    return () => {
+      window.removeEventListener(OUTBOX_SYNCED_EVENT, load);
+      window.removeEventListener(OUTBOX_CHANGED_EVENT, load);
+    };
+  }, [load]);
+
+  const isAdmin = userRole === 'Admin';
+  const shown = (view?.changes ?? []).filter((c) => isAdmin || c.state !== 'other-account');
+
+  const copy = async () => {
+    const text = buildDiagnostic(shown, { now: Date.now(), online: typeof navigator === 'undefined' ? true : navigator.onLine, signedIn: !!view?.me });
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('Diagnostic copied');
+    } catch {
+      toast.error("Couldn't copy. Select the text and copy it by hand.");
+    }
+  };
+
+  return (
+    <div className="space-y-4 pb-20">
+      <div className="flex items-center gap-3">
+        <Button variant="outline" size="icon" aria-label="Back" onClick={onBack}><ArrowLeft className="w-4 h-4" /></Button>
+        <div>
+          <h1 className="text-lg font-bold text-gray-900">Pending scans</h1>
+          <p className="text-sm text-gray-600">Changes on this phone that have not reached the server</p>
+        </div>
+      </div>
+
+      {view && (
+        <Button variant="outline" className="w-full h-11" onClick={() => void copy()}>
+          <Copy className="w-4 h-4 mr-2" />Copy diagnostic
+        </Button>
+      )}
+
+      {view && shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nothing is waiting to send.</p>
+      ) : (
+        <ul className="space-y-2">
+          {shown.map((c) => {
+            const l = labels.get(c.item.id as number);
+            const tries = c.item.attempts ?? 0;
+            return (
+              <li key={c.item.id} className="rounded-lg border p-3 text-sm space-y-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{l?.what ?? KIND_LABEL[c.item.type] ?? c.item.type}</p>
+                    {l?.gig && <p className="text-xs text-muted-foreground truncate">{l.gig}</p>}
+                  </div>
+                  <Badge variant="outline" className={`shrink-0 text-[10px] ${STATE_STYLE[c.state]}`}>{STATE_LABEL[c.state]}</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {[KIND_LABEL[c.item.type] ?? c.item.type, c.item.payload?.status, c.item.payload?.quantity > 1 ? `× ${c.item.payload.quantity}` : null, ago(Date.now() - c.item.timestamp)]
+                    .filter(Boolean).join(' · ')}
+                  {tries > 0 ? ` · ${plural(tries, 'try', 'tries')}` : ''}
+                </p>
+                {c.item.last_error && <p className="text-xs text-red-700 break-words">{`Last error: ${c.item.last_error}`}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

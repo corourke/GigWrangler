@@ -483,7 +483,7 @@ describe('offlineSyncService: whose changes sync, and how often', () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: { message: 'TypeError: Failed to fetch', code: '' } }))
     let saved: any = item({})
     vi.mocked(idbStore.getOutbox).mockImplementation(async () => [saved])
-    vi.mocked(idbStore.updateOutboxItem).mockImplementation(async (i: any) => { saved = { ...i } })
+    vi.mocked(idbStore.updateOutboxItem).mockImplementation((async (i: any) => { saved = { ...i } }) as any)
     for (let n = 0; n < 8; n++) await offlineSyncService.processOutbox({ force: true })
     expect(saved.attempts).toBe(0)
     expect(saved.failed).toBeFalsy()
@@ -492,14 +492,14 @@ describe('offlineSyncService: whose changes sync, and how often', () => {
     expect(toast.error).not.toHaveBeenCalled()
     expect(idbStore.removeFromOutbox).not.toHaveBeenCalled()
     vi.mocked(idbStore.getOutbox).mockReset().mockResolvedValue([])
-    vi.mocked(idbStore.updateOutboxItem).mockReset().mockResolvedValue(undefined)
+    vi.mocked(idbStore.updateOutboxItem).mockReset().mockResolvedValue(undefined as any)
   })
 
   it('waits before trying a change again after a failed request, longer each time, unless asked to try now', async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: { message: 'Failed to fetch', code: '' } }))
     let saved: any = item({})
     vi.mocked(idbStore.getOutbox).mockImplementation(async () => [saved])
-    vi.mocked(idbStore.updateOutboxItem).mockImplementation(async (i: any) => { saved = { ...i } })
+    vi.mocked(idbStore.updateOutboxItem).mockImplementation((async (i: any) => { saved = { ...i } }) as any)
     await offlineSyncService.processOutbox({ force: true })
     expect(saved.next_attempt_at).toBeGreaterThan(Date.now())
     const firstWait = saved.next_attempt_at - saved.last_attempt_at
@@ -510,7 +510,7 @@ describe('offlineSyncService: whose changes sync, and how often', () => {
     expect(mockFrom).toHaveBeenCalledTimes(1)
     expect(saved.next_attempt_at - saved.last_attempt_at).toBeGreaterThan(firstWait)
     vi.mocked(idbStore.getOutbox).mockReset().mockResolvedValue([])
-    vi.mocked(idbStore.updateOutboxItem).mockReset().mockResolvedValue(undefined)
+    vi.mocked(idbStore.updateOutboxItem).mockReset().mockResolvedValue(undefined as any)
   })
 
   it('leaves a failed change alone afterwards', async () => {
@@ -778,15 +778,15 @@ describe('offlineSyncService: add at pack-out, then Uncheck, offline then synced
       outbox.splice(outbox.findIndex((i) => i.id === id), 1)
     })
 
-    // Offline: both fail and wait, with their tries counted.
+    // Offline: both fail and wait; a failed request doesn't use up a try.
     await offlineSyncService.sendOutbox()
     expect(outbox).toHaveLength(2)
-    expect(outbox.every((i) => i.attempts === 1 && !i.failed)).toBe(true)
+    expect(outbox.every((i) => i.attempts === 0 && i.transport_failures === 1 && !i.failed)).toBe(true)
     expect(state.rows).toHaveLength(0)
 
     // Back online: the add goes through, then the Uncheck finds that row and removes it.
     state.online = true
-    await offlineSyncService.sendOutbox()
+    await offlineSyncService.sendOutbox({ force: true })
     expect(outbox).toHaveLength(0)
     expect(state.rows).toHaveLength(0)
   })

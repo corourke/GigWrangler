@@ -65,6 +65,7 @@ const MobileGigDetail = lazy(() => import('../components/mobile/MobileGigDetail'
 const MobileDaySheet = lazy(() => import('../components/mobile/MobileDaySheet'));
 const MobileInventoryMode = lazy(() => import('../components/mobile/MobileInventoryMode'));
 const MobileSettings = lazy(() => import('../components/mobile/MobileSettings'));
+const PendingScansScreen = lazy(() => import('../components/mobile/PendingScansScreen'));
 const MobileToday = lazy(() => import('../components/mobile/MobileToday'));
 const MobileGearHome = lazy(() => import('../components/mobile/gear/MobileGearHome'));
 const MobileKitEditor = lazy(() => import('../components/mobile/gear/MobileKitEditor'));
@@ -96,6 +97,7 @@ function MobileShell({ active, children }: { active: string; children: ReactNode
     else if (route === 'mobile-gear') navigate('/gear');
     else if (route === 'mobile-inventory') navigate('/inventory');
     else if (route === 'mobile-settings') navigate('/settings');
+    else if (route === 'mobile-pending') navigate('/pending-scans');
   };
   return (
     <MobileLayout
@@ -767,6 +769,15 @@ function InventoryRoute({ legacy = false }: { legacy?: boolean }) {
   );
 }
 
+/** Pending scans (#623): what has not reached the server from this phone. Read-only. */
+function PendingScansRoute() {
+  const { userRole } = useOrgScope();
+  const { isMobile } = useAppShell();
+  const nav = useNav();
+  const screen = <PendingScansScreen userRole={userRole} onBack={() => nav.navigate('/settings')} />;
+  return isMobile ? <MobileShell active="mobile-settings">{screen}</MobileShell> : <div className="mx-auto max-w-md p-4">{screen}</div>;
+}
+
 function SettingsRoute() {
   const { tab } = useParams();
   const { user, organization, userRole } = useOrgScope();
@@ -776,7 +787,7 @@ function SettingsRoute() {
   if (isMobile) {
     return (
       <MobileShell active="mobile-settings">
-        <MobileSettings onLogout={nav.logoutAndHome} onLock={lockMobile} />
+        <MobileSettings onLogout={nav.logoutAndHome} onLock={lockMobile} onOpenPending={() => nav.navigate('/pending-scans')} />
       </MobileShell>
     );
   }
@@ -884,6 +895,7 @@ function RouteTable() {
             <Route path="/" element={<LandingRedirect />} />
             <Route path="/dashboard" element={<DashboardRoute />} />
             <Route path="/today" element={<TodayRoute />} />
+            <Route path="/pending-scans" element={<PendingScansRoute />} />
             <Route path="/gigs" element={<GigListRoute />} />
             <Route path="/calendar" element={<GigListRoute view="calendar" />} />
             <Route path="/gigs/new" element={<GigCreateRoute />} />
