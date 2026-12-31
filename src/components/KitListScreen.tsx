@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import {Package, Plus, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { kitStatusDisplay, kitStatusSummary } from '../utils/packingSummary';
+import { kitLeadPlace, kitStatusDisplay, kitStatusSummary } from '../utils/packingSummary';
 import { useKitListData } from './kit/useKitListData';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
@@ -114,6 +114,12 @@ export default function KitListScreen({
     Object.entries(TAG_CONFIG).map(([key, val]) => [key, { label: key, color: val.color }])
   ), []);
 
+  // Where a kit is, as its status says: the packed pieces' place and gig while they lead, else its newest row's.
+  const placeOf = useCallback((kitId: string) => {
+    const tracking = kitTrackingSummary.get(kitId);
+    return tracking ? kitLeadPlace(tracking, tracking.isContainer ? undefined : kitPacking.get(kitId)) : { location: null, gigTitle: null };
+  }, [kitTrackingSummary, kitPacking]);
+
   const columns = useMemo<ColumnDef<any>[]>(() => [
     {
       id: 'name',
@@ -210,7 +216,7 @@ export default function KitListScreen({
     {
       id: 'last_location',
       header: 'Last Location',
-      accessor: (row) => kitTrackingSummary.get(row.id)?.location ?? null,
+      accessor: (row) => placeOf(row.id).location,
       readOnly: true,
       type: 'text',
       render: (value) => value ? <span className="text-xs">{value}</span> : <span className="text-xs text-muted-foreground">—</span>,
@@ -218,12 +224,12 @@ export default function KitListScreen({
     {
       id: 'active_gig',
       header: 'Active Gig',
-      accessor: (row) => kitTrackingSummary.get(row.id)?.gigTitle ?? null,
+      accessor: (row) => placeOf(row.id).gigTitle,
       readOnly: true,
       type: 'text',
       render: (value) => value ? <span className="text-xs">{value}</span> : <span className="text-xs text-muted-foreground">—</span>,
     },
-  ], [categories, TAG_PILL_CONFIG, kitTrackingSummary, kitFlattenedSummary, kitPacking, onViewKit]);
+  ], [categories, TAG_PILL_CONFIG, kitTrackingSummary, kitFlattenedSummary, kitPacking, onViewKit, placeOf]);
 
   const canEdit = canManage(userRole);
 
