@@ -305,7 +305,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // While still signed in, so the server removes this device (a shared phone stops getting
     // the last person's notifications).
     await releasePushOnSignOut();
-    await supabase.auth.signOut();
+    // Everywhere if the server answers; if it can't be reached, at least this device, so the app is not left signed in.
+    let reached = true;
+    try {
+      const { error } = await supabase.auth.signOut();
+      reached = !error;
+    } catch {
+      reached = false;
+    }
+    if (!reached) {
+      try { await supabase.auth.signOut({ scope: 'local' }); } catch (error) { console.error('Could not end the local session:', error); }
+    }
     releaseQueryCache();
     clearAllListViewState();
     setMustChangePassword(false);
