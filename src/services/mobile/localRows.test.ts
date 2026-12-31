@@ -58,3 +58,12 @@ describe('reconcileLocalRows: which rows without a server id are real, waiting s
     expect(r.unsent).toHaveLength(1)
   })
 })
+
+describe('held rows without a client id are told apart by what they are (one scan each)', () => {
+  const mk = (over: Record<string, unknown>) => ({ gig_id: 'g1', kit_id: 'k1', asset_id: null, status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z', ...over }) as any
+  it('keeps each, and does not list the same one twice', () => {
+    const a = mk({}), b = mk({ kit_id: 'k2' })
+    const { unsent } = reconcileLocalRows([], [], 'u1', [{ reason: 'orphan', row: a }, { reason: 'orphan', row: b }, { reason: 'orphan', row: { ...a } }])
+    expect(unsent).toHaveLength(2)
+  })
+})

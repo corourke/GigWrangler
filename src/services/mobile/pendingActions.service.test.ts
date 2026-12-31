@@ -125,3 +125,51 @@ describe('scans parked at sign-out are dealt with like any held scan (#623)', ()
     expect(idb.removeHeldScans).not.toHaveBeenCalled()
   })
 })
+
+// Retry and Discard act on ONE held scan. Scans held from an older build have no client id, so they are told apart by what they
+// are (gig, kit, record, status, time), never by an undefined id that every one of them shares.
+describe('Retry and Discard act on one held scan only', () => {
+  const noId = (over: Record<string, unknown> = {}) => ({ ...row(over), client_id: undefined })
+  const held = (r: any, extra: Record<string, unknown> = {}) => ({ reason: 'orphan', row: r, ...extra }) as any
+  const others = () => [
+    held(noId({ kit_id: 'k2' })),
+    held(noId({ asset_id: 'a2' })),
+    held(noId({ scanned_at: '2026-12-02T10:00:01Z' })),   // differs only by scanned_at
+    held(row({ client_id: 'with-id' })),
+  ]
+  const savedUnsent = () => (idb.putPackingList.mock.calls.at(-1)![1] as any).unsent as any[]
+
+  it('Discard of one id-less held scan leaves every other held scan, with or without an id', async () => {
+    const target = held(noId())
+    idb.getPackingList.mockResolvedValue({ gig_id: 'g1', tracking: [], unsent: [target, ...others()] })
+    await discardUnsent('g1', target)
+    expect(savedUnsent()).toHaveLength(4)
+    expect(savedUnsent().map((u) => u.row.kit_id + u.row.asset_id + u.row.scanned_at + (u.row.client_id ?? '')).sort())
+      .toEqual(others().map((u) => u.row.kit_id + u.row.asset_id + u.row.scanned_at + (u.row.client_id ?? '')).sort())
+  })
+
+  it('Discard of the scan that differs only by its time leaves the others', async () => {
+    const target = held(noId({ scanned_at: '2026-12-02T10:00:01Z' }))
+    idb.getPackingList.mockResolvedValue({ gig_id: 'g1', tracking: [], unsent: [held(noId()), target, held(noId({ kit_id: 'k2' }))] })
+    await discardUnsent('g1', target)
+    expect(savedUnsent()).toHaveLength(2)
+    expect(savedUnsent().some((u) => u.row.scanned_at === '2026-12-02T10:00:01Z')).toBe(false)
+  })
+
+  it('Retry of one id-less held scan queues that one and leaves every other held scan', async () => {
+    const target = held(noId())
+    idb.getPackingList.mockResolvedValue({ gig_id: 'g1', tracking: [], unsent: [target, ...others()] })
+    sync.queueTrackingUpdate.mockResolvedValue(undefined)
+    await retryUnsent('g1', target)
+    expect(sync.queueTrackingUpdate).toHaveBeenCalledTimes(1)
+    expect(savedUnsent()).toHaveLength(4)
+  })
+
+  it('Discard of a scan with an id leaves id-less ones, and the reverse', async () => {
+    const withId = held(row({ client_id: 'only' }))
+    const idless = [held(noId()), held(noId({ kit_id: 'k2' }))]
+    idb.getPackingList.mockResolvedValue({ gig_id: 'g1', tracking: [], unsent: [withId, ...idless] })
+    await discardUnsent('g1', withId)
+    expect(savedUnsent()).toHaveLength(2)
+  })
+})
