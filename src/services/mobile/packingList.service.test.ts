@@ -352,6 +352,17 @@ describe('packingListService.fetchGigPackingList', () => {
       expect(idbStore.removeHeldScans).toHaveBeenCalledWith([expect.objectContaining({ client_id: 'c8' })])
     })
 
+    it('a row marked sent that the server no longer has is dropped (cleared elsewhere), not held', async () => {
+      const result = await run([{ ...localRow('c1'), synced: true }], [])
+      expect(result.tracking).toEqual([])
+      expect(result.unsent).toEqual([])
+    })
+
+    it('a row marked sent is replaced by the server\'s row with its client id', async () => {
+      const result = await run([{ ...localRow('c1'), synced: true }], [], [{ id: 's1', gig_id: 'gig-1', kit_id: 'rack', asset_id: null, status: 'Checked Out', scanned_at: '2026-12-02T10:00:00+00:00', created_at: '2026-12-02T10:00:01Z', client_id: 'c1' }])
+      expect(result.tracking.map((t: any) => t.id)).toEqual(['s1'])
+    })
+
     it('drops a local row once the server has it (same client id)', async () => {
       const result = await run([localRow('c1')], [], [{ id: 's1', gig_id: 'gig-1', kit_id: 'rack', asset_id: null, status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z', created_at: '2026-12-02T10:00:01Z', client_id: 'c1' }])
       expect(result.tracking.map((t: any) => t.id)).toEqual(['s1'])

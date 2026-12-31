@@ -23,6 +23,8 @@ vi.mock('../../utils/idb/store', () => ({
     updateOutboxItem: vi.fn().mockResolvedValue(undefined),
     getDayOfShow: vi.fn().mockResolvedValue(undefined),
     putDayOfShow: vi.fn().mockResolvedValue(undefined),
+    getPackingList: vi.fn().mockResolvedValue(undefined),
+    putPackingList: vi.fn().mockResolvedValue(undefined),
   },
 }))
 
@@ -842,5 +844,36 @@ describe('offlineSyncService: reviewing the changes on this device', () => {
     expect(me).toBeNull()
     expect(changes.map((c) => c.state)).toEqual(['signed-out'])
     expect(idbStore.removeFromOutbox).not.toHaveBeenCalled()
+  })
+})
+
+
+// A scan that was sent is the server's now, but the phone's copy keeps its row (no server id) until the next fetch. It must say so,
+// or the screen reads a row with no change waiting as one that never went (#623).
+describe('offlineSyncService: a scan that was sent is marked sent on the phone\'s copy', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+
+  it('marks the cached row with that client id as synced, and only that row', async () => {
+    const chain = makeChain({ data: null, error: null })
+    mockFrom.mockReturnValue(chain)
+    const item = { ...outboxItem('INVENTORY_SCAN', { gig_id: 'g1', kit_id: 'k1', asset_id: 'a1', status: 'Checked Out', scanned_at: '2026-12-02T10:00:00Z', scanned_by: 'user-1', client_id: 'c1', organization_id: 'org-1' }), id: 3, actor_id: 'user-1' }
+    vi.mocked(idbStore.getOutbox).mockResolvedValueOnce([item])
+    vi.mocked(idbStore.getPackingList).mockResolvedValue({ gig_id: 'g1', tracking: [
+      { gig_id: 'g1', kit_id: 'k1', asset_id: 'a1', client_id: 'c1', status: 'Checked Out' },
+      { gig_id: 'g1', kit_id: 'k1', asset_id: 'a2', client_id: 'c2', status: 'Checked Out' },
+    ] })
+    await offlineSyncService.processOutbox()
+    const saved = vi.mocked(idbStore.putPackingList).mock.calls.at(-1)![1] as any
+    expect(saved.tracking.find((r: any) => r.client_id === 'c1').synced).toBe(true)
+    expect(saved.tracking.find((r: any) => r.client_id === 'c2').synced).toBeUndefined()
+  })
+
+  it('leaves the copy alone when the send fails', async () => {
+    const chain = makeChain({ data: null, error: { code: '42501', message: 'denied' } })
+    mockFrom.mockReturnValue(chain)
+    const item = { ...outboxItem('INVENTORY_SCAN', { gig_id: 'g1', kit_id: 'k1', asset_id: 'a1', status: 'Checked Out', scanned_at: 'x', scanned_by: 'user-1', client_id: 'c1', organization_id: 'org-1' }), id: 3, actor_id: 'user-1' }
+    vi.mocked(idbStore.getOutbox).mockResolvedValueOnce([item])
+    await offlineSyncService.processOutbox()
+    expect(idbStore.putPackingList).not.toHaveBeenCalled()
   })
 })
