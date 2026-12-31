@@ -3,7 +3,7 @@ import type { OutboxItem } from '../../utils/idb/store';
 
 type Row = {
   id?: string; gig_id: string; kit_id: string | null; asset_id: string | null; status: string; scanned_at: string;
-  client_id?: string | null; pending?: boolean; [field: string]: unknown;
+  client_id?: string | null; pending?: boolean; synced?: boolean; [field: string]: unknown;
 };
 
 export type UnsentReason = 'failed' | 'orphan' | 'other-account';
@@ -36,6 +36,8 @@ export function reconcileLocalRows(
 
   for (const row of tracking) {
     if (row.id) { kept.push(row); continue; }
+    // Sent: the server has it, and its row will replace this one at the next fetch. Until then this row is the truth, as done.
+    if (row.synced) { if (!serverKeys.has(keyOf(row)) && !(row.client_id && serverClientIds.has(row.client_id))) kept.push(row); continue; }
     if ((row.client_id && serverClientIds.has(row.client_id)) || serverKeys.has(keyOf(row))) continue;
     const entry = scans.find((i) => i.payload?.gig_id === row.gig_id && (row.client_id
       ? i.payload?.client_id === row.client_id

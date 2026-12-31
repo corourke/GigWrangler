@@ -351,7 +351,7 @@ export const packingListService = {
     // otherwise it is held apart, never deleted.
     const outbox = ((await idbStore.getOutbox()) || []) as any[];
     const { tracking: reconciled, unsent } = reconcileLocalRows(
-      [...(cached?.tracking || []).filter((r: any) => !r.id), ...enrichedTracking] as any[],
+      [...(cached?.tracking || []).filter((r: any) => !r.id && !r.synced), ...enrichedTracking] as any[],
       outbox,
       await currentUserId(),
       [...(cached?.unsent || []), ...(await idbStore.getHeldScans(gigId))],
