@@ -40,25 +40,42 @@ const KIND_LABEL: Record<string, string> = {
 
 interface Labels { gig: string | null; what: string }
 
-/** What a change is for, in words, from the packing list kept on this phone for its gig. */
+/**
+ * What a change is for, in words, from the packing list kept on this phone for its gig: the item scanned, how many and the box
+ * it is in ("20' XLR ×10 · in Cable Box"), a unit by name and tag, or a whole box ("Cable Box (whole box)").
+ */
 function labelsFor(change: ChangeView, lists: Map<string, any>): Labels {
   const p = change.item.payload ?? {};
   const list = p.gig_id ? lists.get(p.gig_id) : null;
   const kit = (list?.kits ?? []).map((a: any) => a.kit).find((k: any) => k?.id === p.kit_id);
-  let asset: string | null = null;
-  if (p.asset_id && list) {
+  const gig = list?.gig_title ?? null;
+  const fallback = KIND_LABEL[change.item.type] ?? change.item.type;
+  if (!p.asset_id) {
+    // A kit-level row: the box as a whole (a container's scan writes its own row and one for every line in it).
+    return { gig, what: kit?.name ? (kit.is_container ? `${kit.name} (whole box)` : kit.name) : fallback };
+  }
+  const inKit = kit?.name ? ` · in ${kit.name}` : '';
+  const qty = Math.max(1, Number(p.quantity ?? 1) || 1);
+  if (list) {
+    // A unit or lot named on a line of a kit.
     for (const a of (list.kits ?? []).flatMap((x: any) => [...(x.kit?.assets ?? []), ...(x.kit?.direct_assets ?? [])])) {
-      if ((a.asset_id ?? a.asset?.id) === p.asset_id && a.asset?.manufacturer_model) { asset = a.asset.manufacturer_model; break; }
-    }
-    if (!asset) {
-      for (const records of Object.values(list.item_records ?? {}) as any[][]) {
-        const r = records.find((x) => x.id === p.asset_id);
-        if (r) { asset = r.manufacturer_model ?? null; break; }
+      if ((a.asset_id ?? a.asset?.id) === p.asset_id && a.asset?.manufacturer_model) {
+        const tag = a.asset.tag_number ? ` (${a.asset.tag_number})` : '';
+        return { gig, what: `${a.asset.manufacturer_model}${tag}${qty > 1 ? ` ×${qty}` : ''}${inKit}` };
       }
     }
-    asset ??= list.extra_assets?.[p.asset_id]?.manufacturer_model ?? null;
+    // A lot that fills an "any" line: the line's item.
+    for (const [itemId, records] of Object.entries(list.item_records ?? {}) as [string, any[]][]) {
+      const r = records.find((x) => x.id === p.asset_id);
+      if (!r) continue;
+      const line = (kit?.any_lines ?? []).find((l: any) => l.item_id === itemId);
+      const name = line?.item_name ?? r.manufacturer_model ?? null;
+      if (name) return { gig, what: `${name} ×${qty}${inKit}` };
+    }
+    const extra = list.extra_assets?.[p.asset_id]?.manufacturer_model;
+    if (extra) return { gig, what: `${extra}${qty > 1 ? ` ×${qty}` : ''}${inKit}` };
   }
-  return { gig: list?.gig_title ?? null, what: asset ?? kit?.name ?? KIND_LABEL[change.item.type] ?? change.item.type };
+  return { gig, what: kit?.name ?? fallback };
 }
 
 const isInactive = (list: any, organizationId?: string) =>
