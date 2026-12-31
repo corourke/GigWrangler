@@ -3,7 +3,7 @@ import { TrackingStatusBadge } from '../inventory/TrackingStatusBadge';
 import { queryKeys } from '../../lib/queryKeys';
 import { getKitTrackingDetail } from '../../services/inventoryManagement.service';
 import { getKitPackingAtGig } from '../../services/kitPacking.service';
-import { kitStatusDisplay } from '../../utils/packingSummary';
+import { kitLeadPlace, kitStatusDisplay } from '../../utils/packingSummary';
 
 interface Props {
   organizationId: string;
@@ -36,7 +36,7 @@ export default function KitTrackingCard({ organizationId, kitId, isContainer }: 
   // No status until the count is known, so the newest scan's status never flashes before the pieces' lead replaces it.
   const counting = !!packingGig && !isContainer && packing.isPending;
   const shown = kitStatusDisplay(d.status, isContainer ? undefined : packing.data);
-  const gigTitle = shown?.count !== null && shown?.count !== undefined ? d.gigTitle ?? d.rowGigTitle : d.gigTitle;
+  const place = kitLeadPlace(d, isContainer ? undefined : packing.data);
 
   return (
     <div>
@@ -48,8 +48,8 @@ export default function KitTrackingCard({ organizationId, kitId, isContainer }: 
           <>
             <TrackingStatusBadge status={shown.status} />
             {shown.count !== null && <span className="text-muted-foreground">{`${shown.count} of ${shown.total}`}</span>}
-            {d.location && <span>{d.location}</span>}
-            {gigTitle && <span>{`at ${gigTitle}`}</span>}
+            {place.location && <span>{place.location}</span>}
+            {place.gigTitle && <span>{`at ${place.gigTitle}`}</span>}
           </>
         ) : (
           <span className="text-gray-600">Not tracked yet</span>

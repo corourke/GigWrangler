@@ -117,3 +117,18 @@ export function kitStatusDisplay(status: string | null, summary: KitPackingSumma
   if (lead) return lead;
   return status ? { status, count: null, total: null } : null;
 }
+
+/**
+ * The place and gig that go with the status `kitStatusDisplay` shows. While the pieces lead (some are packed) they are the packed
+ * pieces' place and the gig of the newest row, even if that row says a piece came home; otherwise the newest row's own place and
+ * gig (none once it came home).
+ */
+export function kitLeadPlace(
+  tracking: { location?: string | null; gigTitle?: string | null; rowGigTitle?: string | null },
+  summary: KitPackingSummary | undefined,
+): { location: string | null; gigTitle: string | null } {
+  if (kitStatusLead(summary)) {
+    return { location: kitLocationSummary(summary).text || null, gigTitle: tracking.gigTitle ?? tracking.rowGigTitle ?? null };
+  }
+  return { location: tracking.location ?? null, gigTitle: tracking.gigTitle ?? null };
+}
