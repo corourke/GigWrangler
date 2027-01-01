@@ -769,7 +769,6 @@ describe('MobileInventoryMode', () => {
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await screen.findByText('Stage Box')
       expect(screen.getByText('0 / 10 pieces')).toBeInTheDocument()
-      await user.click(screen.getByText('Stage Box'))
       expect(screen.getByText('XLR Cable')).toBeInTheDocument()
       expect(screen.queryByText('Old XLR')).not.toBeInTheDocument()
       const kitRow = screen.getByText('Stage Box').closest('.flex.items-stretch') as HTMLElement

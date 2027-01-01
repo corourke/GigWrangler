@@ -384,7 +384,8 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 if (!kit) {
                   return null;
                 }
-                const expandedAssets = assetsSource === 'direct' ? (kit.direct_assets ?? kit.assets ?? []) : (kit.assets ?? []);
+                // An Inactive lot or unit is not listed (#623): it is left out of the counts too.
+                const expandedAssets = (assetsSource === 'direct' ? (kit.direct_assets ?? kit.assets ?? []) : (kit.assets ?? [])).filter((a: any) => a?.asset?.status !== 'Inactive');
 
                 const kitTracking = getDisplayedTrackingRecord(packingList?.tracking || [], kit.id);
                 const isKitChecked = packingList ? isKitFullyScanned(packingList.tracking || [], packingList, kit, selectedMode.resultingStatus) : false;

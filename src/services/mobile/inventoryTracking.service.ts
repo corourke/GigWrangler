@@ -124,9 +124,12 @@ type CascadeTarget = { kit_id: string; asset_id: string | null; quantity: number
 /** A tracked unit: one physical thing, so listed twice it's still 1. */
 const isUnitLine = (a: any) => !!a?.asset && recordKind(a.asset) === 'unit' && Number(a.asset.quantity ?? 1) <= 1;
 
+/** A line whose equipment is Inactive (#623, Cameron): left out of the totals, the list and a kit's scan, as the server's list leaves it out. */
+const isInactiveLine = (a: any) => a?.asset?.status === 'Inactive';
+
 const getDirectAssets = (kit: any): { asset_id: string; quantity: number; unit: boolean }[] =>
   (kit?.direct_assets ?? kit?.assets ?? [])
-    .filter((a: any) => assetIdOf(a))
+    .filter((a: any) => assetIdOf(a) && !isInactiveLine(a))
     .map((a: any) => ({ asset_id: assetIdOf(a), quantity: quantityOf(a), unit: isUnitLine(a) }));
 
 /**
@@ -173,7 +176,7 @@ const collectCascade = (packingList: any, kitId: string, owningKitId: string, mu
     // The container's contents are fixed: their flattened totals (kit_flattened_cache).
     return [
       { kit_id: kitId, asset_id: null, quantity: 1, fixed: true },
-      ...(kit.assets || []).filter((a: any) => assetIdOf(a))
+      ...(kit.assets || []).filter((a: any) => assetIdOf(a) && !isInactiveLine(a))
         .map((a: any) => ({ kit_id: kitId, asset_id: assetIdOf(a), quantity: quantityOf(a), fixed: true })),
     ];
   }
