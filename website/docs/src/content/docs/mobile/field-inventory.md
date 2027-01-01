@@ -83,40 +83,46 @@ and Admins): "Tap a line to take out only some of it." appears, and a container'
 are listed so you can reach them (a plain kit's lines are always listed). The button reads **Done** while this is on.
 
 Tap an "any" line or a lot's line, in a kit or a box, and **Exceptions:** *item* opens,
-with a note such as "Line calls for 11; 4 already counted". Split the line three ways:
+with a note such as "Line calls for 11; 4 already counted". Split the line:
 
 - **Take**: what goes out now.
 - **Maintenance**: what goes for repair instead. When you flag more, **Maintenance
   location**, **Expected back** and **Note** appear.
+- **Missing** ("written off"): what's lost. Only Admins and Managers see it, and it needs
+  a connection ("Missing needs a connection.").
 - **Remain**: what stays behind. In **Pack-Out** it "stays in the warehouse"; in
   **Load Truck**, **Load-In** and **Load-Out** it "stays where it is".
 
 Use the **One fewer** and **One more** buttons beside each, or type a number (it settles
-on the nearest allowed number when you leave the box). **Take** and **Maintenance** are
-totals so far: **Take** starts at what's already counted, and **Maintenance** at what's
-already in maintenance or flagged for it, including pieces of the item sent for repair
-from elsewhere, since they aren't there to take. Neither can go lower, and **Take**
-can't go past what's left at home after those. A line sums it up, such as "4 take · 1 maintenance · 6 remain (11 in
-all)" (a part that's 0 is left out). **Apply** works once something has changed; tap it,
-or **Cancel**.
+on the nearest allowed number when you leave the box). **Take**, **Maintenance** and
+**Missing** are totals so far: **Take** starts at what's already counted, and
+**Maintenance** at what's already in maintenance or flagged for it, including pieces of
+the item sent for repair from elsewhere, since they aren't there to take. None of them
+can go lower; to take back a write-off, [undo it](/equipment/assigning-to-a-gig/#undoing-a-write-off)
+as usual. **Take** can't go past what's left at home after those. A line sums it up,
+such as "4 take · 1 maintenance · 2 missing · 3 remain (10 in all)" (a part that's 0 is
+left out). **Apply** works once something has changed; tap it, or **Cancel**.
 
-Only the difference is written. Pieces are taken from the lot with the most at home
-first (the older lot if two are level). When you take some and send some to
-maintenance, the maintenance pieces go first, from a lot with nothing out at this gig,
-so they go in at once. **Remain**
-writes nothing, and the kit or box itself isn't checked off. You see the summary, and the
-line shows, for example, "Any · 4 / 11"; the kit's "N of M" count updates too. When some
-are taken and some are going to maintenance, the line adds the maintenance count, such
-as "Any · 8 / 11" and "3 maintenance". The line is done once what's taken and what's in
-maintenance add up to what it calls for, as long as at least one piece is taken:
-maintenance alone never checks a line off. The totals at the top, the kit's count and
-the box's check follow the same rule. If there
-isn't enough at home, it says so, such as "XLR Cable, 50 ft: 3 short. Scan tagged ones
-to fill the rest." Checking off the whole kit or box later tops the line up to what it
-calls for; what's already out stays.
+Only the difference is written, in this order: missing pieces are written off at once
+from the lots still at home (marked **Missing**, as from the gig's Not returned list),
+then the maintenance pieces go, from a lot with nothing out at this gig so they go in at
+once, then the pieces taken, from the lot with the most at home first (the older lot if
+two are level). If the write-off is refused, nothing else is changed: "Could not mark
+them missing. Nothing else was changed." **Remain** writes nothing, and the kit or box
+itself isn't checked off.
 
-A unit is still checked off with a tap. Taking out fewer than you already have, marking
-pieces missing, or bringing back only some outside **Unload** isn't possible yet.
+You see the summary, and the line shows, for example, "Any · 4 / 11"; the kit's "N of
+M" count updates too. When some are taken and others are going to maintenance or
+missing, the line adds them, such as "Any · 6 / 10" and "2 missing", or "3
+maintenance". The line is done once what's taken, in maintenance and missing add up to
+what it calls for, as long as at least one piece is taken: maintenance or missing alone
+never checks a line off. The totals at the top, the kit's count and the box's check
+follow the same rule. If there isn't enough at home, it says so, such as "XLR Cable, 50
+ft: 3 short. Scan tagged ones to fill the rest." Checking off the whole kit or box later
+tops the line up to what it calls for; what's already out stays.
+
+A unit is still checked off with a tap. Taking out fewer than you already have, or
+bringing back only some outside **Unload**, isn't possible yet.
 
 ## Before you pack
 
