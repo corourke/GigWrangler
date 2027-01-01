@@ -17,7 +17,7 @@ Every gig has a **Financials** tab (Admins and Managers). It shows the gig's **m
 | **Costs** | Money out: paid, owed, and staff booked but not yet finalized |
 | **Net** | Expected minus costs, with your margin |
 
-The badge next to the title sums up money in: **Paid**, **Payment due**, **Overdue**, or the stage of what's still open.
+The badge next to the title sums up money in: **Paid**, **Payment due**, **Overdue**, or the stage of what's still open. A cancelled gig shows nothing as due or overdue: the badge shows the stage, such as "Invoiced, due Oct 26", and **Owed to you** says "Gig cancelled".
 
 ## Stages
 
