@@ -44,8 +44,9 @@ Tap **Scan** and point the camera at a tag. If there's no camera, enter the tag 
 - **A container's tag**, such as the "Mic Case", checks off the case. What's inside
   travels with it, so you don't scan the contents. Tapping the container's own circle
   does the same. In **Pack-Out**, **Load Truck**, **Load-In** and **Load-Out** a
-  container is one line: what's inside isn't listed. (In **Unload** you can still open
-  it to see its contents.)
+  container is one line: what's inside isn't listed, unless
+  [Exceptions](#taking-out-only-some) is on. (In **Unload** you can still open it to see
+  its contents.)
 
 A tag that isn't on the gig shows "… isn't on this gig." In **Pack-Out** and
 **Load Truck** you can add it instead; see
@@ -73,6 +74,29 @@ An "any" line asks for a number of any units of an item, such as
 - **Items with no tags:** tap the line. GigWrangler takes the pieces from what's at
   home and fills the line, skipping lots that are in maintenance or inactive. If there
   aren't enough, a message says how many are short.
+
+## Taking out only some
+
+Sometimes you take only part of a line, such as 4 of the 11 cables an "any" line in a
+cable box calls for. Outside **Unload**, tap **Exceptions** at the top (Staff, Managers
+and Admins): "Tap a line to take out only some of it." appears, and a container's lines
+are listed so you can reach them. The button reads **Done** while this is on.
+
+Tap an "any" line, and a counter opens with the item's name and **How many**, such as
+"Line calls for 11; 4 already counted". Use **One fewer** and **One more**, or type the
+number: it's the total taken out so far, so it starts at what's already out and can't go
+below it. Tap **Confirm** (or **Cancel**). Only the difference is written, taken from
+the item's oldest lots first, and the box itself isn't checked off.
+
+You see, for example, "XLR Cable, 50 ft: 4 of 11", and the line shows "Any · 4 / 11";
+the kit's "N of M" count updates too. If there isn't enough at
+home, it says so, such as "XLR Cable, 50 ft: 3 short. Scan tagged ones to fill the
+rest." When the line is full you see "Item checked". Checking off the whole box later
+tops the line up to what it calls for; the 4 already out stay.
+
+A lot's line opens its usual [counter](#counting-pieces), now inside a container too, and
+a unit is still checked off with a tap. Taking out fewer than you already have, or
+bringing back only some outside **Unload**, isn't possible yet.
 
 ## Before you pack
 
