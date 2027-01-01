@@ -78,7 +78,7 @@ An "any" line asks for a number of any units of an item, such as
 ## Taking out only some
 
 Sometimes you take only part of a line, such as 4 of the 11 cables an "any" line in a
-kit or a box calls for. Outside **Unload**, tap **Exceptions** at the top (Staff, Managers
+kit or a box calls for. Outside **Unload**, tap **Exceptions**, beside the **Location** box at the top (Staff, Managers
 and Admins): "Tap a line to take out only some of it." appears, and a container's lines
 are listed so you can reach them (a plain kit's lines are always listed). The button reads **Done** while this is on.
 
@@ -119,7 +119,7 @@ When you count fewer than went out, GigWrangler asks about the rest:
 
 Tapping an "any" line's or a unit's check still brings everything back at once; on a lot,
 tap **Confirm** in its counter. When some pieces didn't
-come back, or need repair, tap **Exceptions** at the top
+come back, or need repair, tap **Exceptions**, beside the **Location** box at the top
 (Staff, Managers and Admins; Viewers don't have it). "Tap a line to handle part of
 it." appears, and lines with pieces still out get a light outline: tap one to
 open its sheet. The button reads **Done** while this is on; tap it to go back to normal
