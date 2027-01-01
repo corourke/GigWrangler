@@ -12,6 +12,7 @@ import { claimQueryCache, releaseQueryCache } from '../lib/queryCacheOwner';
 import { clearAllListViewState } from '../utils/listViewState';
 import { releasePushOnSignOut } from '../services/push.service';
 import { getTwoFactorStatus, reminderUntil } from '../services/twoFactor.service';
+import { perfMark } from '../utils/perfMark';
 
 /** Clearing the phone's offline copy must never block signing in or out. */
 const quietly = (p: Promise<unknown>) => p.catch((err) => {
@@ -69,12 +70,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     if (import.meta.env.DEV) console.log('[TRACE] AuthContext: refreshProfile starting');
     isRefreshing.current = true;
+    perfMark('refresh:start');
     
     const supabase = createClient();
     
     try {
       const session = providedSession || (await supabase.auth.getSession()).data.session;
       
+      perfMark('session:got');
       if (session?.user) {
         if (import.meta.env.DEV) console.log('[TRACE] AuthContext: Session found for user', session.user.id);
         // Nothing cached for someone else survives into this person's screens.
@@ -99,6 +102,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         let allowedThrough = false;
         try {
           const twoFactor = await twoFactorRequest;
+          perfMark('twofactor:done');
           setTwoFactorPending(twoFactor.needsCode);
           setTwoFactorSetupRequired(twoFactor.setupRequired);
           setTwoFactorReminderUntil(reminderUntil(twoFactor));
@@ -114,6 +118,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         let earlyFailed = false;
         if (allowedThrough) {
           try { earlyData = await early; } catch (e) { earlyFailed = true; earlyError = e; }
+          perfMark('early:done');
         }
         // Someone already active needs no conversion (it would change nothing), so their data is already the answer.
         const reuseEarly = earlyData?.profile?.user_status === 'active';
@@ -128,7 +133,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         // The phone's offline copy is this person's: cleared first if someone else had it.
+        perfMark('convert:done');
         await quietly(claimOfflineStore(session.user.id));
+        perfMark('claim:done');
 
         // Fetch complete user data in one single secure RPC call
         if (import.meta.env.DEV) console.log('[TRACE] AuthContext: Fetching complete user data...');
@@ -156,6 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           completeUserData = saved;
           fromSaved = true;
         }
+        perfMark('data:done');
         setProfileLoadError(null);
         const { profile, organizations: orgs } = completeUserData;
         if (!fromSaved) saveCachedAccount(session.user.id, profile, orgs);
@@ -219,6 +227,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (import.meta.env.DEV) console.error('[TRACE] AuthContext: Error refreshing profile:', error);
     } finally {
       if (import.meta.env.DEV) console.log('[TRACE] AuthContext: refreshProfile complete, setting isLoading=false');
+      perfMark('refresh:end');
       setIsLoading(false);
       isRefreshing.current = false;
     }

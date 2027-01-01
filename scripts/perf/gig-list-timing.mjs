@@ -99,6 +99,14 @@ async function timeOnce(page) {
   page.on('requestfinished', async (r) => onDone(r, await r.response()));
   page.on('requestfailed', (r) => onDone(r, null));
 
+  // The page's own timeline (measurement branch): long tasks from the very start, marks and resource timings read afterwards.
+  await page.addInitScript(() => {
+    window.__gwLong = [];
+    try {
+      new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__gwLong.push({ s: Math.round(e.startTime), d: Math.round(e.duration) }); })
+        .observe({ type: 'longtask', buffered: true });
+    } catch { /* long tasks are not reported by this browser */ }
+  });
   await page.goto(`${base}/gigs`);
   await page.getByText(new RegExp(gigText)).first().waitFor({ state: 'visible', timeout: 60_000 });
   const listMs = Math.round(performance.now() - started);
@@ -112,7 +120,19 @@ async function timeOnce(page) {
   // Settled can't be earlier than the list showing: a request that finished before the screen drew is not "later".
   const settledMs = Math.max(listMs, Math.round(lastDone - started));
   waterfall.sort((a, b) => a.start - b.start);
-  return { listMs, settledMs, requests, gigsKB: Math.round(gigsBytes / 102.4) / 10, timedOut, waterfall };
+  // Page-side timeline, ms from navigation start: marks (gw:*), long tasks, and every request the page made (names only, no queries).
+  const timeline = await page.evaluate(() => {
+    const out = [];
+    for (const m of performance.getEntriesByType('mark')) if (m.name.startsWith('gw:')) out.push({ at: Math.round(m.startTime), end: null, kind: 'mark', what: m.name.slice(3) });
+    for (const l of window.__gwLong || []) out.push({ at: l.s, end: l.s + l.d, kind: 'LONG TASK', what: `${l.d} ms` });
+    for (const r of performance.getEntriesByType('resource')) {
+      let what;
+      try { const u = new URL(r.name); what = u.pathname.split('/').slice(-2).join('/'); } catch { what = r.name.slice(0, 40); }
+      out.push({ at: Math.round(r.startTime), end: Math.round(r.responseEnd), kind: r.initiatorType, what });
+    }
+    return out.sort((a, b) => a.at - b.at);
+  }).catch(() => []);
+  return { listMs, settledMs, requests, gigsKB: Math.round(gigsBytes / 102.4) / 10, timedOut, waterfall, timeline };
 }
 
 async function measure() {
@@ -156,6 +176,8 @@ async function measure() {
   for (const r of report.filter((x) => x.kind === 'cold')) {
     console.log(`\nRequests in the first ${r.view} run (ms from the start; the list showed at ${r.runs[0].listMs} ms):`);
     for (const w of r.runs[0].waterfall) console.log(`  ${String(w.start).padStart(5)} to ${String(w.end).padStart(5)}  ${w.status}  ${w.what}`);
+    console.log(`\nPage timeline of the first ${r.view} run (ms from navigation start: marks, long tasks, files and requests):`);
+    for (const t of r.runs[0].timeline || []) console.log(`  ${String(t.at).padStart(5)} ${t.end == null ? '      ' : `to ${String(t.end).padStart(5)}`}  ${t.kind.padEnd(10)} ${t.what}`);
   }
   const out = path.join('scripts', 'perf', `results-${label}.json`);
   fs.writeFileSync(out, JSON.stringify({ label, latency, runs, base, report }, null, 2));
