@@ -1,3 +1,4 @@
+import { perfMark } from '../../utils/perfMark';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getGigExportAggregates, getGigsForOrganization } from '../../services/gig.service';
@@ -30,6 +31,7 @@ export function gigsForConflictCheck<T extends { end: string }>(gigs: readonly T
  */
 export function useGigListData(organizationId: string) {
   const queryClient = useQueryClient();
+  perfMark('useGigListData:render');
 
   const list = useQuery({
     queryKey: queryKeys.gigList(organizationId),

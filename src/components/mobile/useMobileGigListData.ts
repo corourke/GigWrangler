@@ -1,3 +1,4 @@
+import { perfMark } from '../../utils/perfMark';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys, invalidateAfterGigChange, invalidateAfterGigListChange } from '../../lib/queryKeys';
 import { getGigsForOrganization, updateGig } from '../../services/gig.service';
@@ -10,6 +11,7 @@ import type { GigStatus } from '../../utils/supabase/types';
 export function useMobileGigListData(orgId: string | undefined) {
   const queryClient = useQueryClient();
 
+  perfMark('useMobileGigListData:render');
   const gigsQuery = useQuery({
     queryKey: queryKeys.mobileGigs(orgId ?? ''),
     queryFn: async () => {

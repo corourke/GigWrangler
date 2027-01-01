@@ -1,3 +1,4 @@
+import { perfMark } from '../utils/perfMark';
 import { lazy, useEffect, useState } from 'react';
 import { Navigate, Outlet, useNavigate, useLocation } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
@@ -79,6 +80,7 @@ export function RequireAuth() {
     twoFactorPending, twoFactorSetupRequired, twoFactorReminderUntil, twoFactorVerified, logout,
   } = useAuth();
   const signedIn = !!user;
+  perfMark(`RequireAuth:${isLoading ? 'loading' : user ? 'user' : 'nouser'}`);
 
   // Fetch the landing screen's code while the org is being picked, so it is
   // ready when the first navigation happens.
@@ -130,6 +132,7 @@ export function RequireAuth() {
 export function RequireOrg() {
   const { organizations, selectedOrganization, selectOrganization } = useAuth();
   const location = useLocation();
+  perfMark(`RequireOrg:${selectedOrganization ? 'org' : 'noorg'}`);
 
   useEffect(() => {
     if (!selectedOrganization && organizations.length === 1) {
