@@ -52,7 +52,7 @@ Staff and Viewers see **Gig requests** and **Gig changes**. Managers also see **
 Some details:
 
 - **Gig changes** are gathered up: several edits close together send one alert, about two minutes after the last edit (at most 15 minutes after the first). Other edits, such as the title or notes, don't send one. A gig that's already over doesn't.
-- **Payments** come as one summary a day, in the morning in the US (15:00 UTC). It counts unpaid lines in both directions, money owed to you and bills you owe, that are due that day, plus any that became overdue in the past week. Each line is reminded once on its due date and once when it's overdue. The alert never shows amounts or names.
+- **Payments** come as one summary a day, in the morning in the US (15:00 UTC). It counts unpaid lines in both directions, money owed to you and bills you owe, that are due that day, plus any that became overdue in the past week. Each line is reminded once on its due date and once when it's overdue. Payments on cancelled gigs are not reminded. The alert never shows amounts or names.
 - You get at most 10 alerts an hour. Past that they wait in the bell.
 
 ## What the alerts say
