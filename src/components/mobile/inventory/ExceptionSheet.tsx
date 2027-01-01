@@ -42,7 +42,7 @@ function Stepper({ field, value, max, onChange }: { field: string; value: number
 }
 
 /**
- * Problems with a line on Unload (#598): how many came back, are missing, go to maintenance or stay at the gig. It opens only when
+ * Exceptions with a line on Unload (#598): how many came back, are missing, go to maintenance or stay at the gig. It opens only when
  * asked for; the plain tick on the row is unchanged. Apply hands the per-record plan to the screen's writers.
  */
 export function ExceptionSheet({ state, canMissing, missingNeedsConnection, canMaintenance, onClose, onApply }: Props) {
@@ -85,7 +85,7 @@ export function ExceptionSheet({ state, canMissing, missingNeedsConnection, canM
     <Dialog open={state !== null} onOpenChange={(open) => (!open && !busy ? onClose() : undefined)}>
       <DialogContent className="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-4 sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{`Problems: ${state?.name ?? ''}`}</DialogTitle>
+          <DialogTitle>{`Exceptions: ${state?.name ?? ''}`}</DialogTitle>
         </DialogHeader>
         <div data-testid="exception-body" className="min-h-0 space-y-3 overflow-y-auto">
         <p className="text-sm font-medium">{`${total} still out at the gig`}</p>

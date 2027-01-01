@@ -88,7 +88,6 @@ import { packingListService } from '../../services/mobile/packingList.service'
 import { toast } from 'sonner'
 
 const UNLOAD = SCANNING_MODES.find((m) => m.id === 'unload')!
-const PACK_OUT = SCANNING_MODES[0]
 
 const out = (asset_id: string, quantity: number, status = 'On Site', kit_id = 'box') =>
   ({ id: `t-${asset_id}-${status}`, gig_id: 'gig-1', kit_id, asset_id, status, quantity, scanned_at: '2026-10-09T10:00:00.000Z', scanned_by: 'user-1' })
@@ -111,11 +110,11 @@ const setList = (list: () => any) => {
   vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => list() as any)
 }
 
-const openProblems = async (user: ReturnType<typeof userEvent.setup>, name = "20' XLR") => {
+const openExceptions = async (user: ReturnType<typeof userEvent.setup>, name = "20' XLR") => {
   await user.click(await screen.findByText(UNLOAD.label))
-  await user.click(await screen.findByRole('button', { name: 'Problems' }))
+  await user.click(await screen.findByRole('button', { name: 'Exceptions' }))
   await user.click(await screen.findByText(name))
-  return screen.findByRole('dialog', { name: `Problems: ${name}` })
+  return screen.findByRole('dialog', { name: `Exceptions: ${name}` })
 }
 const more = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, field: string, n = 1) => {
   for (let i = 0; i < n; i++) await user.click(within(dialog).getByRole('button', { name: `One more ${field}` }))
@@ -137,12 +136,16 @@ describe('Unload exceptions', () => {
   })
 
   describe('the normal row', () => {
-    it('has no Problems control outside Unload', async () => {
+    it('has no Exceptions control outside Unload (the other modes get theirs with Take out only some)', async () => {
+      const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await screen.findByText("20' XLR")
-      expect(screen.queryByRole('button', { name: 'Problems' })).not.toBeInTheDocument()
-      await userEvent.setup().click(screen.getByText(PACK_OUT.label))
-      expect(screen.queryByRole('button', { name: 'Problems' })).not.toBeInTheDocument()
+      for (const mode of SCANNING_MODES.filter((m) => m.id !== 'unload')) {
+        await user.click(screen.getByText(mode.label))
+        expect(screen.queryByRole('button', { name: 'Exceptions' })).not.toBeInTheDocument()
+      }
+      await user.click(screen.getByText(UNLOAD.label))
+      expect(screen.getAllByRole('button', { name: 'Exceptions' })).toHaveLength(1)
     })
 
     it('on Unload, a row is the same as on any other mode: no extra button, same classes', async () => {
@@ -152,34 +155,34 @@ describe('Unload exceptions', () => {
       const row = (await screen.findByText("20' XLR")).closest('div.rounded-lg') as HTMLElement
       expect(row.className).toBe('flex items-stretch rounded-lg border text-sm transition-all bg-muted/20 border-border/50')
       expect(within(row).getAllByRole('button')).toHaveLength(1)
-      expect(screen.queryByRole('button', { name: /^Problems with/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Exceptions with/ })).not.toBeInTheDocument()
     })
 
-    it('there is one Problems control, in the header, and a Viewer has none', async () => {
+    it('there is one Exceptions control, in the header, and a Viewer has none', async () => {
       const user = userEvent.setup()
       const { unmount } = render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
-      expect(screen.getAllByRole('button', { name: 'Problems' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: 'Exceptions' })).toHaveLength(1)
       unmount()
       auth.role = 'Viewer'
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await userEvent.setup().click(await screen.findByText(UNLOAD.label))
       await screen.findByText("20' XLR")
-      expect(screen.queryByRole('button', { name: 'Problems' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Exceptions' })).not.toBeInTheDocument()
     })
 
-    it('Problems turns on a mode where tapping a row opens its sheet; Done leaves it', async () => {
+    it('Exceptions turns on a mode where tapping a row opens its sheet; Done leaves it', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
       await user.click(await screen.findByText("20' XLR"))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Problems' }))
-      expect(screen.getByText('Tap a line to report a problem with it.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Exceptions' }))
+      expect(screen.getByText('Tap a line to handle part of it.')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Done' }))
       await user.click(screen.getByText("20' XLR"))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(screen.queryByText('Tap a line to report a problem with it.')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tap a line to handle part of it.')).not.toBeInTheDocument()
     })
 
     it('on Unload, ticking the line still brings all of it back at once', async () => {
@@ -196,7 +199,7 @@ describe('Unload exceptions', () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(await screen.findByRole('button', { name: 'Problems' }))
+      await user.click(await screen.findByRole('button', { name: 'Exceptions' }))
       await user.click(await screen.findByText("20' XLR"))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
@@ -206,7 +209,7 @@ describe('Unload exceptions', () => {
     it('opens on request and says how many are still out, with all of them back to start', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       expect(within(dialog).getByText('11 still out at the gig')).toBeInTheDocument()
       expect(within(dialog).getByLabelText('Back home')).toHaveValue(11)
       expect(within(dialog).getByLabelText('Missing')).toHaveValue(0)
@@ -217,7 +220,7 @@ describe('Unload exceptions', () => {
     it('the steppers keep to what is out, and say what is left at the gig', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'Missing')
       expect(within(dialog).getByLabelText('Back home')).toHaveValue(10)
       await fewer(user, dialog, 'Back home', 2)
@@ -228,7 +231,7 @@ describe('Unload exceptions', () => {
     it('Cancel writes nothing', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'Missing')
       await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
       expect(writeOffPieces).not.toHaveBeenCalled()
@@ -240,7 +243,7 @@ describe('Unload exceptions', () => {
       auth.role = 'Staff'
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       expect(within(dialog).queryByLabelText('Missing')).not.toBeInTheDocument()
       expect(within(dialog).getByLabelText('To maintenance')).toBeInTheDocument()
     })
@@ -249,7 +252,7 @@ describe('Unload exceptions', () => {
       Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       expect(within(dialog).queryByLabelText('Missing')).not.toBeInTheDocument()
       expect(within(dialog).getByText('Marking missing needs a connection.')).toBeInTheDocument()
       expect(within(dialog).getByLabelText('To maintenance')).toBeInTheDocument()
@@ -260,7 +263,7 @@ describe('Unload exceptions', () => {
     it('all back is the same row the tick writes', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
       await vi.waitFor(() => expect(inventoryTrackingService.submitScan).toHaveBeenCalledWith(expect.objectContaining({ kitId: 'box', assetId: 'lot-x', quantity: 11, status: UNLOAD.resultingStatus })))
       expect(writeOffPieces).not.toHaveBeenCalled()
@@ -269,7 +272,7 @@ describe('Unload exceptions', () => {
     it('missing asks first, then writes the piece off and leaves nothing marked back that was not', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'Missing')
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
       expect(within(dialog).getByText("Mark 1 missing? This writes it off and can't be undone here.")).toBeInTheDocument()
@@ -283,7 +286,7 @@ describe('Unload exceptions', () => {
     it('"Go back" at the confirm writes nothing', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'Missing')
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
       await user.click(within(dialog).getByRole('button', { name: 'Go back' }))
@@ -294,7 +297,7 @@ describe('Unload exceptions', () => {
     it('passes what stays at the gig to the write-off, so its closing row is Not Returned', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'Missing')
       await fewer(user, dialog, 'Back home', 2)
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
@@ -305,7 +308,7 @@ describe('Unload exceptions', () => {
     it('what is left at the gig is one Not Returned row, as the short-return prompt writes it', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await fewer(user, dialog, 'Back home', 3)
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
       await vi.waitFor(() => expect(inventoryTrackingService.submitScan).toHaveBeenCalledWith(expect.objectContaining({ kitId: 'box', assetId: 'lot-x', quantity: 3, status: 'Not Returned' })))
@@ -316,7 +319,7 @@ describe('Unload exceptions', () => {
       Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'To maintenance')
       await user.type(within(dialog).getByLabelText('Maintenance location'), 'Repair Bench')
       await user.type(within(dialog).getByLabelText('Expected back'), '2027-01-20')
@@ -335,7 +338,7 @@ describe('Unload exceptions', () => {
     it('missing, maintenance and left at the gig together: one write-off, one flag, no second row', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'Missing')
       await more(user, dialog, 'To maintenance')
       await fewer(user, dialog, 'Back home', 1)
@@ -351,7 +354,7 @@ describe('Unload exceptions', () => {
       vi.mocked(writeOffPieces).mockRejectedValue(new Error('refused'))
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'Missing')
       await more(user, dialog, 'To maintenance')
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
@@ -370,7 +373,7 @@ describe('Unload exceptions', () => {
       vi.mocked(writeOffPieces).mockResolvedValueOnce('ok').mockRejectedValueOnce(new Error('refused'))
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'Missing', 8)
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
       await user.click(within(dialog).getByRole('button', { name: 'Mark missing' }))
@@ -392,7 +395,7 @@ describe('Unload exceptions', () => {
     it('does not ask with one record, and asks "Which ones?" with more than one', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       expect(within(dialog).queryByText('Which ones?')).not.toBeInTheDocument()
       await more(user, dialog, 'Missing')
       expect(within(dialog).getByText('Which ones?')).toBeInTheDocument()
@@ -401,7 +404,7 @@ describe('Unload exceptions', () => {
     it('takes missing pieces from the record with the most out first, and lets the person change it', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'Missing', 2)
       expect(within(dialog).getByLabelText('Missing from lot of 6')).toHaveValue(2)
       expect(within(dialog).getByLabelText('Missing from lot of 5')).toHaveValue(0)
@@ -416,7 +419,7 @@ describe('Unload exceptions', () => {
     it('Apply waits until each kind adds up across the records', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'Missing', 2)
       await fewer(user, dialog, 'Missing from lot of 6', 1)
       expect(within(dialog).getByRole('button', { name: 'Apply' })).toBeDisabled()
@@ -440,25 +443,25 @@ describe('Unload exceptions', () => {
       setList(() => withLotAndUnit([out('xlr', 10, 'On Site', 'top'), out('k12', 1, 'On Site', 'top')]))
     })
 
-    it('a lot row and a unit row each open the sheet in the Problems mode', async () => {
+    it('a lot row and a unit row each open the sheet in the Exceptions mode', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(await screen.findByRole('button', { name: 'Problems' }))
+      await user.click(await screen.findByRole('button', { name: 'Exceptions' }))
       await user.click(await screen.findByText('XLR Cable'))
-      expect(await screen.findByRole('dialog', { name: 'Problems: XLR Cable' })).toBeInTheDocument()
+      expect(await screen.findByRole('dialog', { name: 'Exceptions: XLR Cable' })).toBeInTheDocument()
       await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
       await user.click(screen.getByText('K12 Speaker'))
-      expect(await screen.findByRole('dialog', { name: 'Problems: K12 Speaker' })).toBeInTheDocument()
+      expect(await screen.findByRole('dialog', { name: 'Exceptions: K12 Speaker' })).toBeInTheDocument()
     })
 
     it('a lot: 9 back and 1 missing writes the one piece off', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(await screen.findByRole('button', { name: 'Problems' }))
+      await user.click(await screen.findByRole('button', { name: 'Exceptions' }))
       await user.click(await screen.findByText('XLR Cable'))
-      const dialog = await screen.findByRole('dialog', { name: 'Problems: XLR Cable' })
+      const dialog = await screen.findByRole('dialog', { name: 'Exceptions: XLR Cable' })
       expect(within(dialog).getByText('10 still out at the gig')).toBeInTheDocument()
       await more(user, dialog, 'Missing')
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
@@ -470,9 +473,9 @@ describe('Unload exceptions', () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(await screen.findByRole('button', { name: 'Problems' }))
+      await user.click(await screen.findByRole('button', { name: 'Exceptions' }))
       await user.click(await screen.findByText('K12 Speaker'))
-      const dialog = await screen.findByRole('dialog', { name: 'Problems: K12 Speaker' })
+      const dialog = await screen.findByRole('dialog', { name: 'Exceptions: K12 Speaker' })
       await more(user, dialog, 'To maintenance')
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
       await vi.waitFor(() => expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledWith(expect.objectContaining({ assetId: 'k12', quantity: 1 })))
@@ -484,7 +487,7 @@ describe('Unload exceptions', () => {
       await user.click(await screen.findByText(UNLOAD.label))
       await user.click(await screen.findByRole('button', { name: 'Check XLR Cable' }))
       await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: "Some didn't come back?" }))
-      expect(await screen.findByRole('dialog', { name: 'Problems: XLR Cable' })).toBeInTheDocument()
+      expect(await screen.findByRole('dialog', { name: 'Exceptions: XLR Cable' })).toBeInTheDocument()
     })
   })
 
@@ -498,7 +501,7 @@ describe('Unload exceptions', () => {
       await user.click(await screen.findByText(UNLOAD.label))
       expect(await screen.findByText('2 left at the gig')).toBeInTheDocument()
       expect(screen.getByText('1 to maintenance')).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Problems' }))
+      await user.click(screen.getByRole('button', { name: 'Exceptions' }))
       await user.click(screen.getByText("20' XLR"))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
@@ -507,7 +510,7 @@ describe('Unload exceptions', () => {
     it('is capped at the screen height, scrolls its body, and keeps Apply and Cancel in view', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      const dialog = await openProblems(user)
+      const dialog = await openExceptions(user)
       await more(user, dialog, 'To maintenance')
       expect(dialog.className).toContain('max-h-[85dvh]')
       const body = within(dialog).getByTestId('exception-body')
@@ -537,7 +540,7 @@ describe('Unload exceptions', () => {
       const row = (await screen.findByText('K12 Speaker')).closest('div.rounded-lg') as HTMLElement
       expect(within(row).getByText('Missing')).toBeInTheDocument()
       expect(within(row).queryByText('Checked Out')).not.toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Problems' }))
+      await user.click(screen.getByRole('button', { name: 'Exceptions' }))
       await user.click(screen.getByText('K12 Speaker'))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })

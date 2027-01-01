@@ -95,13 +95,13 @@ When you count fewer than went out, GigWrangler asks about the rest:
 
 Tapping an "any" line's or a unit's check still brings everything back at once; on a lot,
 tap **Confirm** in its counter. When some pieces didn't
-come back, or need repair, tap **Problems** at the top
-(Staff, Managers and Admins; Viewers don't have it). "Tap a line to report a problem
-with it." appears, and lines with pieces still out get a light outline: tap one to
+come back, or need repair, tap **Exceptions** at the top
+(Staff, Managers and Admins; Viewers don't have it). "Tap a line to handle part of
+it." appears, and lines with pieces still out get a light outline: tap one to
 open its sheet. The button reads **Done** while this is on; tap it to go back to normal
 unloading. On a lot's counter, **Some didn't come back?** opens the same sheet.
 
-**Problems:** *item* shows how many are "still out at the gig", and splits them (on a
+**Exceptions:** *item* shows how many are "still out at the gig", and splits them (on a
 small screen the sheet scrolls, and **Apply** and **Cancel** stay in view):
 
 - **Back home**: what came back.
@@ -134,7 +134,7 @@ out on **Out on gigs** or **Locations**.
 ### Anything still out
 
 There's no separate step to finish unloading. Handle anything that didn't come back
-line by line with **Problems**: what you leave at the gig there shows as **Not
+line by line with **Exceptions**: what you leave at the gig there shows as **Not
 Returned**. Anything you don't scan back in stays out at the gig. Either way it's on
 the gig's **Not returned** list and on **Out on gigs**; see
 [Assigning equipment to a gig](/equipment/assigning-to-a-gig/#the-not-returned-list).
