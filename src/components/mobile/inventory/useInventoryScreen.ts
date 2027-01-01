@@ -456,10 +456,11 @@ export function useInventoryScreen(gigId: string | null) {
     const status = selectedMode.resultingStatus;
     const floorTake = Math.min(slot.quantity, inventoryTrackingService.getAnySlotFilled(packingList, slot, status));
     const flagged = anySlotMaintenance(packingList, slot);
+    const floorMissing = Math.min(slot.quantity, inventoryTrackingService.getAnySlotMissing(packingList, slot));
     const home = inventoryTrackingService.lotsAtHome(packingList, slot, gigId).reduce((n: number, l: { at_home: number }) => n + l.at_home, 0);
     setCheckoutSheet({
-      name: slot.item_name, total: slot.quantity, floorTake,
-      floorMaintenance: Math.min(flagged, Math.max(0, slot.quantity - floorTake)), home, target: { kind: 'any', slot },
+      name: slot.item_name, total: slot.quantity, floorTake, floorMissing,
+      floorMaintenance: Math.min(flagged, Math.max(0, slot.quantity - floorTake - floorMissing)), home, target: { kind: 'any', slot },
     });
   }, [gigId, packingList, selectedMode]);
 
@@ -470,9 +471,10 @@ export function useInventoryScreen(gigId: string | null) {
     const flagged = asset?.maintenance_pending ? Number(asset.maintenance_pending_quantity ?? size) : 0;
     // Pieces already split off this lot into Maintenance are not in its size any more: they count for the line too.
     const inMaintenance = Number(packingList?.maintenance_split?.[assetId] ?? 0);
-    const floorMaintenance = Math.min(flagged + inMaintenance, Math.max(0, line - floorTake));
+    const floorMissing = Math.min(line, inventoryTrackingService.getLotLineMissing(packingList, kitId, assetId));
+    const floorMaintenance = Math.min(flagged + inMaintenance, Math.max(0, line - floorTake - floorMissing));
     setCheckoutSheet({
-      name, total: line, floorTake, floorMaintenance,
+      name, total: line, floorTake, floorMaintenance, floorMissing,
       home: Math.max(0, size - floorTake - flagged), target: { kind: 'lot', kitId, assetId },
     });
   }, [packingList, selectedMode]);
@@ -488,6 +490,36 @@ export function useInventoryScreen(gigId: string | null) {
       notes: details.note.trim() || null, location: details.location.trim() || null, expectedBack: details.expectedBack || null,
     });
     let short = 0;
+    // Missing first (online only, Admin or Manager): a refused write-off stops here and nothing else is written. It asks for no tracking
+    // row, so the lot's Take stays as it is.
+    const moreMissing = (split.missing ?? 0) - (sheet.floorMissing ?? 0);
+    const wroteOff = moreMissing > 0;
+    if (wroteOff) {
+      const writeOff = (assetId: string, quantity: number, kitId: string) =>
+        writeOffPieces({ assetId, quantity, gigId, kitId, track: false, note: details.note.trim() || null });
+      try {
+        if (sheet.target.kind === 'any') {
+          const slot = sheet.target.slot;
+          const here = new Set((packingList.tracking || []).filter((t: TrackingRecord) => t.gig_id === gigId && t.asset_id).map((t: TrackingRecord) => t.asset_id as string));
+          const lots = inventoryTrackingService.lotsAtHome(packingList, slot, gigId)
+            .sort((x: { created_at?: string | null; id: string }, y: { created_at?: string | null; id: string }) =>
+              Number(here.has(x.id)) - Number(here.has(y.id)) || (x.created_at ?? '').localeCompare(y.created_at ?? '') || x.id.localeCompare(y.id));
+          let need = moreMissing;
+          for (const lot of lots) {
+            if (need <= 0) break;
+            const n = Math.min(need, Math.max(0, lot.at_home));
+            if (n > 0) { await writeOff(lot.id, n, slot.kit_id); need -= n; }
+          }
+        } else {
+          await writeOff(sheet.target.assetId, moreMissing, sheet.target.kitId);
+        }
+      } catch (error) {
+        console.error('Write-off failed:', error);
+        toast.error('Could not mark them missing. Nothing else was changed.');
+        await loadPackingList(gigId);
+        return;
+      }
+    }
     if (sheet.target.kind === 'any') {
       const slot = sheet.target.slot;
       if (more > 0) {
@@ -524,10 +556,11 @@ export function useInventoryScreen(gigId: string | null) {
         organizationId: selectedOrganization.id, scannedBy: user.id, location: locationInput || null,
       });
     }
-    await refreshPackingList(gigId);
+    // A write-off changes the list on the server (the lot, the log), so the list is read again; otherwise the device copy is refreshed.
+    if (wroteOff) await loadPackingList(gigId); else await refreshPackingList(gigId);
     if (short > 0) toast.warning(`${sheet.name}: ${short} short. Scan tagged ones to fill the rest.`);
     else toast.success(checkoutSummary(split, sheet.total));
-  }, [checkoutSheet, gigId, locationInput, packingList, refreshPackingList, selectedMode, selectedOrganization, user]);
+  }, [checkoutSheet, gigId, loadPackingList, locationInput, packingList, refreshPackingList, selectedMode, selectedOrganization, user]);
 
   const confirmCounter = useCallback(async () => {
     if (!counter) return;

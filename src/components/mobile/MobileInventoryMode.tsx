@@ -619,6 +619,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           const inMaintenance = packingList && filled > 0 && selectedMode.resultingStatus !== RETURNED_STATUS
                             ? Math.min(inventoryTrackingService.getAnySlotMaintenance(packingList, slot), Math.max(0, slot.quantity - filled))
                             : 0;
+                          const missingHere = packingList && selectedMode.resultingStatus !== RETURNED_STATUS ? inventoryTrackingService.getAnySlotMissing(packingList, slot) : 0;
                           const slotCandidates = problemsOn && !isFull
                             ? exceptionCandidates(slot.kit_id, packingList?.item_records?.[slot.item_id] || [], slot.item_name)
                             : [];
@@ -643,6 +644,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="text-[10px] text-muted-foreground">Any · {Math.min(filled, slot.quantity)} / {slot.quantity}</span>
                                   {handled.left > 0 ? <span className="text-[10px] text-amber-700">{`${handled.left} left at the gig`}</span> : null}
+                                  {missingHere > 0 ? <span className="text-[10px] text-destructive">{`${missingHere} missing`}</span> : null}
                                   {inMaintenance > 0
                                     ? <span className="text-[10px] text-amber-700">{`${inMaintenance} maintenance`}</span>
                                     : handled.maintenance > 0 ? <span className="text-[10px] text-amber-700">{`${handled.maintenance} to maintenance`}</span> : null}

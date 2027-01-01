@@ -467,7 +467,7 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
       await user.click(await screen.findByRole('button', { name: /20' XLR/ }))
       const dialog = await sheet()
       expect(within(dialog).getByRole('spinbutton', { name: 'Missing' })).toHaveValue(2)
-      await setCount(user, 'Missing', 0)
+      await user.click(within(dialog).getByRole('button', { name: 'One fewer Missing' }))
       expect(within(dialog).getByRole('spinbutton', { name: 'Missing' })).toHaveValue(2)
     })
   })
