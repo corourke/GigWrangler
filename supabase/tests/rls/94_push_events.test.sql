@@ -180,6 +180,12 @@ SELECT rls_test.expect('... org C: overdue', (SELECT count(*)::int FROM public.n
 UPDATE gig_financials SET due_date = current_date + 5 WHERE id = rls_test.u('due_today');
 SELECT rls_test.expect('a new due date is reminded again on that day', public.send_payment_reminders(current_date + 5), 1);
 SELECT rls_test.expect('nothing to remind: no notification', public.send_payment_reminders(current_date + 60), 0);
+-- A cancelled gig has no payment due: its lines are not reminded, and they are again if it is back on.
+UPDATE gig_financials SET due_date = current_date + 90 WHERE id = rls_test.u('due_today');
+UPDATE gigs SET status = 'Cancelled' WHERE id = rls_test.u('gig');
+SELECT rls_test.expect('a cancelled gig''s line due that day is not reminded', public.send_payment_reminders(current_date + 90), 0);
+UPDATE gigs SET status = 'Booked' WHERE id = rls_test.u('gig');
+SELECT rls_test.expect('... the same line is reminded once the gig is not cancelled', public.send_payment_reminders(current_date + 90), 1);
 SELECT rls_test.expect('signed-in people cannot read the reminder ledger', rls_test.visible(rls_test.u('a_admin'), 'public.payment_reminders'), -1);
 SELECT rls_test.expect('signed-in people cannot run the jobs', rls_test.exec('a_admin', 'SELECT public.send_payment_reminders(current_date)'), -1);
 SELECT rls_test.expect('... either of them', rls_test.exec('a_admin', 'SELECT public.flush_gig_change_batches(now())'), -1);
