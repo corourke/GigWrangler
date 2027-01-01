@@ -84,8 +84,8 @@ An "any" line asks for a number of any units of an item, such as
 Sometimes you take only part of a line, such as 4 of the 11 cables an "any" line in a
 kit or a box calls for. In **Pack-Out**, **Load Truck**, **Load-In** and **Load-Out**,
 tap **Exceptions**, beside the **Location** box at the top (Staff, Managers and Admins):
-"Tap a line to handle part of it." appears, every line that isn't done gets a blue
-outline, and a container's lines are listed so you can reach them (a plain kit's lines
+"Tap a line to handle part of it." appears, every line that isn't done is shaded light
+blue with a blue border, and a container's lines are listed so you can reach them (a plain kit's lines
 are always listed). The button reads **Done** while this is on; tap it to go back to
 checking off whole lines.
 
@@ -125,9 +125,9 @@ undo the write-off, they drop off the line again; writing them off a second time
 them once.
 
 You see the summary, and the line shows, for example, "Any · 4 / 11"; the kit's "N of
-M" count updates too. When some are taken and others are going to maintenance or
-missing, the line adds them, such as "Any · 8 / 10", "1 missing" and "1 maintenance".
-A lot's line shows "1 missing" the same way. The line is done once what's taken, in maintenance and missing add up to
+M" count updates too. The line also says what else was done, such as "Any · 8 / 10",
+"1 missing" and "1 maintenance". A lot's line shows them the same way, and a line whose
+pieces were only sent to maintenance reads "1 maintenance" even with nothing taken. The line is done once what's taken, in maintenance and missing add up to
 what it calls for. Maintenance alone never checks a line off, because those pieces may
 be in maintenance from another gig, but pieces marked missing here count on their own. The totals at the top, the kit's count and the box's check
 follow the same rule. If there isn't enough at home, it says so, such as "XLR Cable, 50
@@ -160,7 +160,7 @@ Checking off a line, a unit, a box or a kit still brings everything on it back a
 once. When some pieces didn't
 come back, or need repair, tap **Exceptions**, beside the **Location** box at the top
 (Staff, Managers and Admins; Viewers don't have it). "Tap a line to handle part of
-it." appears, and lines with pieces still out get a light outline: tap one to
+it." appears, and lines with pieces still out are shaded light blue with a blue border: tap one to
 open its sheet. Scanning a lot's tag opens it too. The button reads **Done** while this
 is on; tap it to go back to normal unloading.
 
@@ -185,8 +185,8 @@ wrong. **Apply** waits until each kind adds up, such as "Missing: 1 of 2 chosen"
 
 Tap **Apply**. Marking pieces missing asks first: "Mark 1 missing? This writes it off and
 can't be undone here." Tap **Mark missing**, or **Go back**. Afterwards an "any" line
-shows how many came back, such as "Any · 9 / 11", and "2 left at the gig" or "1 to
-maintenance". Sending to maintenance works offline and is sent later; marking missing
+shows how many came back, such as "Any · 9 / 11", and "2 left at the gig", "1 missing"
+or "1 to maintenance"; a lot's line shows "1 missing" the same way. Sending to maintenance works offline and is sent later; marking missing
 doesn't. If marking missing fails, you see "Could not mark them missing. Try again, or
 leave them at the gig.", and nothing else on that line is marked back.
 
