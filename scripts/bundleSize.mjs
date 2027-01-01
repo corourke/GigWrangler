@@ -9,6 +9,9 @@ export const LIMITS = {
   // Workbox's default `maximumFileSizeToCacheInBytes`. A larger file is
   // silently dropped from the service worker's precache, which breaks offline.
   fileMax: 2_097_152,
+  // How many script files the build may have. A cold load of a screen fetches every small file on its path (#453): 207 before
+  // tiny chunks were merged (vite.config.ts experimentalMinChunkSize), 134 after. Raise it only with a reason.
+  jsFilesMax: 160,
 };
 
 /**
@@ -48,7 +51,7 @@ export function findEntryChunk(indexHtml) {
 
 /**
  * @param {{ file: string, bytes: number, isEntry: boolean }[]} entries
- * @param {{ entryMax: number, fileMax: number }} limits
+ * @param {{ entryMax: number, fileMax: number, jsFilesMax?: number }} limits
  * @returns {{ ok: boolean, failures: string[] }}
  */
 export function checkSizes(entries, limits) {
@@ -66,6 +69,13 @@ export function checkSizes(entries, limits) {
           'The offline cache would skip it.',
       );
     }
+  }
+  const scripts = entries.filter(({ file }) => file.endsWith('.js')).length;
+  if (limits.jsFilesMax != null && scripts > limits.jsFilesMax) {
+    failures.push(
+      `The build has ${scripts} script files, over the ${limits.jsFilesMax} limit. A cold load of a screen fetches every small file on its path: ` +
+        'merge small shared chunks (vite.config.ts experimentalMinChunkSize) or group what they share.',
+    );
   }
   return { ok: failures.length === 0, failures };
 }

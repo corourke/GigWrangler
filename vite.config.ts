@@ -118,6 +118,11 @@
       assetsDir: 'static',
       // Only for the Sentry upload; 'hidden' leaves no sourceMappingURL in the shipped files.
       sourcemap: sentryUpload ? 'hidden' : false,
+      rollupOptions: {
+        // Many small shared files (one per icon, per date function) made a cold load of a screen fetch dozens of files; chunks
+        // smaller than this are merged into a neighbour that shares their importers (#453).
+        output: { experimentalMinChunkSize: 20_000 },
+      },
     },
     server: {
       port: 3000,
