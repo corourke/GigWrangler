@@ -457,6 +457,38 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
       expect(written()).toHaveLength(0)
     })
 
+    // Forge's dev test of #668: a fixed lot line says "N missing" just as an Any line does, with and without maintenance.
+    const fixedLine = () => [{ asset_id: 'lot-fix', quantity: 10, asset: { id: 'lot-fix', quantity: 8, status: 'Active', tag_number: 'T-1', manufacturer_model: 'Fixed Cable' } }]
+    it('a fixed lot line shows "N missing" like an Any line', async () => {
+      lotLines = fixedLine()
+      writtenOffHere = [{ id: 'miss-9', item_id: 'item-fix', kit_id: 'box', lot_id: 'lot-fix', quantity: 2 }]
+      tracking = [out('lot-fix', 5)]
+      const user = userEvent.setup()
+      await openLine(user)
+      expect(await screen.findByText('5 / 10')).toBeInTheDocument()
+      expect(screen.getByText('2 missing')).toBeInTheDocument()
+    })
+
+    it('... also when some of it is in maintenance, and when the line is done', async () => {
+      lotLines = fixedLine()
+      writtenOffHere = [{ id: 'miss-9', item_id: 'item-fix', kit_id: 'box', lot_id: 'lot-fix', quantity: 2 }]
+      maintenanceSplit = { 'lot-fix': 1 }
+      tracking = [out('lot-fix', 7)]
+      const user = userEvent.setup()
+      await openLine(user)
+      expect(await screen.findByRole('button', { name: 'Uncheck Fixed Cable' })).toBeInTheDocument() // 7 + 2 + 1 = 10
+      expect(screen.getByText('2 missing')).toBeInTheDocument()
+    })
+
+    it('a fixed lot line with nothing written off shows no missing label', async () => {
+      lotLines = fixedLine()
+      tracking = [out('lot-fix', 5)]
+      const user = userEvent.setup()
+      await openLine(user)
+      await screen.findByText('5 / 10')
+      expect(screen.queryByText(/missing/)).not.toBeInTheDocument()
+    })
+
     it('what this gig already wrote off shows on the line, starts the sheet there, and cannot be lowered', async () => {
       writtenOffHere = [{ id: 'miss-1', item_id: 'item-xlr20', kit_id: 'box', lot_id: 'lot-1', quantity: 2 }]
       const user = userEvent.setup()
