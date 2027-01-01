@@ -1,6 +1,6 @@
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithQuery as render } from '../../test/renderWithQuery';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import GigAccountingTab from './GigAccountingTab';
 import * as gigService from '../../services/gig.service';
 import { GigAccountingSummary } from '../../utils/supabase/types';
@@ -17,7 +17,9 @@ vi.mock('./GigAccountingRowDetail', () => ({
 
 const makeOrg = (id = 'org-1') => makeOrganization({ id, name: 'Test Org' });
 
-const now = new Date();
+// The tests read today's date (presets like "Last year"): pin it so they mean the same on any day of any year.
+const NOW = '2026-06-15T12:00:00Z';
+const now = new Date(NOW);
 const futureDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
 const pastDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -107,7 +109,10 @@ const showAllTime = async () => fireEvent.click(await screen.findByRole('button'
 describe('GigAccountingTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(NOW));
   });
+  afterEach(() => vi.useRealTimers());
 
   it('shows access-denied alert for non-Admin userRole', async () => {
     vi.mocked(gigService.getAllGigAccountingSummaries).mockResolvedValue([]);
