@@ -69,6 +69,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     handleAnyToggle,
     exceptionCandidates,
     openException,
+    openAnyCounter,
     canUseExceptions,
     exceptionsMode,
     setExceptionsMode,
@@ -76,8 +77,11 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     handleScan,
   } = screen;
 
-  // Exceptions (#598): on Unload, a button in the header turns on a mode where a tap on a line opens its sheet.
-  const problemsOn = exceptionsMode && canUseExceptions && selectedMode.resultingStatus === RETURNED_STATUS;
+  // Exceptions (#598): a button in the header, in every mode. On Unload it turns on a mode where a tap on a line opens its sheet;
+  // in the others it shows a container's lines and a tap on an "any" line asks how many to take out (Take out only some).
+  const exceptionsOn = exceptionsMode && canUseExceptions;
+  const problemsOn = exceptionsOn && selectedMode.resultingStatus === RETURNED_STATUS;
+  const takeSomeOn = exceptionsOn && selectedMode.resultingStatus !== RETURNED_STATUS;
 
   // Scans made on this phone: counted while waiting to send; the ones that won't go by themselves are held apart (#623).
   const waitingCount = (packingList?.tracking || []).filter((r: any) => r.pending).length;
@@ -304,14 +308,14 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 <option key={label} value={label} />
               ))}
             </datalist>
-            {selectedMode.resultingStatus === RETURNED_STATUS && canUseExceptions ? (
+            {canUseExceptions ? (
               <>
                 <div className="mt-2 flex gap-2">
-                  <Button variant={problemsOn ? 'default' : 'outline'} className="h-10" aria-pressed={problemsOn} onClick={() => setExceptionsMode(!exceptionsMode)}>
-                    {problemsOn ? 'Done' : 'Exceptions'}
+                  <Button variant={exceptionsOn ? 'default' : 'outline'} className="h-10" aria-pressed={exceptionsOn} onClick={() => setExceptionsMode(!exceptionsMode)}>
+                    {exceptionsOn ? 'Done' : 'Exceptions'}
                   </Button>
                 </div>
-                {problemsOn ? <p className="mt-1.5 text-xs text-muted-foreground">Tap a line to handle part of it.</p> : null}
+                {exceptionsOn ? <p className="mt-1.5 text-xs text-muted-foreground">{problemsOn ? 'Tap a line to handle part of it.' : 'Tap a line to take out only some of it.'}</p> : null}
               </>
             ) : null}
           </div>
@@ -386,9 +390,9 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
 
                 const kitTracking = getDisplayedTrackingRecord(packingList?.tracking || [], kit.id);
                 const isKitChecked = packingList ? isKitFullyScanned(packingList.tracking || [], packingList, kit, selectedMode.resultingStatus) : false;
-                // A container is ONE row on the checkout list: what is inside travels with it, so its lines are never listed or tapped
-                // (Unload, which reports problems line by line, is left as it was).
-                const contentsHidden = !!kit.is_container && selectedMode.resultingStatus !== RETURNED_STATUS;
+                // A container is ONE row on the checkout list: what is inside travels with it, so its lines are not listed or tapped
+                // (Unload, which reports problems line by line, lists them; so does Exceptions, to take out only some).
+                const contentsHidden = !!kit.is_container && selectedMode.resultingStatus !== RETURNED_STATUS && !takeSomeOn;
                 const isExpanded = !contentsHidden && expandedKits.has(kit.id);
                 // Only a container is expected to have a physical tag — a
                 // non-container kit is organizational, so a missing tag
@@ -621,7 +625,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                               <button
                                 aria-label={`${isFull ? 'Uncheck' : 'Check'} ${slot.item_name}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                                onClick={() => void handleAnyToggle(slot)}
+                                onClick={() => (takeSomeOn && !isFull ? openAnyCounter(slot) : void handleAnyToggle(slot))}
                               >
                                 <div className={cn(isFull ? 'text-emerald-500' : 'text-muted-foreground')}>
                                   {isFull ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}

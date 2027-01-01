@@ -95,7 +95,7 @@ const records: Record<string, any[]> = {
 }
 let tracking: any[] = []
 const list = () => ({
-  gig_id: 'gig-1', gig_title: 'Load-In', top_level_kit_ids: ['box'], hierarchy_edges: [],
+  gig_id: 'gig-1', gig_title: 'Show Day', top_level_kit_ids: ['box'], hierarchy_edges: [],
   kits: [
     { kit_id: 'box', kit: { id: 'box', name: 'Cable Box', is_container: true, tag_number: 'BOX-1', assets: [],
       any_lines: [{ item_id: 'item-xlr20', item_name: "20' XLR", quantity: 11 }] } },
@@ -112,7 +112,7 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     vi.clearAllMocks()
     tracking = []
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
-    vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: 'Load-In' }])
+    vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: 'Show Day' }])
     vi.mocked(idbStore.getPackingList).mockImplementation(async () => list())
     vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => list() as any)
   })

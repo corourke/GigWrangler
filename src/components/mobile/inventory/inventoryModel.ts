@@ -97,7 +97,11 @@ export type AnySlot = { kit_id: string; item_id: string; item_name: string; quan
 export const SENT_TO_MAINTENANCE = 'Sent to Maintenance.';
 
 /** A lot line being counted (#185): `start` is what the kit holds now, or the full line. */
-export type CounterState = { kitId: string; assetId: string; name: string; line: number; start: number; count: number };
+export type CounterState = {
+  kitId: string; assetId: string; name: string; line: number; start: number; count: number;
+  /** An "any" line taken out only in part (Exceptions): the line, with the floor (already out) and ceiling (the line) for the count. */
+  anySlot?: AnySlot; min?: number; max?: number;
+};
 
 /** Fewer came back on Unload than went out: what happens to the rest (#185). */
 export type ShortReturnState = { kitId: string; assetId: string; name: string; stillOut: number };

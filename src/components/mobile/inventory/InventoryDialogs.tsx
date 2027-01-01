@@ -67,7 +67,7 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
             <div className="space-y-2">
               <div className="flex items-center justify-center gap-3">
                 <Button variant="outline" className="h-12 w-12" aria-label="One fewer"
-                  onClick={() => setCounter((c) => (c ? { ...c, count: Math.max(0, c.count - 1) } : c))}>
+                  onClick={() => setCounter((c) => (c ? { ...c, count: Math.max(c.min ?? 0, c.count - 1) } : c))}>
                   <Minus className="w-5 h-5" />
                 </Button>
                 <input
@@ -83,12 +83,12 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
                   }}
                 />
                 <Button variant="outline" className="h-12 w-12" aria-label="One more"
-                  onClick={() => setCounter((c) => (c ? { ...c, count: c.count + 1 } : c))}>
+                  onClick={() => setCounter((c) => (c ? { ...c, count: Math.min(c.max ?? Infinity, c.count + 1) } : c))}>
                   <Plus className="w-5 h-5" />
                 </Button>
               </div>
               <p className="text-center text-xs text-muted-foreground">
-                {selectedMode.resultingStatus === RETURNED_STATUS ? `${counter.start} went out` : `Line calls for ${counter.line}`}
+                {selectedMode.resultingStatus === RETURNED_STATUS ? `${counter.start} went out` : counter.anySlot && (counter.min ?? 0) > 0 ? `Line calls for ${counter.line}; ${counter.min} already counted` : `Line calls for ${counter.line}`}
               </p>
             </div>
           ) : null}
