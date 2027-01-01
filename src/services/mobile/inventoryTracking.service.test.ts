@@ -467,6 +467,34 @@ describe('inventoryTrackingService', () => {
 
   // #185: progress is counted in pieces. A kit shared by two parents, or a sub-kit that's also
   // listed on its own, is counted once, not once per place it appears.
+  // #623 (Cameron): a lot or unit that is Inactive is left out of the phone's totals and lists, as the server's list leaves it out.
+  describe('Inactive equipment is left out of the counts (#623)', () => {
+    const lot = (id: string, quantity: number, status = 'Active') => ({ asset_id: id, quantity, asset: { id, status, quantity, manufacturer_model: id } })
+    const list = () => ({
+      top_level_kit_ids: ['rack'],
+      hierarchy_edges: [{ parent_kit_id: 'rack', child_kit_id: 'case', quantity: 1 }],
+      kits: [
+        { kit_id: 'rack', kit: { id: 'rack', is_container: false, direct_assets: [lot('xlr', 10), lot('old-xlr', 6, 'Inactive')], assets: [lot('xlr', 10), lot('old-xlr', 6, 'Inactive')] } },
+        { kit_id: 'case', kit: { id: 'case', is_container: true, assets: [lot('mic', 2), lot('old-mic', 6, 'Inactive')] } },
+      ],
+      tracking: [],
+    })
+
+    it('Pack-Out and Unload totals count the container once and only the Active lines', () => {
+      // 10 cables + the case + 2 mics; the two Inactive lots of 6 are left out
+      expect(inventoryTrackingService.getScanProgress(list(), 'Checked Out').total).toBe(13)
+      expect(inventoryTrackingService.getScanProgress(list(), 'In Warehouse').total).toBe(13)
+      expect(inventoryTrackingService.getKitProgress(list(), 'case', 'Checked Out').total).toBe(3)
+    })
+
+    it('a whole-kit scan writes nothing for an Inactive lot, in the kit or in a container', () => {
+      const ids = inventoryTrackingService.getCascadeTargets(list(), 'rack').map((t: any) => t.asset_id)
+      expect(ids).toContain('xlr')
+      expect(ids).not.toContain('old-xlr')
+      expect(ids).not.toContain('old-mic')
+    })
+  })
+
   describe('getScanProgress', () => {
     const row = (kit_id: string, asset_id: string | null, status: string, quantity?: number) =>
       ({ gig_id: 'gig-1', kit_id, asset_id, status, quantity, scanned_at: '2026-10-09T10:00:00.000Z', scanned_by: 'u' })
