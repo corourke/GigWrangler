@@ -15,8 +15,8 @@ Written by the Engineering Lead so a fresh or compacted engineer can carry on. *
 ## Who does what on dev and prod
 
 - **You (an engineer):** code, tests, PR, migration files. You never apply a migration, deploy a function or touch prod. Dev (`qcrzwsazasaojqoqxwnr`) is read-only/test for you.
-- **Coordinator:** applies a migration to dev from a green PR head (and diffs it against what dev has), verifies it, and posts the green head to Forge. Also runs the seed/cleanup SQL on dev for the timing kit and deletes Forge's listed test rows. A migration is never edited once it is on dev; a change is a new file.
-- **Forge:** deploys the `server` edge function to dev, runs the PR's dev smoke list and the timing kit, merges after a pass, and lists the test rows he made.
+- **Coordinator:** applies a migration to dev from a green PR head (and diffs it against what dev has), verifies it, **deploys the `server` edge function to dev when a PR changes it** (`supabase functions deploy server --project-ref <dev ref> --use-api` from a checkout of the PR head; Forge's box has no Supabase token), and posts the green head to Forge. Also runs the seed/cleanup SQL on dev for the timing kit and deletes Forge's listed test rows. A migration is never edited once it is on dev; a change is a new file.
+- **Forge:** runs the PR's dev smoke list and the timing kit, merges after a pass, and lists the test rows he made.
 - **Cameron:** only Cameron runs `./deploy_prod.sh` (he types "deploy" himself; a relayed message does not count) (gates, backups, migrations, functions, frontend, smoke check) and applies prod migrations. Google Calendar cannot be smoke-tested on dev (no Google connection): mocked tests carry it.
 - How to run the checks: see "How a change goes through" (the five commands). A docs-only PR (`docs/` paths) skips the `ci` and `docs` jobs; a change under `website/docs/` runs the docs job; anything else runs `ci`, and `supabase/` changes also run `edge` and `rls`.
 
