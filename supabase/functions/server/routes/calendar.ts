@@ -268,7 +268,7 @@ export function registerCalendar(app: App) {
           }
         },
         fetchFn: fetch as any,
-        log,
+        log: (event, data) => log('error', event, { gig_id, ...data }),
       });
       // Ledger rows of removed events go now, so a refused delete leaves a gig whose next sync writes them again.
       for (const [userId, entryIds] of Object.entries(result.removed)) {
