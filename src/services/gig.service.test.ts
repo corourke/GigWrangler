@@ -371,6 +371,25 @@ describe('gig.service', () => {
         .toBeGreaterThan(gigChain.delete.mock.invocationCallOrder[0]);
     });
 
+    // #513: a person's events for the gig's off-span Prep entries go with the gig's own event.
+    it("removes the person's Prep-entry events too, after the gig was deleted", async () => {
+      const gigChain = makeChain({ data: [{ id: 'gig-1' }], error: null });
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'gig_sync_status') return makeChain({ data: [{ user_id: 'u-1', google_event_id: 'ev-1' }], error: null });
+        if (table === 'schedule_entry_sync_status') return makeChain({ data: [{ user_id: 'u-1', google_event_id: 'prep3f2b8c1e5d4a4e7b9c1d0a1b2c3d4e5f' }], error: null });
+        if (table === 'gigs') return gigChain;
+        return makeChain({ data: [], error: null });
+      });
+
+      await deleteGig('gig-1');
+
+      expect(deleteCalendarEvent).toHaveBeenCalledWith('u-1', 'ev-1');
+      expect(deleteCalendarEvent).toHaveBeenCalledWith('u-1', 'prep3f2b8c1e5d4a4e7b9c1d0a1b2c3d4e5f');
+      for (const call of (deleteCalendarEvent as any).mock.invocationCallOrder) {
+        expect(call).toBeGreaterThan(gigChain.delete.mock.invocationCallOrder[0]);
+      }
+    });
+
     it('leaves the calendar alone when the delete is refused', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       mockSupabase.from.mockImplementation((table: string) => {
