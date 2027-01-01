@@ -99,6 +99,10 @@ describe('moneyFlow', () => {
       expect(badge?.tone).toBe('pending');
       expect(moneyInBadge([row({ stage: 'accepted' })], '2026-10-03T20:00:00Z', now, { cancelled: true })?.tone).toBe('pending');
     });
+    it('on a cancelled gig shows the plain stage, with no due date in it', () => {
+      expect(moneyInBadge([row({ stage: 'invoiced', due_date: '2027-01-09' })], '2026-09-01T20:00:00Z', now, { cancelled: true }))
+        .toEqual({ label: 'Invoiced', tone: 'pending' });
+    });
     it('shows the least advanced unpaid row with its due date', () => {
       const badge = moneyInBadge(
         [
