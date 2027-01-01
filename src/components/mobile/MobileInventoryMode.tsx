@@ -62,7 +62,6 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     userRole,
     toggleKit,
     openNoteDialog,
-    guardPack,
     handleManualToggle,
     handleKitToggle,
     checkWholeLine,

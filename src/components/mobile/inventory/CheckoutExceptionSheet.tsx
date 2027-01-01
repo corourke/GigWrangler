@@ -57,13 +57,13 @@ export function CheckoutExceptionSheet({ state, remainHint, canMaintenance, canM
           <p className="text-sm font-medium">{`Line calls for ${total}; ${limits.floorTake} already counted`}</p>
           <div className="space-y-3">
             <Stepper field="Take" hint="goes out now" value={split.take} min={limits.floorTake} max={limits.limit - split.maintenance - (split.missing ?? 0)} onChange={(n) => change('take', n)} />
-            {canMaintenance ? (
-              <Stepper field="Maintenance" hint="goes to repair" value={split.maintenance} min={limits.floorMaintenance} max={limits.limit - split.take - (split.missing ?? 0)} onChange={(n) => change('maintenance', n)} />
-            ) : null}
             {canMissing ? (
               <Stepper field="Missing" hint="written off" value={split.missing ?? 0} min={limits.floorMissing} max={limits.limit - split.take - split.maintenance} onChange={(n) => change('missing', n)} />
             ) : missingNeedsConnection ? (
               <p className="text-xs text-muted-foreground">Missing needs a connection.</p>
+            ) : null}
+            {canMaintenance ? (
+              <Stepper field="Maintenance" hint="goes to repair" value={split.maintenance} min={limits.floorMaintenance} max={limits.limit - split.take - (split.missing ?? 0)} onChange={(n) => change('maintenance', n)} />
             ) : null}
             <Stepper field="Remain" hint={remainHint} value={remain} min={total - limits.limit} max={total - limits.floorTake - limits.floorMaintenance - limits.floorMissing} onChange={(n) => change('remain', n)} />
             {split.maintenance > limits.floorMaintenance && canMaintenance ? (

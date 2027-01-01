@@ -32,7 +32,8 @@
 - E6. A line counts as complete when Take + Missing + Maintenance reach what it calls for. A line with nothing taken of its own is never shown complete on maintenance alone.
 - E7. Missing: Admin and Manager only, online only (others do not see the counter; offline the sheet says so). Missing cannot exceed the pieces at home. A Missing written from a checkout mode writes off the pieces and logs the write-off against the gig, and does **not** change the line's taken count. Undoing a write-off (equipment page) drops it from the line; writing off, undoing and writing off again counts once. The log is read by its own column names (`occurred_at`, not `created_at`).
 - E8. Maintenance remembers what is already in maintenance (from any gig) and cannot be lowered below it; Take cannot include those pieces.
-- E9. Units keep a plain tap; partial take-out applies to lots and "Any" lines (a kit's or box's).
+- E9. (Cameron, 2027-01-01, via the coordinator) A single tagged unit opens the same sheet as any other line (Take, Missing, Maintenance, Remain of 1). Partial quantities only apply where the line calls for more than one: lots and "Any" lines (a kit's or box's). A line that is already complete keeps its plain tap (uncheck).
+- E11. (decided with the coordinator, from E1) With Exceptions off, a barcode scan or "+ Add" of a lot line moves the whole line, with no quantity dialog; with Exceptions on, a scan of a lot line opens its sheet. A kit's or box's own header check keeps the plain whole-kit move in both states.
 - E10. The line shows what was done, for example "Any · 8 / 10 · 1 missing · 1 maintenance"; the same "N missing" shows on a fixed lot line.
 
 ## 4. Acceptance tests (run in every mode: Pack-Out, Load Truck, Load-In, Load-Out, Unload)

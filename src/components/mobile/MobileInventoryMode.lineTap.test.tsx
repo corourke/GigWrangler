@@ -133,12 +133,14 @@ describe('what one tap in Pack-Out writes', () => {
     expect(calls()[0]).toMatchObject({ kitId: 'box', assetId: 'unit-di' })
   })
 
-  it('a counted lot line asks how many first, then writes that line only', async () => {
+  it('a counted lot line writes the whole line at once, that line only, with no quantity dialog', async () => {
     const user = userEvent.setup()
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
     await expand(user)
     await user.click(await screen.findByRole('button', { name: "Check 10' XLR" }))
-    expect(calls()).toHaveLength(0)
+    expect(screen.queryByLabelText('How many')).not.toBeInTheDocument()
+    expect(calls()).toHaveLength(1)
+    expect(calls()[0]).toMatchObject({ kitId: 'box', assetId: 'lot-xlr', quantity: 6 })
   })
 
   it('an "any" line fills from its lots with a row per lot, each naming its record, and never the box', async () => {

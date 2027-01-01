@@ -496,15 +496,6 @@ describe('Unload exceptions', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
       await vi.waitFor(() => expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledWith(expect.objectContaining({ assetId: 'k12', quantity: 1 })))
     })
-
-    it('the lot counter offers the same sheet: "Some didn\'t come back?"', async () => {
-      const user = userEvent.setup()
-      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(await screen.findByRole('button', { name: 'Check XLR Cable' }))
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: "Some didn't come back?" }))
-      expect(await screen.findByRole('dialog', { name: 'Exceptions: XLR Cable' })).toBeInTheDocument()
-    })
   })
 
   describe('a line already handled', () => {

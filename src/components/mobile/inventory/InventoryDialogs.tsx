@@ -1,6 +1,5 @@
 /** Inventory Mode's dialogs (split out of MobileInventoryMode, A14). */
 import { AlertTriangle } from 'lucide-react';
-import { RETURNED_STATUS } from '../../../config/inventoryWorkflow';
 import { orgIndexService } from '../../../services/mobile/orgIndex.service';
 import { canManage, isStaffOrAbove } from '../../../utils/permissions';
 import { Button } from '../../ui/button';
@@ -33,8 +32,6 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
     addSearch,
     setAddSearch,
     exception,
-    exceptionCandidates,
-    openException,
     closeException,
     applyException,
     finishing,
