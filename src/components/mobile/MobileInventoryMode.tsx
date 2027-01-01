@@ -30,6 +30,9 @@ function WaitingMarker() {
   );
 }
 
+// Mockup B: a light-blue fill with a blue border marks a line that opens its sheet.
+const HIGHLIGHT = 'cursor-pointer bg-sky-50 border-sky-400 rounded-[14px]';
+
 export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInventoryModeProps) {
   const screen = useInventoryScreen(gigId);
   const isOffline = useIsOffline();
@@ -225,12 +228,12 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
   return (
     <>
       <div className="flex flex-col">
-        <div className="sticky top-0 z-40 border-b border-border shadow-sm" style={{ backgroundColor: 'var(--background)', opacity: 0.97 }}>
+        <div className="sticky top-0 z-40 border-b border-border shadow-sm" style={{ backgroundColor: 'var(--background)' }}>
           <div className="px-4 py-3 flex items-center justify-between">
             <div className="min-w-0">
               <h1 className="text-lg font-bold truncate">Inventory Mode</h1>
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="font-medium truncate" style={{ color: '#0284c7' }}>{gigTitle || (loadingFirst ? 'Loading gig…' : 'Select a gig')}</span>
+                <span className="font-medium break-words [overflow-wrap:anywhere]" style={{ color: '#0284c7' }}>{gigTitle || (loadingFirst ? 'Loading gig…' : 'Select a gig')}</span>
                 <span>·</span>
                 <span>{loadingFirst ? 'Loading…' : `${stats.done} / ${plural(stats.total, 'piece')}`}</span>
                 {isOffline && <OfflineBadge />}
@@ -357,7 +360,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                     >
                       {checked ? <CheckCircle2 className="w-5 h-5 text-emerald-500" /> : <Circle className="w-5 h-5 text-muted-foreground" />}
                     </button>
-                    <span className="flex-1 truncate">{l.name} · {l.quantity}</span>
+                    <span className="flex-1 break-words [overflow-wrap:anywhere]">{l.name} · {l.quantity}</span>
                     <TrackingStatusBadge status={l.status} />
                   </div>
                 );
@@ -441,7 +444,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                               onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleKit(kit.id); } },
                             })}
                           >
-                            <h3 className="font-bold text-sm leading-tight truncate">{kit.name}</h3>
+                            <h3 className="font-bold text-sm leading-tight break-words [overflow-wrap:anywhere]">{kit.name}</h3>
                             <div className="flex items-center gap-2 mt-1 flex-wrap">
                               <Badge variant="outline" className="text-[10px] py-0 h-4 px-1.5 font-normal">Kit</Badge>
                               <TrackingStatusBadge status={kitTracking?.status} />
@@ -519,7 +522,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           return (
                             <div
                               key={assetId}
-                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isAssetChecked ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', (problemCandidates.length > 0 || checkoutSheetOn) && 'cursor-pointer ring-1 ring-sky-300')}
+                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isAssetChecked ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', (problemCandidates.length > 0 || checkoutSheetOn) && HIGHLIGHT)}
                               {...(problemCandidates.length > 0
                                 ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(trackKitId, assetName, problemCandidates); } }
                                 : checkoutSheetOn
@@ -538,7 +541,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                                 </div>
                               </button>
                               <div className="flex-1 min-w-0 py-2.5 pr-2.5">
-                                <p className="font-medium leading-tight truncate">{assetName}</p>
+                                <p className="font-medium leading-tight break-words [overflow-wrap:anywhere]">{assetName}</p>
                                 <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                   <span className="text-[10px] text-muted-foreground">
                                     {isLotLine && piecesHere > 0 && piecesHere < line ? `${piecesHere} / ${line}` : `Qty: ${line}`}
@@ -604,7 +607,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                                   </div>
                                 </button>
                                 <div className="flex-1 min-w-0 py-2.5 pr-2.5">
-                                  <p className="font-medium leading-tight truncate">{label}</p>
+                                  <p className="font-medium leading-tight break-words [overflow-wrap:anywhere]">{label}</p>
                                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                     <span className="text-[10px] text-muted-foreground">
                                       Extra
@@ -631,7 +634,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           return (
                             <div
                               key={`any-${slot.item_id}`}
-                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isFull ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', (slotCandidates.length > 0 || (takeSomeOn && !isFull)) && 'cursor-pointer ring-1 ring-sky-300')}
+                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isFull ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', (slotCandidates.length > 0 || (takeSomeOn && !isFull)) && HIGHLIGHT)}
                               {...(slotCandidates.length > 0
                                 ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(slot.kit_id, slot.item_name, slotCandidates); } }
                                 : takeSomeOn && !isFull
@@ -648,7 +651,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                                 </div>
                               </button>
                               <div className="flex-1 min-w-0 py-2.5 pr-2.5">
-                                <p className="font-medium leading-tight truncate">{slot.item_name}</p>
+                                <p className="font-medium leading-tight break-words [overflow-wrap:anywhere]">{slot.item_name}</p>
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="text-[10px] text-muted-foreground">Any · {Math.min(filled, slot.quantity)} / {slot.quantity}</span>
                                   {handled.left > 0 ? <span className="text-[10px] text-amber-700">{`${handled.left} left at the gig`}</span> : null}

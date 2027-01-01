@@ -151,7 +151,7 @@ describe.each(MODES.map((m) => [m.label, m] as const))('Exceptions in %s', (_lab
     const user = userEvent.setup()
     await start(user, true)
     for (const name of ['DI Box', "10' XLR", "20' XLR"]) {
-      const row = screen.getByText(name).closest('div.rounded-lg') as HTMLElement
+      const row = screen.getByText(name).closest('div.items-stretch') as HTMLElement
       // Mockup B: a light-blue fill (#f0f9ff) with a blue border (#38bdf8) and a 14px radius, not an outline ring.
       expect(row.className).toContain('bg-sky-50')
       expect(row.className).toContain('border-sky-400')
@@ -167,7 +167,7 @@ describe.each(MODES.map((m) => [m.label, m] as const))('Exceptions in %s', (_lab
   })
 
   it('320px: a long item name wraps in the line and the sheet (no truncate or nowrap on the name)', async () => {
-    const long = () => { const l = list() as any; l.kits[0].kit.assets[1].asset.manufacturer_model = 'Extra Long Named Multicore Stage Snake Cable Assembly'; return l }
+    const long = () => { const l = list() as any; l.kits[0].kit.assets[0].asset.manufacturer_model = 'Extra Long Named Multicore Stage Snake Cable Assembly'; return l }
     vi.mocked(idbStore.getPackingList).mockImplementation(async () => long())
     vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => long() as any)
     const user = userEvent.setup()
