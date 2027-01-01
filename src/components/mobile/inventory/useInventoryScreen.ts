@@ -468,7 +468,8 @@ export function useInventoryScreen(gigId: string | null) {
     const latest = getLatestTrackingRecordForItem(packingList?.tracking || [], kitId, assetId);
     const size = Math.max(1, Number(asset?.quantity ?? line) || 1);
     const floorTake = latest?.status === selectedMode.resultingStatus ? Math.min(line, Math.max(1, Number((latest as any).quantity ?? line) || 1)) : 0;
-    const flagged = asset?.maintenance_pending ? Number(asset.maintenance_pending_quantity ?? size) : 0;
+    // A record that is in Maintenance as a whole has none of its pieces at home: they count as in maintenance, and Take cannot include them.
+    const flagged = asset?.status === 'Maintenance' ? size : asset?.maintenance_pending ? Number(asset.maintenance_pending_quantity ?? size) : 0;
     // Pieces already split off this lot into Maintenance are not in its size any more: they count for the line too.
     const inMaintenance = Number(packingList?.maintenance_split?.[assetId] ?? 0);
     const floorMissing = Math.min(line, inventoryTrackingService.getLotLineMissing(packingList, kitId, assetId));
