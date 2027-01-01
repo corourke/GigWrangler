@@ -136,14 +136,16 @@ describe('Unload exceptions', () => {
   })
 
   describe('the normal row', () => {
-    it('offers Exceptions in every mode, for Staff and above', async () => {
+    it('has no Exceptions control outside Unload (the other modes get theirs with Take out only some)', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await screen.findByText("20' XLR")
-      for (const mode of SCANNING_MODES) {
+      for (const mode of SCANNING_MODES.filter((m) => m.id !== 'unload')) {
         await user.click(screen.getByText(mode.label))
-        expect(screen.getAllByRole('button', { name: 'Exceptions' })).toHaveLength(1)
+        expect(screen.queryByRole('button', { name: 'Exceptions' })).not.toBeInTheDocument()
       }
+      await user.click(screen.getByText(UNLOAD.label))
+      expect(screen.getAllByRole('button', { name: 'Exceptions' })).toHaveLength(1)
     })
 
     it('on Unload, a row is the same as on any other mode: no extra button, same classes', async () => {
