@@ -572,6 +572,24 @@ describe('inventoryTrackingService', () => {
       expect(inventoryTrackingService.getAnySlotDone({ ...pl, tracking: [at('lot-h', 'Checked Out', 1)] }, three, 'Checked Out')).toBe(3)
     })
 
+    // X3b: pieces written off as Missing from this mode for this gig count too, and need nothing else taken.
+    it('Missing counts toward the line: taken + missing + maintenance', () => {
+      const withMissing = (pl: any, rows: any[]) => ({ ...pl, written_off: rows })
+      const row = { id: 'm1', item_id: 'item-di', kit_id: 'top', lot_id: 'lot-a', quantity: 2 }
+      const base = list([at('lot-a', 'Checked Out', 6)])
+      // 6 taken + 1 in Maintenance + 1 flagged + 2 missing = 10
+      expect(inventoryTrackingService.getAnySlotMissing(withMissing(base, [row]), slot)).toBe(2)
+      expect(inventoryTrackingService.getAnySlotDone(withMissing(base, [row]), slot, 'Checked Out')).toBe(10)
+      // another kit's or another item's write-offs are not this line's
+      expect(inventoryTrackingService.getAnySlotMissing(withMissing(base, [{ ...row, kit_id: 'other' }, { ...row, item_id: 'x' }]), slot)).toBe(0)
+      // nothing taken: Missing still counts (it is this gig's own); maintenance from elsewhere still does not
+      expect(inventoryTrackingService.getAnySlotDone(withMissing(list([]), [row]), slot, 'Checked Out')).toBe(2)
+      // never on Unload
+      const unload = list([at('lot-a', 'Not Returned', 8)])
+      expect(inventoryTrackingService.getAnySlotDone(withMissing(unload, [row]), slot, 'In Warehouse'))
+        .toBe(inventoryTrackingService.getAnySlotFilled(unload, slot, 'In Warehouse'))
+    })
+
     it('the taken count itself is unchanged (it is what Uncheck clears)', () => {
       expect(inventoryTrackingService.getAnySlotFilled(list([at('lot-a', 'Checked Out', 8)]), slot, 'Checked Out')).toBe(8)
     })
@@ -599,6 +617,10 @@ describe('inventoryTrackingService', () => {
       })
       expect(inventoryTrackingService.getLotLineDone(lotList([at('lot-x', 'Checked Out', 8)]), 'top', 'lot-x', 10, 'Checked Out')).toBe(10)
       expect(inventoryTrackingService.getScanProgress(lotList([at('lot-x', 'Checked Out', 8)]), 'Checked Out')).toEqual({ done: 10, total: 10 })
+      // Missing written off from this line's lot counts as well
+      const missed = { ...lotList([at('lot-x', 'Checked Out', 7)]), written_off: [{ id: 'm', item_id: 'i', kit_id: 'top', lot_id: 'lot-x', quantity: 3 }] }
+      expect(inventoryTrackingService.getLotLineMissing(missed, 'top', 'lot-x')).toBe(3)
+      expect(inventoryTrackingService.getLotLineDone({ ...missed, maintenance_split: {} }, 'top', 'lot-x', 10, 'Checked Out')).toBeGreaterThanOrEqual(10)
       expect(inventoryTrackingService.getLotLineDone(lotList([at('lot-x', 'Not Returned', 8)]), 'top', 'lot-x', 10, 'In Warehouse')).toBe(2)
     })
   })
