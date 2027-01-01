@@ -96,15 +96,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (import.meta.env.DEV) console.warn('[TRACE] AuthContext: Error reading two-factor status:', e);
         }
 
-        // Ensure pending user is converted to active (e.g. after accepting invitation)
-        if (session.user.email) {
-          try {
-            await convertPendingToActive(session.user.email, session.user.id);
-          } catch (e) {
-            if (import.meta.env.DEV) console.warn('[TRACE] AuthContext: Error converting pending user:', e);
-          }
-        }
-
         // The phone's offline copy is this person's: cleared first if someone else had it.
         await quietly(claimOfflineStore(session.user.id));
 
@@ -114,6 +105,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         let fromSaved = false;
         try {
           completeUserData = await getCompleteUserData(session.user.id);
+          // Someone whose account is already set up needs no conversion (it would change nothing for them). Anyone else (a new
+          // sign-up, an accepted invitation, a contact who signed up) is converted to active and their data is read again.
+          if (completeUserData.profile?.user_status !== 'active' && session.user.email) {
+            try {
+              await convertPendingToActive(session.user.email, session.user.id);
+            } catch (e) {
+              if (import.meta.env.DEV) console.warn('[TRACE] AuthContext: Error converting pending user:', e);
+            }
+            completeUserData = await getCompleteUserData(session.user.id);
+          }
         } catch (loadError: any) {
           // A failed request is not a new user (#94): keep whatever is loaded,
           // don't create a profile, and let RequireAuth offer a retry.
