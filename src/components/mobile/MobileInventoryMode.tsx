@@ -508,6 +508,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           const piecesHere = assetTracking?.status === selectedMode.resultingStatus
                             ? Number((assetTracking as any).quantity ?? line) || line
                             : 0;
+                          const lotMissing = packingList && selectedMode.resultingStatus !== RETURNED_STATUS ? inventoryTrackingService.getLotLineMissing(packingList, trackKitId, assetId) : 0;
                           const isAssetChecked = inventoryTrackingService.getLotLineDone(packingList, trackKitId, assetId, line, selectedMode.resultingStatus) >= line;
                           // Unload only, and only while pieces are still out: a way to say some did not come back (#598).
                           const writtenOff = isRetired(asset);
@@ -540,6 +541,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                                   <span className="text-[10px] text-muted-foreground">
                                     {isLotLine && piecesHere > 0 && piecesHere < line ? `${piecesHere} / ${line}` : `Qty: ${line}`}
                                   </span>
+                                  {lotMissing > 0 ? <span className="text-[10px] text-destructive">{`${lotMissing} missing`}</span> : null}
                                   <TrackingStatusBadge status={writtenOff ? 'Missing' : assetTracking?.status} />
                                   {(assetTracking as any)?.pending && <WaitingMarker />}
                                   {asset?.status === 'Maintenance' ? (
