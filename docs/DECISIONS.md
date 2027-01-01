@@ -20,6 +20,8 @@
 
 ## Cameron's product decisions (newest first)
 
+**2027-01-01: "N maintenance" on a line.** Shows only what THIS gig sent to maintenance, not pieces of the same item that are in Maintenance from other gigs (Cameron, asked directly).
+
 **2027-01-01: New gig button.** Staff do not see a New gig button (phone gig list, and anywhere else it shows). Brief for a fresh engineer: hide the control for roles that cannot create gigs, and make sure the route behind it agrees with the same role rule (test first, demo data, neutral PR text).
 
 **2027-01-01: single tagged unit in Exceptions.** With Exceptions on, a single tagged unit opens the same sheet (Take, Missing, Maintenance, Remain of 1), like every other line.
