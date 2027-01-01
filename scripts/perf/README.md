@@ -8,10 +8,10 @@ Nothing here touches production. Check it before measuring (step 2).
 
 ## Steps
 
-1. **Two builds, in two folders.** `main` now, and the commit before the list-first change (#454) for the "before" column:
+1. **Two builds, in two folders.** `main` now, and the build from before both changes (#454 and #455) for the "before" column, `b0b5db60`:
    ```bash
    git clone <repo> perf-main   && (cd perf-main && git checkout main)
-   git clone <repo> perf-before && (cd perf-before && git checkout 722fabb4^)
+   git clone <repo> perf-before && (cd perf-before && git checkout b0b5db60)
    # in each: copy .env.development.local in, then
    npm ci && npx vite build --mode development
    ```
@@ -47,5 +47,5 @@ Nothing here touches production. Check it before measuring (step 2).
 | 1000 | before / main | desktop, phone | cold, warm | | | | |
 
 Targets (#453): desktop list visible under 1.5 s and conflict flags within 3 s after that; phone list visible under 1 s warm.
-"List visible" is the first seeded gig title ("Perf Gig …") showing; "Settled" is the last data request finishing. With no seeded gigs,
+"List visible" is the first seeded gig title ("Perf Gig …") showing; "Settled" is the last data request finishing (never earlier than the list showing). A run that never goes quiet within 90 s is flagged and the script exits with status 2. The script also prints the first cold run's requests in order, with start and end times: that list is the critical path. With no seeded gigs,
 pass `--gig-text` with the title of any gig you know is in the list.

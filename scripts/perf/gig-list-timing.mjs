@@ -71,32 +71,48 @@ async function login() {
 async function timeOnce(page) {
   const started = performance.now();
   const open = new Map();
+  const waterfall = [];
   let lastDone = started;
   let requests = 0;
   let gigsBytes = 0;
-  const isData = (url) => /supabase\.co\/(rest|functions)\//.test(url);
+  const isData = (url) => /supabase\.co\/(rest|functions|auth)\//.test(url);
+  // Only the table or function name is recorded, never the query (it holds ids).
+  const nameOf = (url) => {
+    const u = new URL(url);
+    return `${u.pathname.replace(/^\/(rest|functions|auth)\/v1\//, '$1 ')}`;
+  };
   const onDone = async (request, response) => {
-    if (!isData(request.url())) return;
+    const entry = open.get(request);
+    if (!isData(request.url()) || !entry) return;
     open.delete(request);
+    entry.end = Math.round(performance.now() - started);
+    entry.status = response ? response.status() : 'failed';
+    waterfall.push(entry);
     lastDone = performance.now();
     if (response && /\/rest\/v1\/gigs\?/.test(request.url())) {
       try { gigsBytes += (await response.body()).length; } catch { /* a cancelled request has no body */ }
     }
   };
-  page.on('request', (r) => { if (isData(r.url())) { open.set(r, true); requests += 1; } });
+  page.on('request', (r) => {
+    if (isData(r.url())) { open.set(r, { what: `${r.method()} ${nameOf(r.url())}`, start: Math.round(performance.now() - started) }); requests += 1; }
+  });
   page.on('requestfinished', async (r) => onDone(r, await r.response()));
   page.on('requestfailed', (r) => onDone(r, null));
 
   await page.goto(`${base}/gigs`);
   await page.getByText(new RegExp(gigText)).first().waitFor({ state: 'visible', timeout: 60_000 });
-  const listMs = performance.now() - started;
-  // Settled: no data request in flight for a full second.
+  const listMs = Math.round(performance.now() - started);
+  // Settled: no data request in flight for a full second. If that never happens within 90 s the run is flagged.
+  let timedOut = false;
   for (;;) {
     await page.waitForTimeout(250);
     if (open.size === 0 && performance.now() - lastDone > 1000) break;
-    if (performance.now() - started > 90_000) break;
+    if (performance.now() - started > 90_000) { timedOut = true; break; }
   }
-  return { listMs: Math.round(listMs), settledMs: Math.round(lastDone - started), requests, gigsKB: Math.round(gigsBytes / 102.4) / 10 };
+  // Settled can't be earlier than the list showing: a request that finished before the screen drew is not "later".
+  const settledMs = Math.max(listMs, Math.round(lastDone - started));
+  waterfall.sort((a, b) => a.start - b.start);
+  return { listMs, settledMs, requests, gigsKB: Math.round(gigsBytes / 102.4) / 10, timedOut, waterfall };
 }
 
 async function measure() {
@@ -128,6 +144,7 @@ async function measure() {
   }
   await browser.close();
 
+  const timedOut = report.flatMap((r) => r.runs.map((x) => ({ view: r.view, kind: r.kind, timedOut: x.timedOut }))).filter((x) => x.timedOut);
   console.log(`\n${label}: latency ${latency} ms per request, ${runs} runs each (median)\n`);
   console.log('| Build | View | Load | List visible (ms) | Settled (ms) | Data requests | Gigs payload (KB) |');
   console.log('|---|---|---|---|---|---|---|');
@@ -135,9 +152,18 @@ async function measure() {
     const col = (k) => Math.round(median(r.runs.map((x) => x[k])) * 10) / 10;
     console.log(`| ${label} | ${r.view} | ${r.kind} | ${col('listMs')} | ${col('settledMs')} | ${col('requests')} | ${col('gigsKB')} |`);
   }
+  // The first cold run's requests in order (table or function name only): the critical path of the page.
+  for (const r of report.filter((x) => x.kind === 'cold')) {
+    console.log(`\nRequests in the first ${r.view} run (ms from the start; the list showed at ${r.runs[0].listMs} ms):`);
+    for (const w of r.runs[0].waterfall) console.log(`  ${String(w.start).padStart(5)} to ${String(w.end).padStart(5)}  ${w.status}  ${w.what}`);
+  }
   const out = path.join('scripts', 'perf', `results-${label}.json`);
   fs.writeFileSync(out, JSON.stringify({ label, latency, runs, base, report }, null, 2));
   console.log(`\nAll runs saved to ${out}`);
+  if (timedOut.length > 0) {
+    console.error(`\nFLAGGED: ${timedOut.length} run(s) never went quiet within 90 s, so their Settled time is not a real measurement (${timedOut.map((x) => `${x.view} ${x.kind}`).join(', ')}). Check for a request that keeps repeating.`);
+    process.exitCode = 2;
+  }
 }
 
 if (command === 'login') await login();
