@@ -155,15 +155,18 @@ describe('packingListService.fetchGigPackingList', () => {
     // Only the fields the count needs are asked for: no note, no actor.
     const logSelect = (supabase.from as any).mock.results[(supabase.from as any).mock.calls.findIndex((c: any[]) => c[0] === 'activity_log')].value.select.mock.calls[0][0] as string
     expect(logSelect).not.toMatch(/note|actor|context\)|\*/)
+    // activity_log has occurred_at, not created_at (a select of a missing column fails the whole read).
+    expect(logSelect).toMatch(/\boccurred_at\b/)
+    expect(logSelect).not.toMatch(/created_at/)
   })
 
   // Forge's dev test of #668: write a whole lot off, undo it, write it off again: the same record is Missing twice in the log.
   it('counts a record written off, undone and written off again once, and different partial write-offs separately', async () => {
     const logRows = [
-      { entity_id: 'lot-9', created_at: '2027-01-01T10:00:00Z', quantity: '4', item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' }, // first write-off (later undone)
-      { entity_id: 'lot-9', created_at: '2027-01-01T11:00:00Z', quantity: '4', item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' }, // the same lot again
-      { entity_id: 'miss-1', created_at: '2027-01-01T10:30:00Z', quantity: '2', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
-      { entity_id: 'miss-2', created_at: '2027-01-01T10:40:00Z', quantity: '1', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
+      { entity_id: 'lot-9', occurred_at: '2027-01-01T10:00:00Z', quantity: '4', item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' }, // first write-off (later undone)
+      { entity_id: 'lot-9', occurred_at: '2027-01-01T11:00:00Z', quantity: '4', item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' }, // the same lot again
+      { entity_id: 'miss-1', occurred_at: '2027-01-01T10:30:00Z', quantity: '2', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
+      { entity_id: 'miss-2', occurred_at: '2027-01-01T10:40:00Z', quantity: '1', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
     ]
     const tableResponses: Record<string, any> = {
       gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: 'RACK-1', is_container: false } }], error: null },
@@ -184,7 +187,7 @@ describe('packingListService.fetchGigPackingList', () => {
   })
 
   it('when a record has two log rows, the newest one says how many', async () => {
-    const row = (created_at: string, quantity: string) => ({ entity_id: 'lot-9', created_at, quantity, item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' })
+    const row = (occurred_at: string, quantity: string) => ({ entity_id: 'lot-9', occurred_at, quantity, item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' })
     const tableResponses: Record<string, any> = {
       gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: 'RACK-1', is_container: false } }], error: null },
       kits: { data: [], error: null },
