@@ -705,7 +705,7 @@ export function useInventoryScreen(gigId: string | null) {
     const tracking = packingList.tracking || [];
     const records: { id: string }[] = packingList.item_records?.[slot.item_id] || [];
 
-    if (inventoryTrackingService.getAnySlotFilled(packingList, slot, status) >= slot.quantity) {
+    if (inventoryTrackingService.getAnySlotDone(packingList, slot, status) >= slot.quantity) {
       for (const r of records) {
         if (getLatestTrackingRecordForItem(tracking, slot.kit_id, r.id)?.status === status) {
           await inventoryTrackingService.clearTracking({ gigId, kitId: slot.kit_id, assetId: r.id });
@@ -855,7 +855,7 @@ export function useInventoryScreen(gigId: string | null) {
       const unit = (packingList.item_records?.[slot.item_id] || []).find((r: any) => isIt(r.id, r));
       if (!unit) continue;
       const open = slots.find((s) => s.item_id === slot.item_id
-        && inventoryTrackingService.getAnySlotFilled(packingList, s, selectedMode.resultingStatus) < s.quantity) ?? slot;
+        && inventoryTrackingService.getAnySlotDone(packingList, s, selectedMode.resultingStatus) < s.quantity) ?? slot;
       return { type: 'asset' as const, kitId: open.kit_id, assetId: unit.id, label: slot.item_name };
     }
     // What was added here off the list (#185 PR 2): a unit or lot on its own, or an extra under a

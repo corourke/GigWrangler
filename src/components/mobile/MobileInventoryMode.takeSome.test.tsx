@@ -360,4 +360,30 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     await user.click(await screen.findByText("20' XLR"))
     expect(await screen.findByRole('dialog', { name: "Exceptions: 20' XLR" })).toBeInTheDocument()
   })
+
+  // X4: taken + in maintenance reach the line, so it is done.
+  it('an "any" line is ticked done when what is taken and what is in maintenance reach it, and says so', async () => {
+    const user = userEvent.setup()
+    records = { 'item-xlr20': [
+      { id: 'lot-1', quantity: 4, at_home: 0, at_gig: 4, status: 'Active' },
+      { id: 'lot-2', quantity: 4, at_home: 0, at_gig: 4, status: 'Active' },
+      { id: 'lot-3', quantity: 3, at_home: 3, at_gig: 0, status: 'Maintenance' },
+    ] }
+    tracking = [out('lot-1', 4), out('lot-2', 4)]
+    await openLine(user)
+    expect(await screen.findByText('Any · 8 / 11')).toBeInTheDocument()
+    expect(screen.getByText('3 maintenance')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Uncheck 20' XLR" })).toBeInTheDocument()
+  })
+
+  it('maintenance from elsewhere alone never ticks a line: nothing taken, nothing done', async () => {
+    const user = userEvent.setup()
+    records = { 'item-xlr20': [
+      { id: 'lot-1', quantity: 4, at_home: 4, at_gig: 0, status: 'Active' },
+      { id: 'lot-3', quantity: 20, at_home: 20, at_gig: 0, status: 'Maintenance' },
+    ] }
+    await openLine(user)
+    expect(await screen.findByText('Any · 0 / 11')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Check 20' XLR" })).toBeInTheDocument()
+  })
 })

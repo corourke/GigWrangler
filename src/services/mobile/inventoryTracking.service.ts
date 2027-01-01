@@ -232,6 +232,54 @@ const getAnySlotFilled = (packingList: any, slot: AnySlot, status: string) =>
       return sum + (latest?.status === status ? Math.max(1, Number(latest.quantity ?? 1) || 1) : 0);
     }, 0);
 
+/** Outside Unload, pieces in or flagged for maintenance count toward a line being done (X4). On Unload a flagged piece is still out. */
+const countsMaintenance = (status: string) => status !== RETURNED_STATUS && status !== NOT_RETURNED_STATUS;
+
+/**
+ * What an "any" line's item already has in maintenance: pieces in Maintenance (a piece split off a lot goes in at once) and pieces
+ * flagged for it (a lot with pieces out waits to come home). Pieces in maintenance from another gig count too: they are not there to take.
+ */
+const getAnySlotMaintenance = (packingList: any, slot: AnySlot): number => {
+  let n = 0;
+  for (const r of (packingList?.item_records?.[slot.item_id] || []) as any[]) {
+    const size = Math.max(1, Number(r.quantity ?? 1) || 1);
+    if (r.status === 'Maintenance') n += size;
+    else if (r.maintenance_pending) n += Math.min(size, Math.max(1, Number(r.maintenance_pending_quantity ?? size) || size));
+  }
+  return n;
+};
+
+/** An "any" line's pieces that are done in `status`: taken, plus in or flagged for maintenance outside Unload; never past the line. */
+const getAnySlotDone = (packingList: any, slot: AnySlot, status: string): number => {
+  const taken = getAnySlotFilled(packingList, slot, status);
+  // A line with nothing taken of its own is never done: maintenance from elsewhere must not pack it (X4, option C).
+  return Math.min(slot.quantity, taken + (taken > 0 && countsMaintenance(status) ? getAnySlotMaintenance(packingList, slot) : 0));
+};
+
+/** The unit or lot record behind a line, wherever the packing list carries it. */
+const findLineRecord = (packingList: any, assetId: string): any => {
+  for (const assignment of packingList?.kits || []) {
+    for (const l of [...(assignment.kit?.direct_assets || []), ...(assignment.kit?.assets || [])]) {
+      if (l?.asset?.id === assetId) return l.asset;
+    }
+  }
+  return null;
+};
+
+/** A lot line's pieces already split off it into Maintenance, plus the ones flagged for it. */
+const getLotLineMaintenance = (packingList: any, assetId: string): number => {
+  const record = findLineRecord(packingList, assetId);
+  const size = Math.max(1, Number(record?.quantity ?? 1) || 1);
+  const flagged = record?.maintenance_pending ? Math.min(size, Math.max(1, Number(record.maintenance_pending_quantity ?? size) || size)) : 0;
+  return flagged + Math.max(0, Number(packingList?.maintenance_split?.[assetId] ?? 0) || 0);
+};
+
+/** A lot line's pieces done in `status`: what its newest row says is there, plus maintenance outside Unload; never past the line. */
+const getLotLineDone = (packingList: any, kitId: string, assetId: string, line: number, status: string): number => {
+  const here = piecesIn(getLatestTrackingRecord(packingList?.tracking || [], kitId, assetId), status, line);
+  return Math.min(line, here + (here > 0 && line > 1 && countsMaintenance(status) ? getLotLineMaintenance(packingList, assetId) : 0));
+};
+
 /** Every record that could be filling the kit's "any" lines (#185): the items' units and lots, under each line's kit. */
 const getAnySlotTargets = (packingList: any, kitId: string): CascadeTarget[] =>
   getAnySlots(packingList, kitId).flatMap((slot) =>
@@ -266,7 +314,7 @@ const planAnyFills = (packingList: any, slot: AnySlot, status: string, gigId: st
   const latestOf = (r: any) => getLatestTrackingRecord(tracking, slot.kit_id, r.id);
   const countOf = (row: TrackingRecord) => Math.max(1, Number(row.quantity ?? 1) || 1);
 
-  let need = slot.quantity - getAnySlotFilled(packingList, slot, status);
+  let need = slot.quantity - getAnySlotDone(packingList, slot, status);
   if (need <= 0) return { fills: [] as { asset_id: string; quantity: number }[], short: 0, fromHome: [] as { asset_id: string; quantity: number }[] };
 
   const next = new Map<string, number>();
@@ -359,14 +407,14 @@ const progressUnder = (packingList: any, roots: string[], status: string): { don
       if (seen.has(key)) continue;
       seen.add(key);
       total += t.quantity;
-      done += piecesIn(getLatestTrackingRecord(tracking, t.kit_id, t.asset_id ?? undefined), status, t.quantity);
+      done += t.asset_id ? getLotLineDone(packingList, t.kit_id, t.asset_id, t.quantity, status) : piecesIn(getLatestTrackingRecord(tracking, t.kit_id, undefined), status, t.quantity);
     }
     for (const slot of getAnySlots(packingList, root)) {
       const key = `${slot.kit_id}|item:${slot.item_id}`;
       if (seen.has(key)) continue;
       seen.add(key);
       total += slot.quantity;
-      done += Math.min(slot.quantity, getAnySlotFilled(packingList, slot, status));
+      done += getAnySlotDone(packingList, slot, status);
     }
   }
   return { done, total };
@@ -639,6 +687,10 @@ export const inventoryTrackingService = {
   getCascadeTargets,
   getAnySlots,
   getAnySlotFilled,
+  getAnySlotDone,
+  getAnySlotMaintenance,
+  getLotLineDone,
+  getLotLineMaintenance,
   getAnySlotFills,
   planAnyFills,
   lotsAtHome,
