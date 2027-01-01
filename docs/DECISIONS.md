@@ -20,7 +20,7 @@
 
 ## Cameron's product decisions (newest first)
 
-**2027-01-01: "N maintenance" on a line.** Shows only what THIS gig sent to maintenance, not pieces of the same item that are in Maintenance from other gigs (Cameron, asked directly).
+**2027-01-01: "N maintenance" on a line.** An Any line shows all of the item's pieces in Maintenance (any gig), the same number as the sheet's floor. Cameron first chose "only this gig's", then, told it needs a database change to record which gig sent a piece, chose "keep showing the total".
 
 **2027-01-01: New gig button.** Staff do not see a New gig button (phone gig list, and anywhere else it shows). Brief for a fresh engineer: hide the control for roles that cannot create gigs, and make sure the route behind it agrees with the same role rule (test first, demo data, neutral PR text).
 
