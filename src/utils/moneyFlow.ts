@@ -198,13 +198,15 @@ export function moneyInBadge(
   rows: MoneyRow[],
   gigEnd?: string | Date | null,
   now: Date = new Date(),
+  opts: { cancelled?: boolean } = {},
 ): MoneyBadge | null {
   const incoming = rows.filter((r) => r.direction === 'in');
   if (incoming.length === 0) return null;
 
   const open = incoming.filter((r) => outstandingAmount(r) > 0);
   if (open.length > 0) {
-    if (open.some((r) => isDue(r, gigEnd, now))) {
+    // Nothing is due or overdue on a cancelled gig: it shows the plain stage.
+    if (!opts.cancelled && open.some((r) => isDue(r, gigEnd, now))) {
       const overdue = open.some((r) => r.due_date && r.due_date < toDateKey(now));
       return { label: overdue ? 'Overdue' : 'Payment due', tone: 'attention' };
     }

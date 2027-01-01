@@ -10,7 +10,7 @@ interface Tile {
 }
 
 /** Expected, Received, Owed to you, Costs, Net. */
-export default function MoneySummaryStrip({ summary, isLoading }: { summary: GigMoneySummary | null; isLoading?: boolean }) {
+export default function MoneySummaryStrip({ summary, isLoading, cancelled }: { summary: GigMoneySummary | null; isLoading?: boolean; cancelled?: boolean }) {
   if (isLoading || !summary) {
     return (
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" aria-busy="true">
@@ -24,11 +24,14 @@ export default function MoneySummaryStrip({ summary, isLoading }: { summary: Gig
     );
   }
 
-  const owedTone = summary.dueIn > 0 ? 'attention' : undefined;
+  // Nothing is due on a cancelled gig.
+  const owedTone = summary.dueIn > 0 && !cancelled ? 'attention' : undefined;
   const owedDetail =
     summary.outstandingIn === 0
       ? 'Nothing outstanding'
-      : summary.dueIn > 0
+      : cancelled
+        ? 'Gig cancelled'
+        : summary.dueIn > 0
         ? `${formatMoney(summary.dueIn)} due now`
         : 'Not yet due';
   const costDetail = [

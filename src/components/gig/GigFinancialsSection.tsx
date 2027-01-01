@@ -74,6 +74,8 @@ interface GigFinancialsSectionProps {
   gigEnd?: string | null;
   /** The gig's timezone, for counting its days. */
   gigTimezone?: string | null;
+  /** The gig's status: nothing is shown as due or overdue on a Cancelled gig. */
+  gigStatus?: string | null;
   /**
    * Page-wide edit mode (#12). When given, it decides whether the add / edit /
    * delete controls show, and the section's own "Edit Financials" toggle is hidden.
@@ -105,6 +107,7 @@ export default function GigFinancialsSection({
   gigStart,
   gigEnd,
   gigTimezone,
+  gigStatus,
   editing,
 }: GigFinancialsSectionProps) {
   const navigation = useNavigation();
@@ -130,7 +133,8 @@ export default function GigFinancialsSection({
   const byDate = (a: FinancialRow, b: FinancialRow) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at);
   const moneyIn = useMemo(() => rows.filter((r) => r.direction === 'in').sort(byDate), [rows]);
   const moneyOut = useMemo(() => rows.filter((r) => r.direction === 'out').sort(byDate), [rows]);
-  const badge = useMemo(() => moneyInBadge(rows, gigEnd), [rows, gigEnd]);
+  const cancelled = gigStatus === 'Cancelled';
+  const badge = useMemo(() => moneyInBadge(rows, gigEnd, undefined, { cancelled }), [rows, gigEnd, cancelled]);
   const projectedStaff = projectedStaffQuery.data ?? [];
 
   const refresh = useCallback(() => {
@@ -276,7 +280,7 @@ export default function GigFinancialsSection({
               </Button>
             )}
           </div>
-          <MoneySummaryStrip summary={summaryQuery.data ?? null} isLoading={summaryQuery.isLoading} />
+          <MoneySummaryStrip summary={summaryQuery.data ?? null} isLoading={summaryQuery.isLoading} cancelled={cancelled} />
           {isEditMode && (
             <div className="flex flex-wrap items-center gap-2">
               <QuickActionButtons
