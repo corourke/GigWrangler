@@ -2957,6 +2957,7 @@ export type Database = {
           p_on?: string
           p_quantity: number
           p_still_out?: number
+          p_track?: boolean
         }
         Returns: string
       }
