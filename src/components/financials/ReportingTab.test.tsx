@@ -89,6 +89,32 @@ describe('ReportingTab (#125)', () => {
     return onEditAsset;
   };
 
+  describe('the year it opens on', () => {
+    const openedOn = async (y: number, m: number, d: number) => {
+      vi.setSystemTime(new Date(y, m - 1, d, 12));
+      render(<ReportingTab organizationId="org-1" organizationName="Act4 Audio" onEditAsset={vi.fn()} />);
+      await screen.findByRole('group', { name: 'Report' });
+      return (await screen.findByRole('combobox', { name: 'Tax year' })) as HTMLSelectElement;
+    };
+
+    it('is last year on Jan 5', async () => {
+      expect((await openedOn(2027, 1, 5)).value).toBe('2026');
+    });
+    it('is last year on Apr 15', async () => {
+      expect((await openedOn(2027, 4, 15)).value).toBe('2026');
+    });
+    it('is this year on Apr 16', async () => {
+      expect((await openedOn(2026, 4, 16)).value).toBe('2026');
+    });
+    it('is this year on Dec 31', async () => {
+      expect((await openedOn(2026, 12, 31)).value).toBe('2026');
+    });
+    it('still offers this year in the list when it opens on last year', async () => {
+      const select = await openedOn(2027, 1, 5);
+      expect(within(select).getAllByRole('option').map(o => o.textContent)).toEqual(expect.arrayContaining(['2027', '2026']));
+    });
+  });
+
   it('offers every year with data, and this year', async () => {
     await open();
     const years = within(screen.getByRole('combobox', { name: 'Tax year' })).getAllByRole('option').map(o => o.textContent);
@@ -452,13 +478,17 @@ describe('Filed tax years, under Schedule C only', () => {
 
 // A10 characterization: loading, a failed load, another organization, and fresh data after a save.
 describe('ReportingTab: loading and refreshing (A10)', () => {
+  // Pinned, so "the year it opens on" is 2026 whatever day this runs.
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
     vi.clearAllMocks();
     vi.mocked(getTaxReportData).mockResolvedValue({ lines: [], gigRows: [], categories: [], scheduleC: [], equipmentCategories: [] } as any);
     vi.mocked(getLockedTaxYears).mockResolvedValue(new Set([2025]));
     vi.mocked(getTaxYearDepreciation).mockResolvedValue([]);
   });
-  const tape = (id: string, description: string) => purchaseLine({ id, purchase_date: `${new Date().getFullYear()}-01-05`, description,
+  afterEach(() => vi.useRealTimers());
+  const tape = (id: string, description: string) => purchaseLine({ id, purchase_date: '2026-01-05', description,
     category: 'Supplies', item_cost: 40, line_cost: 40, tax_treatment: 'expense' });
 
   it('shows Loading reports…, then the report', async () => {

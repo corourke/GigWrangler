@@ -12,7 +12,7 @@ The reports use the cash basis. Money counts in the year it was received or paid
 ## Choosing a year and a report
 
 1. Open **Financials → Reporting**.
-2. Choose a year in **Tax year**. The list holds this year and every year in which you have purchases, paid gig money or equipment you sold or retired.
+2. Choose a year in **Tax year**. It opens on last year until April 15, while you're filing, and on the current year from April 16. The list holds this year, last year and every year in which you have purchases, paid gig money or equipment you sold or retired.
 3. Select **Income**, **Expenses**, **Assets**, **Grey zone**, **Schedule C** or **Needs attention**.
 
 If an Admin has marked the year as filed, a **{year} is filed** badge appears beside the report buttons. See [Filing a year](#filing-a-year).
