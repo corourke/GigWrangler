@@ -87,6 +87,7 @@ import { offlineSyncService } from '../../services/mobile/offlineSync.service'
 import { packingListService } from '../../services/mobile/packingList.service'
 import { inventoryTrackingService } from '../../services/mobile/inventoryTracking.service'
 import { SCANNING_MODES } from '../../config/inventoryWorkflow'
+import { toast } from 'sonner'
 
 const PACK_OUT = SCANNING_MODES[0]
 const UNLOAD = SCANNING_MODES.find((m) => m.id === 'unload')!
@@ -359,5 +360,56 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     await user.click(await screen.findByText('Cable Box'))
     await user.click(await screen.findByText("20' XLR"))
     expect(await screen.findByRole('dialog', { name: "Exceptions: 20' XLR" })).toBeInTheDocument()
+  })
+
+  // X4: taken + in maintenance reach the line, so it is done.
+  it('an "any" line is ticked done when what is taken and what is in maintenance reach it, and says so', async () => {
+    const user = userEvent.setup()
+    records = { 'item-xlr20': [
+      { id: 'lot-1', quantity: 4, at_home: 0, at_gig: 4, status: 'Active' },
+      { id: 'lot-2', quantity: 4, at_home: 0, at_gig: 4, status: 'Active' },
+      { id: 'lot-3', quantity: 3, at_home: 3, at_gig: 0, status: 'Maintenance' },
+    ] }
+    tracking = [out('lot-1', 4), out('lot-2', 4)]
+    await openLine(user)
+    expect(await screen.findByText('Any · 8 / 11')).toBeInTheDocument()
+    expect(screen.getByText('3 maintenance')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Uncheck 20' XLR" })).toBeInTheDocument()
+  })
+
+  it('maintenance from elsewhere alone never ticks a line: nothing taken, nothing done', async () => {
+    const user = userEvent.setup()
+    records = { 'item-xlr20': [
+      { id: 'lot-1', quantity: 4, at_home: 4, at_gig: 0, status: 'Active' },
+      { id: 'lot-3', quantity: 20, at_home: 20, at_gig: 0, status: 'Maintenance' },
+    ] }
+    await openLine(user)
+    expect(await screen.findByText('Any · 0 / 11')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Check 20' XLR" })).toBeInTheDocument()
+  })
+
+  // Forge's dev test of #666: Take 2 + Maintenance 3, then Take 5 must write 5, and the toast must match what is written.
+  it('a second Take after maintenance plans against what is taken: 5 written, not 2', async () => {
+    records['item-xlr20'] = [
+      { id: 'lot-1', quantity: 4, at_home: 2, at_gig: 2, status: 'Active', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'lot-2', quantity: 4, at_home: 4, at_gig: 0, status: 'Active', created_at: '2026-01-02T00:00:00Z' },
+      { id: 'lot-3', quantity: 4, at_home: 4, at_gig: 0, status: 'Active', created_at: '2026-01-03T00:00:00Z' },
+      { id: 'split-1', quantity: 3, at_home: 0, at_gig: 0, status: 'Maintenance', created_at: '2026-01-04T00:00:00Z' },
+    ]
+    tracking = [out('lot-1', 2)]
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: /20' XLR/ }))
+    await sheet()
+    expect(screen.getByRole('spinbutton', { name: 'Take' })).toHaveValue(2)
+    expect(screen.getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(3)
+    await setCount(user, 'Take', 5)
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(written().length).toBeGreaterThan(0))
+    // the lots' new totals add up to 5 taken (lot-1 already had 2)
+    const totals = new Map<string, number>([['lot-1', 2]])
+    for (const r of written()) totals.set(r.asset_id, r.quantity)
+    expect([...totals.values()].reduce((n, q) => n + q, 0)).toBe(5)
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('5 take · 3 maintenance · 3 remain (11 in all)')
   })
 })

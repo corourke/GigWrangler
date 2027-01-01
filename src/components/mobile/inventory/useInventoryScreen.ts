@@ -507,8 +507,10 @@ export function useInventoryScreen(gigId: string | null) {
       if (split.take > sheet.floorTake) {
         // The Take is planned from the list as it is now, after the flag has taken its pieces out of the lots.
         const current = (await idbStore.getPackingList(gigId)) ?? packingList;
-        const plan = inventoryTrackingService.planAnyFills(current, { ...slot, quantity: split.take }, status, gigId);
+        const plan = inventoryTrackingService.planAnyFills(current, { ...slot, quantity: split.take }, status, gigId, { countMaintenance: false });
         short = plan.short;
+        // Never a success toast over nothing written: a plan with nothing to write for a Take still asked for is short by that much.
+        if (plan.fills.length === 0) short = Math.max(short, split.take - inventoryTrackingService.getAnySlotFilled(current, slot, status));
         for (const fill of plan.fills) {
           await inventoryTrackingService.submitScan({
             gigId, kitId: slot.kit_id, assetId: fill.asset_id, quantity: fill.quantity, status,
@@ -705,7 +707,7 @@ export function useInventoryScreen(gigId: string | null) {
     const tracking = packingList.tracking || [];
     const records: { id: string }[] = packingList.item_records?.[slot.item_id] || [];
 
-    if (inventoryTrackingService.getAnySlotFilled(packingList, slot, status) >= slot.quantity) {
+    if (inventoryTrackingService.getAnySlotDone(packingList, slot, status) >= slot.quantity) {
       for (const r of records) {
         if (getLatestTrackingRecordForItem(tracking, slot.kit_id, r.id)?.status === status) {
           await inventoryTrackingService.clearTracking({ gigId, kitId: slot.kit_id, assetId: r.id });
@@ -855,7 +857,7 @@ export function useInventoryScreen(gigId: string | null) {
       const unit = (packingList.item_records?.[slot.item_id] || []).find((r: any) => isIt(r.id, r));
       if (!unit) continue;
       const open = slots.find((s) => s.item_id === slot.item_id
-        && inventoryTrackingService.getAnySlotFilled(packingList, s, selectedMode.resultingStatus) < s.quantity) ?? slot;
+        && inventoryTrackingService.getAnySlotDone(packingList, s, selectedMode.resultingStatus) < s.quantity) ?? slot;
       return { type: 'asset' as const, kitId: open.kit_id, assetId: unit.id, label: slot.item_name };
     }
     // What was added here off the list (#185 PR 2): a unit or lot on its own, or an extra under a

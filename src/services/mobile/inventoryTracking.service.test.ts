@@ -536,6 +536,121 @@ describe('inventoryTrackingService', () => {
     })
   })
 
+  // X4 (Cameron): a line is done when what is taken plus what is in or flagged for maintenance reaches it. Outside Unload only:
+  // on Unload a piece flagged for maintenance is still out at the gig.
+  describe('a line is done when taken + maintenance reach it (X4)', () => {
+    const slot = { kit_id: 'top', item_id: 'item-di', item_name: 'DI box', quantity: 10 }
+    const at = (asset_id: string, status: string, quantity: number) =>
+      ({ gig_id: 'gig-1', kit_id: 'top', asset_id, status, quantity, scanned_at: '2026-10-09T10:00:00.000Z', scanned_by: 'u' })
+    const list = (tracking: any[] = []) => ({
+      top_level_kit_ids: ['top'], hierarchy_edges: [],
+      kits: [{ kit_id: 'top', kit: { id: 'top', is_container: false, any_lines: [{ item_id: 'item-di', item_name: 'DI box', quantity: 10 }] } }],
+      item_records: { 'item-di': [
+        { id: 'lot-a', quantity: 8, at_home: 0, at_gig: 0, status: 'Active' },
+        { id: 'lot-b', quantity: 1, at_home: 1, at_gig: 0, status: 'Maintenance' },
+        { id: 'lot-c', quantity: 3, at_home: 0, at_gig: 3, status: 'Active', maintenance_pending: true, maintenance_pending_quantity: 1 },
+      ] },
+      tracking,
+    })
+
+    it('8 taken + 1 in Maintenance + 1 flagged is a full line of 10', () => {
+      const pl = list([at('lot-a', 'Checked Out', 8)])
+      expect(inventoryTrackingService.getAnySlotDone(pl, slot, 'Checked Out')).toBe(10)
+      expect(inventoryTrackingService.getScanProgress(pl, 'Checked Out')).toEqual({ done: 10, total: 10 })
+      expect(inventoryTrackingService.getKitProgress(pl, 'top', 'Checked Out')).toEqual({ done: 10, total: 10 })
+    })
+
+    it('nothing taken of its own: never done, whatever is in maintenance from elsewhere (3 needed, a lot of 5 in Maintenance, 4 at home)', () => {
+      const three = { kit_id: 'top', item_id: 'item-di', item_name: 'DI box', quantity: 3 }
+      const pl = { item_records: { 'item-di': [
+        { id: 'lot-m', quantity: 5, at_home: 5, at_gig: 0, status: 'Maintenance' },
+        { id: 'lot-h', quantity: 4, at_home: 4, at_gig: 0, status: 'Active' },
+      ] }, tracking: [] }
+      expect(inventoryTrackingService.getAnySlotDone(pl, three, 'Checked Out')).toBe(0)
+      expect(inventoryTrackingService.getAnySlotFills(pl, three, 'Checked Out', 'gig-1')).toEqual({ fills: [{ asset_id: 'lot-h', quantity: 3 }], short: 0 })
+      // once 1 is taken, the line reads done
+      expect(inventoryTrackingService.getAnySlotDone({ ...pl, tracking: [at('lot-h', 'Checked Out', 1)] }, three, 'Checked Out')).toBe(3)
+    })
+
+    // Forge's dev test of #666: the sheet passes the Take total it wants as the line, which must be planned against what is taken only.
+    it('the sheet plans its own Take total against what is taken, not taken + maintenance', () => {
+      const pl = { ...list([at('lot-a', 'Checked Out', 2)]),
+        item_records: { 'item-di': [
+          { id: 'lot-a', quantity: 8, at_home: 6, at_gig: 2, status: 'Active' },
+          { id: 'lot-b', quantity: 3, at_home: 3, at_gig: 0, status: 'Maintenance' },
+          { id: 'lot-c', quantity: 6, at_home: 6, at_gig: 0, status: 'Active' },
+        ] } }
+      const five = { ...slot, quantity: 5 }
+      // whole-line tick: 2 taken + 3 in maintenance reach a line of 5: nothing more to take
+      expect(inventoryTrackingService.planAnyFills(pl, five, 'Checked Out', 'gig-1').fills).toEqual([])
+      // the sheet's Take of 5: three more pieces than the 2 taken, whatever is in maintenance
+      const plan = inventoryTrackingService.planAnyFills(pl, five, 'Checked Out', 'gig-1', { countMaintenance: false })
+      const total = plan.fills.reduce((n: number, f: { asset_id: string; quantity: number }) => n + f.quantity, 0)
+      expect(total).toBe(5)
+      expect(plan.short).toBe(0)
+    })
+
+    it('the taken count itself is unchanged (it is what Uncheck clears)', () => {
+      expect(inventoryTrackingService.getAnySlotFilled(list([at('lot-a', 'Checked Out', 8)]), slot, 'Checked Out')).toBe(8)
+    })
+
+    it('never counts past the line', () => {
+      expect(inventoryTrackingService.getAnySlotDone(list([at('lot-a', 'Checked Out', 8), at('lot-c', 'Checked Out', 3)]), slot, 'Checked Out')).toBe(10)
+    })
+
+    it('does not count maintenance on Unload', () => {
+      const pl = list([at('lot-a', 'Not Returned', 8)])
+      expect(inventoryTrackingService.getAnySlotDone(pl, slot, 'In Warehouse')).toBe(inventoryTrackingService.getAnySlotFilled(pl, slot, 'In Warehouse'))
+    })
+
+    it('a tick on the line plans nothing more once taken + maintenance reach it', () => {
+      expect(inventoryTrackingService.getAnySlotFills(list([at('lot-a', 'Checked Out', 8)]), slot, 'Checked Out', 'gig-1')).toEqual({ fills: [], short: 0 })
+    })
+
+    it('a lot line counts the pieces split off it into Maintenance and the ones flagged', () => {
+      const lotList = (tracking: any[]) => ({
+        top_level_kit_ids: ['top'], hierarchy_edges: [],
+        kits: [{ kit_id: 'top', kit: { id: 'top', is_container: false, assets: [{ asset_id: 'lot-x', quantity: 10 }],
+          direct_assets: [{ asset_id: 'lot-x', quantity: 10, asset: { id: 'lot-x', quantity: 8, maintenance_pending: true, maintenance_pending_quantity: 1 } }] } }],
+        maintenance_split: { 'lot-x': 1 },
+        tracking,
+      })
+      expect(inventoryTrackingService.getLotLineDone(lotList([at('lot-x', 'Checked Out', 8)]), 'top', 'lot-x', 10, 'Checked Out')).toBe(10)
+      expect(inventoryTrackingService.getScanProgress(lotList([at('lot-x', 'Checked Out', 8)]), 'Checked Out')).toEqual({ done: 10, total: 10 })
+      expect(inventoryTrackingService.getLotLineDone(lotList([at('lot-x', 'Not Returned', 8)]), 'top', 'lot-x', 10, 'In Warehouse')).toBe(2)
+    })
+  })
+
+  // Forge's dev test of #666: ticking a box over a fixed lot line must not record pieces that are in maintenance.
+  describe('ticking a kit over a fixed lot line with pieces in maintenance', () => {
+    const lotKit = (tracking: any[] = []) => ({
+      gig_id: 'gig-1', top_level_kit_ids: ['box'], hierarchy_edges: [],
+      kits: [{ kit_id: 'box', kit: { id: 'box', is_container: false,
+        direct_assets: [{ asset_id: 'lot-x', quantity: 6, asset: { id: 'lot-x', quantity: 4, maintenance_pending: true, maintenance_pending_quantity: 1 } }],
+        assets: [{ asset_id: 'lot-x', quantity: 6, asset: { id: 'lot-x', quantity: 4, maintenance_pending: true, maintenance_pending_quantity: 1 } }] } }],
+      maintenance_split: { 'lot-x': 1 },
+      tracking,
+    })
+    const scan = async (status: string) => {
+      vi.mocked(idbStore.getPackingList).mockResolvedValue(lotKit() as any)
+      vi.mocked(idbStore.putPackingList).mockClear()
+      await inventoryTrackingService.submitScan({ cascade: true, gigId: 'gig-1', kitId: 'box', status, organizationId: 'org-1', scannedBy: 'u', scannedAt: '2026-03-09T00:00:00.000Z' })
+      return (vi.mocked(offlineSyncService.queueTrackingUpdate).mock.calls.map((c) => c[0] as any)).filter((r) => r.asset_id === 'lot-x')
+    }
+
+    it('records only the pieces outside maintenance: 6 less 1 flagged less 1 split off', async () => {
+      vi.mocked(offlineSyncService.queueTrackingUpdate).mockClear()
+      const rows = await scan('Checked Out')
+      expect(rows.map((r) => r.quantity)).toEqual([4])
+    })
+
+    it('Unload still records the whole line', async () => {
+      vi.mocked(offlineSyncService.queueTrackingUpdate).mockClear()
+      const rows = await scan('In Warehouse')
+      expect(rows.map((r) => r.quantity)).toEqual([6])
+    })
+  })
+
   // #246 review: the same item, or the same lot, under two sub-kits of one kit is one line of
   // the sum, as on the web packing list (sumRepeatedLines). A tracked unit stays 1.
   describe('the same line under two sub-kits', () => {

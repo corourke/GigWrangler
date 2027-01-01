@@ -188,11 +188,5 @@ export function anySlotMaintenance(
   packingList: { item_records?: Record<string, any[]> } | null | undefined,
   slot: AnySlot,
 ): number {
-  let n = 0;
-  for (const r of packingList?.item_records?.[slot.item_id] || []) {
-    const size = Math.max(1, Number(r.quantity ?? 1) || 1);
-    if (r.status === 'Maintenance') n += size;
-    else if (r.maintenance_pending) n += Math.min(size, Math.max(1, Number(r.maintenance_pending_quantity ?? size) || size));
-  }
-  return n;
+  return inventoryTrackingService.getAnySlotMaintenance(packingList, slot);
 }
