@@ -95,7 +95,7 @@ When you count fewer than went out, GigWrangler asks about the rest:
 
 Tapping an "any" line's or a unit's check still brings everything back at once; on a lot,
 tap **Confirm** in its counter. When some pieces didn't
-come back, or need repair, tap **Problems** at the top, beside **Finish unload**
+come back, or need repair, tap **Problems** at the top
 (Staff, Managers and Admins; Viewers don't have it). "Tap a line to report a problem
 with it." appears, and lines with pieces still out get a light outline: tap one to
 open its sheet. The button reads **Done** while this is on; tap it to go back to normal
@@ -128,15 +128,16 @@ doesn't. If marking missing fails, you see "Could not mark them missing. Try aga
 leave them at the gig.", and nothing else on that line is marked back.
 
 A unit or lot written off as missing shows a **Missing** badge on its line. It's
-handled: it has no sheet, isn't listed by **Finish unload**, and no longer counts as
+handled: it has no sheet and no longer counts as
 out on **Out on gigs** or **Locations**.
 
-### Finishing
+### Anything still out
 
-When you're done, tap **Finish unload**. It lists what's still out. Admins and
-Managers can tick **Missing** for anything that isn't coming back. Tap **Done**:
-everything else stays at the gig as **Not Returned**. You'll find it on the gig's
-**Not returned** list; see [Assigning equipment to a gig](/equipment/assigning-to-a-gig/#the-not-returned-list).
+There's no separate step to finish unloading. Handle anything that didn't come back
+line by line with **Problems**: what you leave at the gig there shows as **Not
+Returned**. Anything you don't scan back in stays out at the gig. Either way it's on
+the gig's **Not returned** list and on **Out on gigs**; see
+[Assigning equipment to a gig](/equipment/assigning-to-a-gig/#the-not-returned-list).
 
 ## Notes and Maintenance
 
