@@ -59,18 +59,10 @@ describe('Security Policies (RLS Simulation)', () => {
         participants: [mockParticipant]
       };
 
-      // Handle multiple queries in getGigsForOrganization
-      let callCount = 0;
-      mockSupabase.then = vi.fn().mockImplementation((resolve) => {
-        callCount++;
-        if (callCount === 1) {
-          // First call: Fetch gig IDs from gig_participants
-          return Promise.resolve({ data: [{ gig_id: 'gig-1' }], error: null }).then(resolve);
-        } else {
-          // Second call: Fetch full gig details from gigs
-          return Promise.resolve({ data: [fullGig], error: null }).then(resolve);
-        }
-      });
+      // getGigsForOrganization is one request: the gigs with their participants
+      mockSupabase.then = vi.fn().mockImplementation((resolve) =>
+        Promise.resolve({ data: [fullGig], error: null }).then(resolve)
+      );
 
       const gigs = await gigService.getGigsForOrganization('org-1');
       expect(gigs.map(g => g.id)).toContain(mockGig.id);
@@ -78,7 +70,7 @@ describe('Security Policies (RLS Simulation)', () => {
     });
 
     it('should NOT return gigs where the user organization is NOT a participant', async () => {
-      // Setup mock to return empty data for the first query (no participating gigs)
+      // Setup mock to return no gigs (not a participant)
       mockSupabase.then = vi.fn().mockImplementation((resolve) => 
         Promise.resolve({ data: [], error: null }).then(resolve)
       );
@@ -102,15 +94,9 @@ describe('Security Policies (RLS Simulation)', () => {
         participants: [mockParticipant]
       };
       
-      let callCount = 0;
-      mockSupabase.then = vi.fn().mockImplementation((resolve) => {
-        callCount++;
-        if (callCount === 1) {
-          return Promise.resolve({ data: [{ gig_id: 'gig-shared' }], error: null }).then(resolve);
-        } else {
-          return Promise.resolve({ data: [fullGig], error: null }).then(resolve);
-        }
-      });
+      mockSupabase.then = vi.fn().mockImplementation((resolve) =>
+        Promise.resolve({ data: [fullGig], error: null }).then(resolve)
+      );
 
       const gigs = await gigService.getGigsForOrganization('org-1');
       expect(gigs.map(g => g.id)).toContain(sharedGig.id);

@@ -97,10 +97,17 @@ export type AnySlot = { kit_id: string; item_id: string; item_name: string; quan
 export const SENT_TO_MAINTENANCE = 'Sent to Maintenance.';
 
 /** A lot line being counted (#185): `start` is what the kit holds now, or the full line. */
-export type CounterState = {
-  kitId: string; assetId: string; name: string; line: number; start: number; count: number;
-  /** An "any" line taken out only in part (Exceptions): the line, with the floor (already out) and ceiling (the line) for the count. */
-  anySlot?: AnySlot; min?: number; max?: number;
+export type CounterState = { kitId: string; assetId: string; name: string; line: number; start: number; count: number };
+
+/** What the Exceptions sheet outside Unload is about: one "any" line, or one lot line, and what is already counted or flagged. */
+export type CheckoutSheetState = {
+  name: string;
+  total: number;
+  floorTake: number;
+  floorMaintenance: number;
+  /** Pieces still at home that could be taken or flagged. */
+  home: number;
+  target: { kind: 'any'; slot: AnySlot } | { kind: 'lot'; kitId: string; assetId: string };
 };
 
 /** Fewer came back on Unload than went out: what happens to the rest (#185). */

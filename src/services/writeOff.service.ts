@@ -106,6 +106,8 @@ export async function writeOffPieces(params: {
   kitId: string | null;
   stillOut?: number;
   note?: string | null;
+  /** False from a checkout mode: the gig's count of the lot (what was taken) stays as it is. Default true (Unload closes the bucket). */
+  track?: boolean;
 }): Promise<string> {
   const supabase = getSupabase();
   try {
@@ -116,6 +118,8 @@ export async function writeOffPieces(params: {
       p_kit_id: params.kitId,
       p_still_out: params.stillOut ?? 0,
       p_note: params.note ?? null,
+      // Sent only when false, so everything else works the same before and after the database change.
+      ...(params.track === false ? { p_track: false } : {}),
       // The caller's own day: a Dec 31 evening write-off lands in that year, not UTC's next one.
       p_on: format(new Date(), 'yyyy-MM-dd'),
     });

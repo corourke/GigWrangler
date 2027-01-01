@@ -130,3 +130,7 @@ stage-plot-app/
 # Local database dumps (supabase/dump/dump_*.sh write them; not kept in the repo)
 supabase/dump/schema_dump.sql
 supabase/dump/data_dump.sql
+
+# Gig list timing (#453): a saved sign-in and the results
+scripts/perf/.auth.json
+scripts/perf/results-*.json

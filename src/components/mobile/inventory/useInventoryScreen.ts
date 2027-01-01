@@ -12,12 +12,13 @@ import { additionWarnings, type Addition } from '../../../services/conflictDetec
 import { canManage, isStaffOrAbove } from '../../../utils/permissions';
 import { inventoryTrackingService } from '../../../services/mobile/inventoryTracking.service';
 import { recordKind } from '../../../utils/equipmentItems';
+import { idbStore } from '../../../utils/idb/store';
 import { toast } from 'sonner';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useMobileInventoryData } from './useMobileInventoryData';
-import { outCandidates, splitSummary, type ExceptionCandidate, type RecordPlan } from './exceptionModel';
+import { outCandidates, splitSummary, anySlotMaintenance, checkoutSummary, type CheckoutSplit, type ExceptionCandidate, type RecordPlan } from './exceptionModel';
 import type { ExceptionDetails } from './ExceptionSheet';
-import { type TrackingRecord, type NoteDialogState, getLatestTrackingRecordForItem, getDisplayedTrackingRecord, isKitFullyScanned, type AnySlot, SENT_TO_MAINTENANCE, type CounterState, type ShortReturnState, personName } from './inventoryModel';
+import { type TrackingRecord, type NoteDialogState, getLatestTrackingRecordForItem, getDisplayedTrackingRecord, isKitFullyScanned, type AnySlot, SENT_TO_MAINTENANCE, type CounterState, type CheckoutSheetState, type ShortReturnState, personName } from './inventoryModel';
 
 export function useInventoryScreen(gigId: string | null) {
   const { user, selectedOrganization, userRole } = useAuth();
@@ -444,43 +445,96 @@ export function useInventoryScreen(gigId: string | null) {
     setCounter({ kitId, assetId, name, line, start, count: start });
   }, [packingList, selectedMode]);
 
-  // An "any" line taken out only in part (Exceptions, any mode but Unload): a counter that sets the total out so far. It starts at what is
-  // already out (or the whole line), cannot go below what is out, and writes only the difference, from the oldest lot first.
-  const openAnyCounter = useCallback((slot: AnySlot) => {
-    const filled = packingList ? Math.min(slot.quantity, inventoryTrackingService.getAnySlotFilled(packingList, slot, selectedMode.resultingStatus)) : 0;
-    const start = filled > 0 ? filled : slot.quantity;
-    setCounter({ kitId: slot.kit_id, assetId: '', name: slot.item_name, line: slot.quantity, start, count: start, anySlot: slot, min: filled, max: slot.quantity });
+  // Exceptions outside Unload: one "any" line or one lot line taken out in part, with some sent to maintenance. Take and Maintenance are
+  // totals (they start at what is already counted or flagged and cannot go lower); only the difference is written; Remain writes nothing.
+  // A Take fills from the lot with the most pieces at home first, the older lot on a tie (pickLots, as a whole-kit tick does).
+  const [checkoutSheet, setCheckoutSheet] = useState<CheckoutSheetState | null>(null);
+  const closeCheckoutSheet = useCallback(() => setCheckoutSheet(null), []);
+
+  const openAnyExceptions = useCallback((slot: AnySlot) => {
+    if (!packingList || !gigId) return;
+    const status = selectedMode.resultingStatus;
+    const floorTake = Math.min(slot.quantity, inventoryTrackingService.getAnySlotFilled(packingList, slot, status));
+    const flagged = anySlotMaintenance(packingList, slot);
+    const home = inventoryTrackingService.lotsAtHome(packingList, slot, gigId).reduce((n: number, l: { at_home: number }) => n + l.at_home, 0);
+    setCheckoutSheet({
+      name: slot.item_name, total: slot.quantity, floorTake,
+      floorMaintenance: Math.min(flagged, Math.max(0, slot.quantity - floorTake)), home, target: { kind: 'any', slot },
+    });
+  }, [gigId, packingList, selectedMode]);
+
+  const openLotExceptions = useCallback((kitId: string, asset: any, assetId: string, name: string, line: number) => {
+    const latest = getLatestTrackingRecordForItem(packingList?.tracking || [], kitId, assetId);
+    const size = Math.max(1, Number(asset?.quantity ?? line) || 1);
+    const floorTake = latest?.status === selectedMode.resultingStatus ? Math.min(line, Math.max(1, Number((latest as any).quantity ?? line) || 1)) : 0;
+    const flagged = asset?.maintenance_pending ? Number(asset.maintenance_pending_quantity ?? size) : 0;
+    // Pieces already split off this lot into Maintenance are not in its size any more: they count for the line too.
+    const inMaintenance = Number(packingList?.maintenance_split?.[assetId] ?? 0);
+    const floorMaintenance = Math.min(flagged + inMaintenance, Math.max(0, line - floorTake));
+    setCheckoutSheet({
+      name, total: line, floorTake, floorMaintenance,
+      home: Math.max(0, size - floorTake - flagged), target: { kind: 'lot', kitId, assetId },
+    });
   }, [packingList, selectedMode]);
 
-  const confirmAnyCounter = useCallback(async (slot: AnySlot, count: number) => {
-    if (!gigId || !packingList || !selectedOrganization || !user) return;
+  const applyCheckoutSheet = useCallback(async (split: CheckoutSplit, details: ExceptionDetails) => {
+    const sheet = checkoutSheet;
+    if (!sheet || !gigId || !packingList || !selectedOrganization || !user) return;
+    setCheckoutSheet(null);
     const status = selectedMode.resultingStatus;
-    const { fills, short } = inventoryTrackingService.getAnySlotFills(packingList, { ...slot, quantity: count }, status, gigId);
-    for (const fill of fills) {
-      await inventoryTrackingService.submitScan({
-        gigId,
-        kitId: slot.kit_id,
-        assetId: fill.asset_id,
-        quantity: fill.quantity,
-        status,
-        organizationId: selectedOrganization.id,
-        scannedBy: user.id,
-        location: locationInput || null,
+    const more = split.maintenance - sheet.floorMaintenance;
+    const flag = (assetId: string, quantity: number) => inventoryTrackingService.sendToMaintenance({
+      gigId, assetId, quantity,
+      notes: details.note.trim() || null, location: details.location.trim() || null, expectedBack: details.expectedBack || null,
+    });
+    let short = 0;
+    if (sheet.target.kind === 'any') {
+      const slot = sheet.target.slot;
+      if (more > 0) {
+        // Maintenance first, while the pieces are still at home, from a lot with nothing out here (a lot with pieces out only gets a
+        // flag that waits for them to come home): oldest first among those, the lots with pieces out last.
+        const here = new Set((packingList.tracking || []).filter((t: TrackingRecord) => t.gig_id === gigId && t.asset_id).map((t: TrackingRecord) => t.asset_id as string));
+        const lots = inventoryTrackingService.lotsAtHome(packingList, slot, gigId)
+          .sort((x: { created_at?: string | null; id: string }, y: { created_at?: string | null; id: string }) =>
+            Number(here.has(x.id)) - Number(here.has(y.id)) || (x.created_at ?? '').localeCompare(y.created_at ?? '') || x.id.localeCompare(y.id));
+        let need = more;
+        for (const lot of lots) {
+          if (need <= 0) break;
+          const n = Math.min(need, Math.max(0, lot.at_home));
+          if (n > 0) { await flag(lot.id, n); need -= n; }
+        }
+      }
+      if (split.take > sheet.floorTake) {
+        // The Take is planned from the list as it is now, after the flag has taken its pieces out of the lots.
+        const current = (await idbStore.getPackingList(gigId)) ?? packingList;
+        const plan = inventoryTrackingService.planAnyFills(current, { ...slot, quantity: split.take }, status, gigId, { countMaintenance: false });
+        short = plan.short;
+        // Never a success toast over nothing written: a plan with nothing to write for a Take still asked for is short by that much.
+        if (plan.fills.length === 0) short = Math.max(short, split.take - inventoryTrackingService.getAnySlotFilled(current, slot, status));
+        for (const fill of plan.fills) {
+          await inventoryTrackingService.submitScan({
+            gigId, kitId: slot.kit_id, assetId: fill.asset_id, quantity: fill.quantity, status,
+            organizationId: selectedOrganization.id, scannedBy: user.id, location: locationInput || null,
+          });
+        }
+      }
+    } else {
+      const { kitId, assetId } = sheet.target;
+      if (more > 0) await flag(assetId, more);
+      if (split.take > sheet.floorTake) await inventoryTrackingService.submitScan({
+        gigId, kitId, assetId, quantity: split.take, status,
+        organizationId: selectedOrganization.id, scannedBy: user.id, location: locationInput || null,
       });
     }
     await refreshPackingList(gigId);
-    if (short > 0) toast.warning(`${slot.item_name}: ${short} short. Scan tagged ones to fill the rest.`);
-    else toast.success(count < slot.quantity ? `${slot.item_name}: ${count} of ${slot.quantity}` : 'Item checked');
-  }, [gigId, locationInput, packingList, refreshPackingList, selectedMode, selectedOrganization, user]);
+    if (short > 0) toast.warning(`${sheet.name}: ${short} short. Scan tagged ones to fill the rest.`);
+    else toast.success(checkoutSummary(split, sheet.total));
+  }, [checkoutSheet, gigId, locationInput, packingList, refreshPackingList, selectedMode, selectedOrganization, user]);
 
   const confirmCounter = useCallback(async () => {
     if (!counter) return;
     const { kitId, assetId, name, start, count } = counter;
     setCounter(null);
-    if (counter.anySlot) {
-      if (count > (counter.min ?? 0)) await confirmAnyCounter(counter.anySlot, Math.min(count, counter.max ?? count));
-      return;
-    }
     if (selectedMode.resultingStatus === RETURNED_STATUS && count < start) {
       setShortReturn({ kitId, assetId, name, stillOut: start - count });
       return;
@@ -488,7 +542,7 @@ export function useInventoryScreen(gigId: string | null) {
     if (count <= 0) return;
     await scanLot(kitId, assetId, count, selectedMode.resultingStatus);
     toast.success(count < counter.line ? `${name}: ${count} of ${counter.line}` : 'Item checked');
-  }, [confirmAnyCounter, counter, scanLot, selectedMode]);
+  }, [counter, scanLot, selectedMode]);
 
   // Leave at the gig: one Not Returned row with what's still out; the rest are home.
   const leaveAtGig = useCallback(async () => {
@@ -653,7 +707,7 @@ export function useInventoryScreen(gigId: string | null) {
     const tracking = packingList.tracking || [];
     const records: { id: string }[] = packingList.item_records?.[slot.item_id] || [];
 
-    if (inventoryTrackingService.getAnySlotFilled(packingList, slot, status) >= slot.quantity) {
+    if (inventoryTrackingService.getAnySlotDone(packingList, slot, status) >= slot.quantity) {
       for (const r of records) {
         if (getLatestTrackingRecordForItem(tracking, slot.kit_id, r.id)?.status === status) {
           await inventoryTrackingService.clearTracking({ gigId, kitId: slot.kit_id, assetId: r.id });
@@ -803,7 +857,7 @@ export function useInventoryScreen(gigId: string | null) {
       const unit = (packingList.item_records?.[slot.item_id] || []).find((r: any) => isIt(r.id, r));
       if (!unit) continue;
       const open = slots.find((s) => s.item_id === slot.item_id
-        && inventoryTrackingService.getAnySlotFilled(packingList, s, selectedMode.resultingStatus) < s.quantity) ?? slot;
+        && inventoryTrackingService.getAnySlotDone(packingList, s, selectedMode.resultingStatus) < s.quantity) ?? slot;
       return { type: 'asset' as const, kitId: open.kit_id, assetId: unit.id, label: slot.item_name };
     }
     // What was added here off the list (#185 PR 2): a unit or lot on its own, or an extra under a
@@ -1005,7 +1059,11 @@ export function useInventoryScreen(gigId: string | null) {
     handleKitToggle,
     scanLot,
     openCounter,
-    openAnyCounter,
+    openAnyExceptions,
+    openLotExceptions,
+    checkoutSheet,
+    closeCheckoutSheet,
+    applyCheckoutSheet,
     confirmCounter,
     leaveAtGig,
     markMissing,

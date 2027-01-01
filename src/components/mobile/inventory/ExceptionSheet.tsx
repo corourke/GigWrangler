@@ -28,13 +28,18 @@ const KINDS: { kind: Kind; field: string }[] = [
   { kind: 'left', field: 'Left at the gig' },
 ];
 
-function Stepper({ field, value, max, onChange }: { field: string; value: number; max: number; onChange: (n: number) => void }) {
+export function Stepper({ field, value, max, min = 0, hint, onChange }: { field: string; value: number; max: number; min?: number; hint?: string; onChange: (n: number) => void }) {
+  // What is being typed stays as typed until the box is left, so a floor does not snap the number while it is cleared and retyped.
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <div className="flex items-center justify-between gap-3">
-      <Label htmlFor={`exception-${field}`} className="text-sm">{field}</Label>
+      <div>
+        <Label htmlFor={`exception-${field}`} className="text-sm">{field}</Label>
+        {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      </div>
       <div className="flex items-center gap-1.5">
         <Button type="button" variant="outline" size="icon" className="h-9 w-9" aria-label={`One fewer ${field}`} onClick={() => onChange(value - 1)}><Minus className="w-4 h-4" /></Button>
-        <Input id={`exception-${field}`} type="number" inputMode="numeric" aria-label={field} className="h-9 w-16 text-center" min={0} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+        <Input id={`exception-${field}`} type="number" inputMode="numeric" aria-label={field} className="h-9 w-16 text-center" min={min} max={max} value={draft ?? value} onChange={(e) => { setDraft(e.target.value); onChange(Number(e.target.value)); }} onBlur={() => setDraft(null)} />
         <Button type="button" variant="outline" size="icon" className="h-9 w-9" aria-label={`One more ${field}`} onClick={() => onChange(value + 1)}><Plus className="w-4 h-4" /></Button>
       </div>
     </div>
@@ -85,7 +90,7 @@ export function ExceptionSheet({ state, canMissing, missingNeedsConnection, canM
     <Dialog open={state !== null} onOpenChange={(open) => (!open && !busy ? onClose() : undefined)}>
       <DialogContent className="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-4 sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{`Exceptions: ${state?.name ?? ''}`}</DialogTitle>
+          <DialogTitle className="pr-8 break-words [overflow-wrap:anywhere]">{`Exceptions: ${state?.name ?? ''}`}</DialogTitle>
         </DialogHeader>
         <div data-testid="exception-body" className="min-h-0 space-y-3 overflow-y-auto">
         <p className="text-sm font-medium">{`${total} still out at the gig`}</p>

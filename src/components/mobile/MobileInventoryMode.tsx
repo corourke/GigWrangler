@@ -69,7 +69,8 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     handleAnyToggle,
     exceptionCandidates,
     openException,
-    openAnyCounter,
+    openAnyExceptions,
+    openLotExceptions,
     canUseExceptions,
     exceptionsMode,
     setExceptionsMode,
@@ -507,7 +508,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           const piecesHere = assetTracking?.status === selectedMode.resultingStatus
                             ? Number((assetTracking as any).quantity ?? line) || line
                             : 0;
-                          const isAssetChecked = piecesHere >= line;
+                          const isAssetChecked = inventoryTrackingService.getLotLineDone(packingList, trackKitId, assetId, line, selectedMode.resultingStatus) >= line;
                           // Unload only, and only while pieces are still out: a way to say some did not come back (#598).
                           const writtenOff = isRetired(asset);
                           const problemCandidates = problemsOn && !writtenOff && !isAssetChecked
@@ -523,9 +524,11 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                               <button
                                 aria-label={`${isAssetChecked ? 'Uncheck' : 'Check'} ${assetName}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                                onClick={() => (isLotLine && !isAssetChecked
-                                  ? guardPack(trackKitId, assetId, async () => openCounter(trackKitId, assetId, assetName, line))
-                                  : handleManualToggle(trackKitId, assetId))}
+                                onClick={() => (takeSomeOn && isLotLine && !isAssetChecked
+                                  ? openLotExceptions(trackKitId, asset, assetId, assetName, line)
+                                  : isLotLine && !isAssetChecked
+                                    ? guardPack(trackKitId, assetId, async () => openCounter(trackKitId, assetId, assetName, line))
+                                    : handleManualToggle(trackKitId, assetId))}
                               >
                                 <div className={cn(isAssetChecked ? 'text-emerald-500' : 'text-muted-foreground')}>
                                   {isAssetChecked ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
@@ -610,7 +613,12 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           }) : null}
                         {anySlots.map((slot) => {
                           const filled = packingList ? inventoryTrackingService.getAnySlotFilled(packingList, slot, selectedMode.resultingStatus) : 0;
-                          const isFull = filled >= slot.quantity;
+                          const done = packingList ? inventoryTrackingService.getAnySlotDone(packingList, slot, selectedMode.resultingStatus) : 0;
+                          const isFull = done >= slot.quantity;
+                          // Outside Unload the line also says what is in or flagged for maintenance, once some of it is taken (X4).
+                          const inMaintenance = packingList && filled > 0 && selectedMode.resultingStatus !== RETURNED_STATUS
+                            ? Math.min(inventoryTrackingService.getAnySlotMaintenance(packingList, slot), Math.max(0, slot.quantity - filled))
+                            : 0;
                           const slotCandidates = problemsOn && !isFull
                             ? exceptionCandidates(slot.kit_id, packingList?.item_records?.[slot.item_id] || [], slot.item_name)
                             : [];
@@ -624,7 +632,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                               <button
                                 aria-label={`${isFull ? 'Uncheck' : 'Check'} ${slot.item_name}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                                onClick={() => (takeSomeOn && !isFull ? openAnyCounter(slot) : void handleAnyToggle(slot))}
+                                onClick={() => (takeSomeOn && !isFull ? openAnyExceptions(slot) : void handleAnyToggle(slot))}
                               >
                                 <div className={cn(isFull ? 'text-emerald-500' : 'text-muted-foreground')}>
                                   {isFull ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
@@ -635,7 +643,9 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="text-[10px] text-muted-foreground">Any · {Math.min(filled, slot.quantity)} / {slot.quantity}</span>
                                   {handled.left > 0 ? <span className="text-[10px] text-amber-700">{`${handled.left} left at the gig`}</span> : null}
-                                  {handled.maintenance > 0 ? <span className="text-[10px] text-amber-700">{`${handled.maintenance} to maintenance`}</span> : null}
+                                  {inMaintenance > 0
+                                    ? <span className="text-[10px] text-amber-700">{`${inMaintenance} maintenance`}</span>
+                                    : handled.maintenance > 0 ? <span className="text-[10px] text-amber-700">{`${handled.maintenance} to maintenance`}</span> : null}
                                 </div>
                               </div>
                             </div>

@@ -140,7 +140,7 @@ describe('gig.service', () => {
   // ─── getGigsForOrganization ────────────────────────────────────────────────
 
   describe('getGigsForOrganization', () => {
-    it('returns an empty array when the org has no gig participants', async () => {
+    it('returns an empty array when the org has no gigs', async () => {
       mockSupabase.from.mockReturnValue(makeChain({ data: [], error: null }));
 
       const result = await getGigsForOrganization('org-1');
@@ -148,8 +148,7 @@ describe('gig.service', () => {
       expect(result).toEqual([]);
     });
 
-    it('fetches gig IDs from gig_participants then loads gig details', async () => {
-      const participantChain = makeChain({ data: [{ gig_id: 'gig-1' }], error: null });
+    it('loads the list in ONE request: the gigs the organization takes part in, with their participants (#453)', async () => {
       const gigChain = makeChain({
         data: [
           {
@@ -163,14 +162,19 @@ describe('gig.service', () => {
         ],
         error: null,
       });
-
-      mockSupabase.from.mockImplementation((table: string) => {
-        if (table === 'gig_participants') return participantChain;
-        if (table === 'gigs') return gigChain;
-        return makeChain({ data: [], error: null });
-      });
+      mockSupabase.from.mockImplementation((table: string) => (table === 'gigs' ? gigChain : makeChain({ data: [], error: null })));
 
       const result = await getGigsForOrganization('org-1');
+
+      // One request, to gigs, with no separate "which gigs" lookup and no long list of ids.
+      expect(mockSupabase.from).toHaveBeenCalledTimes(1);
+      expect(mockSupabase.from).toHaveBeenCalledWith('gigs');
+      expect(gigChain.in).not.toHaveBeenCalled();
+      const select = gigChain.select.mock.calls[0][0] as string;
+      expect(select).toContain('mine:gig_participants!inner(organization_id)');
+      expect(select).toContain('participants:gig_participants(');
+      expect(gigChain.eq).toHaveBeenCalledWith('mine.organization_id', 'org-1');
+      expect(gigChain.order).toHaveBeenCalledWith('start', { ascending: false });
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('gig-1');
@@ -179,10 +183,24 @@ describe('gig.service', () => {
       expect(result[0].act?.name).toBe('The Band');
     });
 
+    it('rows do not carry the filter embed, only the participants the lists read (#453)', async () => {
+      const gigChain = makeChain({
+        data: [{ id: 'gig-1', mine: [{ organization_id: 'org-1' }], participants: [] }],
+        error: null,
+      });
+      mockSupabase.from.mockImplementation(() => gigChain);
+      const [row] = await getGigsForOrganization('org-1');
+      expect(row).not.toHaveProperty('mine');
+    });
+
+    it('a failed request is reported as before', async () => {
+      mockSupabase.from.mockImplementation(() => makeChain({ data: null, error: { message: 'boom' } }));
+      await expect(getGigsForOrganization('org-1')).rejects.toBeTruthy();
+    });
+
     it('embeds only the organization fields the lists read: id, name and claimed (#453)', async () => {
-      const participantChain = makeChain({ data: [{ gig_id: 'gig-1' }], error: null });
       const gigChain = makeChain({ data: [], error: null });
-      mockSupabase.from.mockImplementation((table: string) => (table === 'gig_participants' ? participantChain : gigChain));
+      mockSupabase.from.mockImplementation(() => gigChain);
 
       await getGigsForOrganization('org-1');
 
@@ -193,7 +211,6 @@ describe('gig.service', () => {
     });
 
     it('rows carry what Delete gig needs to see other claimed participants (Cameron 10-13)', async () => {
-      const participantChain = makeChain({ data: [{ gig_id: 'gig-1' }], error: null });
       const gigChain = makeChain({
         data: [{
           id: 'gig-1', owner_organization_id: 'org-a',
@@ -204,12 +221,12 @@ describe('gig.service', () => {
         }],
         error: null,
       });
-      mockSupabase.from.mockImplementation((table: string) => (table === 'gig_participants' ? participantChain : gigChain));
+      mockSupabase.from.mockImplementation(() => gigChain);
       const [row] = await getGigsForOrganization('org-a');
       expect(deleteGigBlockedReason(row, 'org-a', 'Admin', 0)).toMatch(/other claimed organizations participating/);
     });
 
-    it('propagates errors from the gig_participants query', async () => {
+    it('propagates errors from the list request', async () => {
       const dbError = new Error('connection refused');
       mockSupabase.from.mockReturnValue(makeChain({ data: null, error: dbError }));
 
