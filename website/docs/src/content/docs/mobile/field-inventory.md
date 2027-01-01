@@ -86,12 +86,12 @@ Tap an "any" line, in a kit or a box, and a counter opens with the item's name a
 "Line calls for 11; 4 already counted". Use **One fewer** and **One more**, or type the
 number: it's the total taken out so far, so it starts at what's already out and can't go
 below it. Tap **Confirm** (or **Cancel**). Only the difference is written, taken from
-the item's oldest lots first, and the box itself isn't checked off.
+the item's oldest lots first, and the kit or box itself isn't checked off.
 
 You see, for example, "XLR Cable, 50 ft: 4 of 11", and the line shows "Any · 4 / 11";
 the kit's "N of M" count updates too. If there isn't enough at
 home, it says so, such as "XLR Cable, 50 ft: 3 short. Scan tagged ones to fill the
-rest." When the line is full you see "Item checked". Checking off the whole box later
+rest." When the line is full you see "Item checked". Checking off the whole kit or box later
 tops the line up to what it calls for; the 4 already out stay.
 
 A lot's line opens its usual [counter](#counting-pieces), now inside a container too, and
