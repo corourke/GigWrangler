@@ -42,5 +42,11 @@ SELECT rls_test.expect('an event id with a letter Google would refuse is refused
     'INSERT INTO schedule_entry_sync_status (entry_id, gig_id, user_id, google_event_id, sync_status) VALUES (%L, %L, %L, %L, %L)',
     gen_random_uuid(), rls_test.u('gig'), rls_test.u('a_admin'), 'gwprep000000000000000000000bad02', 'synced')) THEN 1 ELSE 0 END, 1);
 
+-- The real id shape ("prep" + a uuid without hyphens) goes through as the service role.
+SELECT rls_test.expect('an event id made the real way ("prep" + uuid without hyphens) is accepted', CASE WHEN rls_test.refused(format(
+    'INSERT INTO schedule_entry_sync_status (entry_id, gig_id, user_id, google_event_id, sync_status) VALUES (%L, %L, %L, %L, %L)',
+    gen_random_uuid(), rls_test.u('gig'), rls_test.u('c_admin'), 'prep' || replace(gen_random_uuid()::text, '-', ''), 'synced')) THEN 0 ELSE 1 END, 1);
+DELETE FROM schedule_entry_sync_status WHERE user_id = rls_test.u('c_admin');
+
 DELETE FROM gigs WHERE id = rls_test.u('gig');
 SELECT rls_test.expect('deleting the gig removes its ledger rows', (SELECT count(*)::int FROM schedule_entry_sync_status), 0);

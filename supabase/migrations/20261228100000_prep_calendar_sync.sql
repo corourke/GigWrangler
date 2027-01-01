@@ -17,7 +17,9 @@ CREATE TABLE public.schedule_entry_sync_status (
   PRIMARY KEY (entry_id, user_id)
 );
 
+-- Each foreign key column leads an index (the gig's delete cascade, the person's delete cascade, and the per-gig sync lookups).
 CREATE INDEX schedule_entry_sync_status_gig_user ON public.schedule_entry_sync_status (gig_id, user_id);
+CREATE INDEX schedule_entry_sync_status_user_gig ON public.schedule_entry_sync_status (user_id, gig_id);
 
 COMMENT ON TABLE public.schedule_entry_sync_status IS
   'Google Calendar events written for off-span Prep entries, one per entry and person. Written by the calendar edge function only.';
