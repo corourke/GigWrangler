@@ -560,6 +560,18 @@ describe('inventoryTrackingService', () => {
       expect(inventoryTrackingService.getKitProgress(pl, 'top', 'Checked Out')).toEqual({ done: 10, total: 10 })
     })
 
+    it('nothing taken of its own: never done, whatever is in maintenance from elsewhere (3 needed, a lot of 5 in Maintenance, 4 at home)', () => {
+      const three = { kit_id: 'top', item_id: 'item-di', item_name: 'DI box', quantity: 3 }
+      const pl = { item_records: { 'item-di': [
+        { id: 'lot-m', quantity: 5, at_home: 5, at_gig: 0, status: 'Maintenance' },
+        { id: 'lot-h', quantity: 4, at_home: 4, at_gig: 0, status: 'Active' },
+      ] }, tracking: [] }
+      expect(inventoryTrackingService.getAnySlotDone(pl, three, 'Checked Out')).toBe(0)
+      expect(inventoryTrackingService.getAnySlotFills(pl, three, 'Checked Out', 'gig-1')).toEqual({ fills: [{ asset_id: 'lot-h', quantity: 3 }], short: 0 })
+      // once 1 is taken, the line reads done
+      expect(inventoryTrackingService.getAnySlotDone({ ...pl, tracking: [at('lot-h', 'Checked Out', 1)] }, three, 'Checked Out')).toBe(3)
+    })
+
     it('the taken count itself is unchanged (it is what Uncheck clears)', () => {
       expect(inventoryTrackingService.getAnySlotFilled(list([at('lot-a', 'Checked Out', 8)]), slot, 'Checked Out')).toBe(8)
     })

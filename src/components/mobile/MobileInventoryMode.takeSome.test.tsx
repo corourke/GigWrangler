@@ -375,4 +375,15 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     expect(screen.getByText('3 maintenance')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: "Uncheck 20' XLR" })).toBeInTheDocument()
   })
+
+  it('maintenance from elsewhere alone never ticks a line: nothing taken, nothing done', async () => {
+    const user = userEvent.setup()
+    records = { 'item-xlr20': [
+      { id: 'lot-1', quantity: 4, at_home: 4, at_gig: 0, status: 'Active' },
+      { id: 'lot-3', quantity: 20, at_home: 20, at_gig: 0, status: 'Maintenance' },
+    ] }
+    await openLine(user)
+    expect(await screen.findByText('Any · 0 / 11')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Check 20' XLR" })).toBeInTheDocument()
+  })
 })
