@@ -34,7 +34,7 @@
 - E8. Maintenance remembers what is already in maintenance (from any gig) and cannot be lowered below it; Take cannot include those pieces.
 - E9. (Cameron, 2027-01-01, via the coordinator) A single tagged unit opens the same sheet as any other line (Take, Missing, Maintenance, Remain of 1). Partial quantities only apply where the line calls for more than one: lots and "Any" lines (a kit's or box's). A line that is already complete keeps its plain tap (uncheck).
 - E11. (decided with the coordinator, from E1) With Exceptions off, a barcode scan or "+ Add" of a lot line moves the whole line, with no quantity dialog; with Exceptions on, a scan of a lot line opens its sheet. A kit's or box's own header check keeps the plain whole-kit move in both states.
-- E10. The line shows what was done, for example "Any · 8 / 10 · 1 missing · 1 maintenance"; the same "N missing" shows on a fixed lot line.
+- E10. The line shows what was done, for example "Any · 8 / 10 · 1 missing · 1 maintenance"; the same "N missing" shows on a fixed lot line. "N maintenance" counts all of the item's pieces that are in Maintenance, from any gig (Cameron's choice, 2027-01-01): the same number as the sheet's floor. An Unload line shows "N missing" for pieces marked missing at Unload.
 
 ## 4. Acceptance tests (run in every mode: Pack-Out, Load Truck, Load-In, Load-Out, Unload)
 
