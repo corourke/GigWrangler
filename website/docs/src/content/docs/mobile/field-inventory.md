@@ -105,6 +105,10 @@ Inactive, or still out at another gig. That includes a case, such as the "Mic Ca
 that never came back: "Mic Case is still out at Cedar Hall Fall Songwriter Showcase
 (Checked Out, Oct 10)." Tap **Pack anyway** to pack it, or **Cancel**.
 
+Equipment that is Inactive isn't listed or counted on the phone, whether it's in a kit,
+a box or on its own, so the totals count only what can go out. Find it on the item's
+page in **Equipment → Items**.
+
 ## Bringing equipment back
 
 In **Unload**, scan or count everything that came back.

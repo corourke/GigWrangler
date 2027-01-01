@@ -750,6 +750,32 @@ describe('MobileInventoryMode', () => {
       expect(inventoryTrackingService.submitScan).toHaveBeenCalledWith(expect.objectContaining({ assetId: 'k12' }))
     })
 
+    it('lists no Inactive lot, counts none of it, and asks about none (#623)', async () => {
+      const lists = () => ({
+        gig_id: 'gig-1', gig_title: 'Warehouse Check-In', top_level_kit_ids: ['top'], hierarchy_edges: [],
+        kits: [{ kit_id: 'top', kit: { id: 'top', name: 'Stage Box', is_container: false,
+          direct_assets: [
+            { asset_id: 'xlr', quantity: 10, asset: { id: 'xlr', manufacturer_model: 'XLR Cable', status: 'Active', quantity: 10 } },
+            { asset_id: 'old', quantity: 6, asset: { id: 'old', manufacturer_model: 'Old XLR', status: 'Inactive', quantity: 6 } },
+          ],
+          assets: [
+            { asset_id: 'xlr', quantity: 10, asset: { id: 'xlr', manufacturer_model: 'XLR Cable', status: 'Active', quantity: 10 } },
+            { asset_id: 'old', quantity: 6, asset: { id: 'old', manufacturer_model: 'Old XLR', status: 'Inactive', quantity: 6 } },
+          ] } }],
+        elsewhere: {}, tracking: [],
+      })
+      vi.mocked(idbStore.getPackingList).mockImplementation(async () => lists())
+      const user = userEvent.setup()
+      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+      await screen.findByText('Stage Box')
+      expect(screen.getByText('0 / 10 pieces')).toBeInTheDocument()
+      expect(screen.getByText('XLR Cable')).toBeInTheDocument()
+      expect(screen.queryByText('Old XLR')).not.toBeInTheDocument()
+      const kitRow = screen.getByText('Stage Box').closest('.flex.items-stretch') as HTMLElement
+      await user.click(kitRow.querySelector('button') as HTMLElement)
+      expect(screen.queryByText(/is in Inactive/)).not.toBeInTheDocument()
+    })
+
     it('asks before packing a unit still out at another gig, for a scan or a whole kit', async () => {
       vi.mocked(idbStore.getPackingList).mockImplementation(async () =>
         list('Active', { k12: { gig_id: 'other', gig_title: 'Other Gig', status: 'On Site' } }))
