@@ -212,7 +212,7 @@ export function moneyInBadge(
     }
     const least = open.reduce((a, b) => (STAGE_PATH.indexOf(b.stage) < STAGE_PATH.indexOf(a.stage) ? b : a));
     const label = stageLabel('in', least.stage);
-    return { label: least.due_date ? `${label}, due ${formatShortDate(least.due_date)}` : label, tone: 'pending' };
+    return { label: least.due_date && !opts.cancelled ? `${label}, due ${formatShortDate(least.due_date)}` : label, tone: 'pending' };
   }
   if (incoming.some((r) => r.stage === 'paid')) return { label: 'Paid', tone: 'done' };
   const quoted = incoming.find((r) => r.stage === 'quoted' || r.stage === 'requested');

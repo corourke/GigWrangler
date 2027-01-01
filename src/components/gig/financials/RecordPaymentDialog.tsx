@@ -21,13 +21,15 @@ interface RecordPaymentDialogProps {
   row: DbGigFinancial | null;
   onOpenChange: (open: boolean) => void;
   onSubmit: (row: DbGigFinancial, values: RecordPaymentValues) => Promise<void>;
+  /** The gig is cancelled: no due date is shown. */
+  cancelled?: boolean;
 }
 
 /**
  * Record money against a row. Less than agreed asks what the rest is: still
  * owed (split into its own row) or not coming (settle for less).
  */
-export default function RecordPaymentDialog({ row, onOpenChange, onSubmit }: RecordPaymentDialogProps) {
+export default function RecordPaymentDialog({ row, onOpenChange, onSubmit, cancelled }: RecordPaymentDialogProps) {
   const [amount, setAmount] = useState('');
   const [paidOn, setPaidOn] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [reference, setReference] = useState('');
@@ -74,7 +76,7 @@ export default function RecordPaymentDialog({ row, onOpenChange, onSubmit }: Rec
           <DialogTitle>{isIn ? 'Record payment received' : 'Record payment made'}</DialogTitle>
           <DialogDescription>
             {name} · {stageLabel(row.direction, row.stage)}
-            {row.due_date ? `, due ${format(new Date(`${row.due_date}T12:00:00`), 'MMM d')}` : ''} · {formatMoney(agreed, row.currency)}
+            {row.due_date && !cancelled ? `, due ${format(new Date(`${row.due_date}T12:00:00`), 'MMM d')}` : ''} · {formatMoney(agreed, row.currency)}
           </DialogDescription>
         </DialogHeader>
 

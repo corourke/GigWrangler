@@ -90,10 +90,10 @@ const BADGE_TONES = {
   muted: 'bg-gray-100 text-gray-700',
 } as const;
 
-function stageTone(row: FinancialRow, gigEnd: string | null | undefined): keyof typeof BADGE_TONES {
+function stageTone(row: FinancialRow, gigEnd: string | null | undefined, cancelled = false): keyof typeof BADGE_TONES {
   if (row.stage === 'paid') return 'done';
   if (row.stage === 'declined' || row.stage === 'cancelled') return 'muted';
-  if (isDue(row, gigEnd)) return 'attention';
+  if (!cancelled && isDue(row, gigEnd)) return 'attention';
   return 'pending';
 }
 
@@ -343,8 +343,8 @@ export default function GigFinancialsSection({
                             <div className="mt-1 text-xs text-gray-500">{[name, formatShort(row.date)].filter(Boolean).join(' · ')}</div>
                           </TableCell>
                           <TableCell className="py-3">
-                            <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', BADGE_TONES[stageTone(row, gigEnd)])}>
-                              {stageText(row, gigEnd)}
+                            <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', BADGE_TONES[stageTone(row, gigEnd, cancelled)])}>
+                              {stageText(row, gigEnd, cancelled)}
                             </span>
                           </TableCell>
                           <TableCell className="py-3 text-right font-medium whitespace-nowrap">
@@ -419,8 +419,8 @@ export default function GigFinancialsSection({
                           </TableCell>
                           <TableCell className="py-3 text-sm text-gray-600">{row.category ?? ''}</TableCell>
                           <TableCell className="py-3">
-                            <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', BADGE_TONES[stageTone(row, gigEnd)])}>
-                              {stageText(row, gigEnd)}
+                            <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', BADGE_TONES[stageTone(row, gigEnd, cancelled)])}>
+                              {stageText(row, gigEnd, cancelled)}
                             </span>
                           </TableCell>
                           <TableCell className="py-3 text-right font-medium whitespace-nowrap">
@@ -508,7 +508,7 @@ export default function GigFinancialsSection({
         onSubmit={saveRow}
       />
 
-      <RecordPaymentDialog row={paying} onOpenChange={(open) => !open && setPaying(null)} onSubmit={recordPayment} />
+      <RecordPaymentDialog cancelled={cancelled} row={paying} onOpenChange={(open) => !open && setPaying(null)} onSubmit={recordPayment} />
 
       <Dialog open={!!attachmentsFor} onOpenChange={(open) => !open && setAttachmentsFor(null)}>
         <DialogContent className="max-w-[640px]">
