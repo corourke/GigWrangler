@@ -91,13 +91,19 @@ with a note such as "Line calls for 11; 4 already counted". Split the line three
 - **Remain**: what stays behind. In **Pack-Out** it "stays in the warehouse"; in
   **Load Truck**, **Load-In** and **Load-Out** it "stays where it is".
 
-Use the **One fewer** and **One more** buttons beside each. **Take** and
-**Maintenance** are totals so far: they start at what's already counted or flagged and
-can't go lower. A line sums it up, such as "4 take · 1 maintenance · 6 remain (11 in
+Use the **One fewer** and **One more** buttons beside each, or type a number (it settles
+on the nearest allowed number when you leave the box). **Take** and **Maintenance** are
+totals so far: **Take** starts at what's already counted, and **Maintenance** at what's
+already in maintenance or flagged for it, including pieces of the item sent for repair
+from elsewhere, since they aren't there to take. Neither can go lower, and **Take**
+can't go past what's left at home after those. A line sums it up, such as "4 take · 1 maintenance · 6 remain (11 in
 all)" (a part that's 0 is left out). **Apply** works once something has changed; tap it,
 or **Cancel**.
 
-Only the difference is written, taken from the item's oldest lots first. **Remain**
+Only the difference is written. Pieces are taken from the lot with the most at home
+first (the older lot if two are level). When you take some and send some to
+maintenance, the maintenance pieces go first, from a lot with nothing out at this gig,
+so they go in at once. **Remain**
 writes nothing, and the kit or box itself isn't checked off. You see the summary, and the
 line shows, for example, "Any · 4 / 11"; the kit's "N of M" count updates too. If there
 isn't enough at home, it says so, such as "XLR Cable, 50 ft: 3 short. Scan tagged ones
