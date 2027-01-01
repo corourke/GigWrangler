@@ -184,6 +184,7 @@ describe('Unload exceptions', () => {
       const title = within(dialog).getByText("Exceptions: 20' XLR")
       expect(title.className).toMatch(/pr-8/)
       expect(title.className).toMatch(/break-words/)
+      expect(title.className).toMatch(/overflow-wrap:anywhere/) // a long word with no spaces too
     })
 
     it('Exceptions turns on a mode where tapping a row opens its sheet; Done leaves it', async () => {

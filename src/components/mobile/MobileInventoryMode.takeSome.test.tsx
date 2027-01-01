@@ -97,6 +97,7 @@ const defaultRecords = () => ({
 let records: Record<string, any[]> = defaultRecords()
 let tracking: any[] = []
 let lotLines: any[] = []
+let maintenanceSplit: Record<string, number> = {}
 const list = () => ({
   gig_id: 'gig-1', gig_title: 'Show Day', top_level_kit_ids: ['box'], hierarchy_edges: [],
   kits: [
@@ -104,6 +105,7 @@ const list = () => ({
       any_lines: [{ item_id: 'item-xlr20', item_name: "20' XLR", quantity: 11 }] } },
   ],
   item_records: records,
+  maintenance_split: maintenanceSplit,
   tracking,
 })
 const queued = () => vi.mocked(offlineSyncService.queueTrackingUpdate).mock.calls.map((c) => c[0] as any)
@@ -115,6 +117,7 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     vi.clearAllMocks()
     tracking = []
     lotLines = []
+    maintenanceSplit = {}
     records = defaultRecords()
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
     vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: 'Show Day' }])
@@ -270,6 +273,31 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     await user.tab() // leaving the box shows the number it settled on
     expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(9) // 4 + 5 at home
     expect(within(dialog).getByRole('status')).toHaveTextContent('9 take · 1 maintenance · 1 remain (11 in all)')
+  })
+
+  it('a lot line remembers the piece it sent to maintenance: opens with it, cannot lower it, and Take stays within what is home', async () => {
+    // a line calling for 6 from a lot that is down to 5 because one piece was split off into maintenance
+    lotLines = [{ asset_id: 'lot-x', quantity: 6, asset: { id: 'lot-x', manufacturer_model: 'Gaff Tape', quantity: 5, status: 'Active' } }]
+    maintenanceSplit = { 'lot-x': 1 }
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: 'Check Gaff Tape' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Exceptions: Gaff Tape' })
+    expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(1)
+    await user.click(within(dialog).getByRole('button', { name: 'One fewer Maintenance' }))
+    expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(1)
+    await setCount(user, 'Take', 30)
+    await user.tab()
+    expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(5) // the 5 left in the lot
+    expect(within(dialog).getByRole('status')).toHaveTextContent('5 take · 1 maintenance · 0 remain (6 in all)')
+  })
+
+  it('a very long name with no spaces still wraps in the title (320px)', async () => {
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
+    const dialog = await sheet()
+    expect(within(dialog).getByText("Exceptions: 20' XLR").className).toMatch(/overflow-wrap:anywhere/)
   })
 
   it('sends the maintenance piece first, from a lot with nothing out here, then writes the Take', async () => {

@@ -924,6 +924,15 @@ describe('inventoryTrackingService', () => {
       })
     })
 
+    it('a lot line\'s split-off piece is remembered for the line: maintenance_split grows by what was sent', async () => {
+      vi.mocked(idbStore.getPackingList).mockResolvedValue(cached())
+      await inventoryTrackingService.sendToMaintenance({ gigId: 'gig-1', assetId: 'lot-1', quantity: 3 })
+      expect(saved().maintenance_split).toEqual({ 'lot-1': 3 })
+      vi.mocked(idbStore.getPackingList).mockResolvedValue(saved())
+      await inventoryTrackingService.sendToMaintenance({ gigId: 'gig-1', assetId: 'lot-1', quantity: 2 })
+      expect(saved().maintenance_split).toEqual({ 'lot-1': 5 })
+    })
+
     it('returnFromMaintenance queues MAINTENANCE_RETURN and restores the cached record', async () => {
       vi.mocked(idbStore.getPackingList).mockResolvedValue(cached())
       await inventoryTrackingService.sendToMaintenance({ gigId: 'gig-1', assetId: 'u-1', quantity: 1 })
