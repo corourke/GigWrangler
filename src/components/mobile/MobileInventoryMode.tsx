@@ -76,10 +76,8 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     handleScan,
   } = screen;
 
-  // Exceptions (#598): the header button is in every mode. On Unload, turning it on makes a tap on a line open its sheet;
-  // the other modes get their own sheet next.
-  const exceptionsOn = exceptionsMode && canUseExceptions;
-  const problemsOn = exceptionsOn && selectedMode.resultingStatus === RETURNED_STATUS;
+  // Exceptions (#598): on Unload, a button in the header turns on a mode where a tap on a line opens its sheet.
+  const problemsOn = exceptionsMode && canUseExceptions && selectedMode.resultingStatus === RETURNED_STATUS;
 
   // Scans made on this phone: counted while waiting to send; the ones that won't go by themselves are held apart (#623).
   const waitingCount = (packingList?.tracking || []).filter((r: any) => r.pending).length;
@@ -306,11 +304,11 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 <option key={label} value={label} />
               ))}
             </datalist>
-            {canUseExceptions ? (
+            {selectedMode.resultingStatus === RETURNED_STATUS && canUseExceptions ? (
               <>
                 <div className="mt-2 flex gap-2">
-                  <Button variant={exceptionsOn ? 'default' : 'outline'} className="h-10" aria-pressed={exceptionsOn} onClick={() => setExceptionsMode(!exceptionsMode)}>
-                    {exceptionsOn ? 'Done' : 'Exceptions'}
+                  <Button variant={problemsOn ? 'default' : 'outline'} className="h-10" aria-pressed={problemsOn} onClick={() => setExceptionsMode(!exceptionsMode)}>
+                    {problemsOn ? 'Done' : 'Exceptions'}
                   </Button>
                 </div>
                 {problemsOn ? <p className="mt-1.5 text-xs text-muted-foreground">Tap a line to handle part of it.</p> : null}
