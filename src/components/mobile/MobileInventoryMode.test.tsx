@@ -686,8 +686,7 @@ describe('MobileInventoryMode', () => {
     expect(inventoryTrackingService.submitScan).toHaveBeenCalledWith(expect.objectContaining({ kitId: 'case', assetId: 'mic' }))
   })
 
-  // #185: Finish unload settles what didn't come back: leave it at the gig (default), or, for
-  // an Admin or Manager online, mark it missing.
+  // Finish unload is hidden (its code stays for one release): what didn't come back is handled per line with Problems.
   describe('Finish unload', () => {
     const UNLOAD = SCANNING_MODES.find((m) => m.id === 'unload')!
     const atGig = () => ({
@@ -714,37 +713,14 @@ describe('MobileInventoryMode', () => {
       vi.mocked(idbStore.getPackingList).mockImplementation(async () => atGig())
     })
 
-    it('only shows on Unload, and lists what is still out', async () => {
+    it('is hidden: not offered on any mode, Unload included, while Problems stays on Unload', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await screen.findByText('Stage Box')
       expect(screen.queryByRole('button', { name: 'Finish unload' })).not.toBeInTheDocument()
       await user.click(screen.getByText(UNLOAD.label))
-      await user.click(screen.getByRole('button', { name: 'Finish unload' }))
-      expect(screen.getByText('2 still out')).toBeInTheDocument()
-      expect(screen.getByText('K12 Speaker · 1')).toBeInTheDocument()
-      expect(screen.getByText('XLR Cable · 6')).toBeInTheDocument()
-    })
-
-    it('leaves them at the gig by default; Missing writes that one off', async () => {
-      const user = userEvent.setup()
-      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(screen.getByRole('button', { name: 'Finish unload' }))
-      await user.click(screen.getByRole('checkbox', { name: 'K12 Speaker missing' }))
-      await user.click(screen.getByRole('button', { name: 'Done' }))
-      expect(writeOffPieces).toHaveBeenCalledWith({ assetId: 'k12', quantity: 1, gigId: 'gig-1', kitId: 'top', stillOut: 0 })
-      expect(vi.mocked(inventoryTrackingService.submitScan).mock.calls.map((c: any) => [c[0].assetId, c[0].quantity, c[0].status]))
-        .toEqual([['xlr', 6, 'Not Returned']])
-    })
-
-    it('Staff only get "leave at the gig"', async () => {
-      auth.role = 'Staff'
-      const user = userEvent.setup()
-      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(screen.getByRole('button', { name: 'Finish unload' }))
-      expect(screen.queryByRole('checkbox', { name: 'K12 Speaker missing' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Finish unload' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Problems' })).toBeInTheDocument()
     })
   })
 
