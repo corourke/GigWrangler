@@ -18,7 +18,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useMobileInventoryData } from './useMobileInventoryData';
 import { outCandidates, splitSummary, anySlotMaintenance, checkoutSummary, type CheckoutSplit, type ExceptionCandidate, type RecordPlan } from './exceptionModel';
 import type { ExceptionDetails } from './ExceptionSheet';
-import { type TrackingRecord, type NoteDialogState, getLatestTrackingRecordForItem, getDisplayedTrackingRecord, isKitFullyScanned, type AnySlot, SENT_TO_MAINTENANCE, type CounterState, type CheckoutSheetState, type ShortReturnState, personName } from './inventoryModel';
+import { type TrackingRecord, type NoteDialogState, getLatestTrackingRecordForItem, getDisplayedTrackingRecord, isKitFullyScanned, type AnySlot, SENT_TO_MAINTENANCE, type CheckoutSheetState, personName } from './inventoryModel';
 
 export function useInventoryScreen(gigId: string | null) {
   const { user, selectedOrganization, userRole } = useAuth();
@@ -49,7 +49,6 @@ export function useInventoryScreen(gigId: string | null) {
   const [expandedKits, setExpandedKits] = useState<Set<string>>(new Set());
   const [scannerError, setScannerError] = useState<string | null>(null);
   const [noteDialog, setNoteDialog] = useState<NoteDialogState>({ open: false, note: '', maintenanceRequired: false });
-  const [counter, setCounter] = useState<CounterState | null>(null);
   // Pack-Out guard rails (#185): what to confirm before packing, and what to do if confirmed.
   const [packWarning, setPackWarning] = useState<{ messages: string[]; proceed: () => Promise<void> } | null>(null);
   // A unit scanned that isn't on the list (#185): it can be added to the gig on its own. Nothing is
@@ -60,7 +59,6 @@ export function useInventoryScreen(gigId: string | null) {
   const [kitToAdd, setKitToAdd] = useState<IndexKit | null>(null);
   const [lotToAdd, setLotToAdd] = useState<{ record: IndexRecord; count: number } | null>(null);
   const [addSearch, setAddSearch] = useState<string | null>(null);
-  const [shortReturn, setShortReturn] = useState<ShortReturnState | null>(null);
   // Problems with a line on Unload (#598): the line and the records that have pieces still out under it.
   // The "Exceptions" mode: while on (on Unload), tapping a line opens its sheet. Staff or above, as for scanning, on a gig the organization is active on.
   const [exceptionsMode, setExceptionsMode] = useState(false);
@@ -434,16 +432,18 @@ export function useInventoryScreen(gigId: string | null) {
     await refreshPackingList(gigId);
   }, [gigId, locationInput, refreshPackingList, selectedOrganization, user]);
 
-  // A lot line is counted, not ticked (#185). It starts at what the kit holds from an earlier
-  // step (on Unload: what went out), or the full line.
-  const openCounter = useCallback((kitId: string, assetId: string, name: string, line: number) => {
+  // A plain check of a counted lot line (Exceptions off) moves the whole line: what the kit holds from an earlier step (on Unload,
+  // what went out), or the full line. It never asks how many; "some of it" is what the Exceptions sheet is for.
+  const checkWholeLine = useCallback(async (kitId: string, assetId: string, line: number) => {
     const latest = getLatestTrackingRecordForItem(packingList?.tracking || [], kitId, assetId);
     const holds = latest && latest.status !== RETURNED_STATUS && latest.status !== selectedMode.resultingStatus
       ? Math.max(1, Number((latest as any).quantity ?? line) || 1)
       : 0;
-    const start = holds || line;
-    setCounter({ kitId, assetId, name, line, start, count: start });
-  }, [packingList, selectedMode]);
+    await guardPack(kitId, assetId, async () => {
+      await scanLot(kitId, assetId, holds || line, selectedMode.resultingStatus);
+      toast.success('Item checked');
+    });
+  }, [guardPack, packingList, scanLot, selectedMode]);
 
   // Exceptions outside Unload: one "any" line or one lot line taken out in part, with some sent to maintenance. Take and Maintenance are
   // totals (they start at what is already counted or flagged and cannot go lower); only the difference is written; Remain writes nothing.
@@ -563,45 +563,6 @@ export function useInventoryScreen(gigId: string | null) {
     if (short > 0) toast.warning(`${sheet.name}: ${short} short. Scan tagged ones to fill the rest.`);
     else toast.success(checkoutSummary(split, sheet.total));
   }, [checkoutSheet, gigId, loadPackingList, locationInput, packingList, refreshPackingList, selectedMode, selectedOrganization, user]);
-
-  const confirmCounter = useCallback(async () => {
-    if (!counter) return;
-    const { kitId, assetId, name, start, count } = counter;
-    setCounter(null);
-    if (selectedMode.resultingStatus === RETURNED_STATUS && count < start) {
-      setShortReturn({ kitId, assetId, name, stillOut: start - count });
-      return;
-    }
-    if (count <= 0) return;
-    await scanLot(kitId, assetId, count, selectedMode.resultingStatus);
-    toast.success(count < counter.line ? `${name}: ${count} of ${counter.line}` : 'Item checked');
-  }, [counter, scanLot, selectedMode]);
-
-  // Leave at the gig: one Not Returned row with what's still out; the rest are home.
-  const leaveAtGig = useCallback(async () => {
-    if (!shortReturn) return;
-    const { kitId, assetId, stillOut } = shortReturn;
-    setShortReturn(null);
-    await scanLot(kitId, assetId, stillOut, NOT_RETURNED_STATUS);
-    toast(`${stillOut} left at the gig`);
-  }, [scanLot, shortReturn]);
-
-  // Mark missing: online only, Admin or Manager (the write-off RPC checks too). It writes the
-  // bucket's closing row itself, so the list is reloaded from the server.
-  const markMissing = useCallback(async () => {
-    if (!shortReturn || !gigId) return;
-    const { kitId, assetId, stillOut } = shortReturn;
-    setShortReturn(null);
-    try {
-      await writeOffPieces({ assetId, quantity: stillOut, gigId, kitId, stillOut: 0 });
-      toast.success(`${stillOut} marked missing`);
-    } catch (error) {
-      console.error('Write-off failed:', error);
-      toast.error('Could not mark them missing. Try again, or leave them at the gig.');
-    }
-    await loadPackingList(gigId);
-  }, [gigId, loadPackingList, shortReturn]);
-
 
   // Problems with a line on Unload (#598). The records with pieces still out under a kit's line, for the row's button and the sheet.
   const exceptionCandidates = useCallback(
@@ -942,11 +903,22 @@ export function useInventoryScreen(gigId: string | null) {
     if (line > 1 && match.kitId && match.assetId) {
       const { kitId, assetId, label } = match;
       setIsScannerOpen(false);
-      await guardPack(kitId, assetId, async () => openCounter(kitId, assetId, label, line));
+      // Exceptions on: a scan opens the line's sheet. Off: it moves the whole line, never a quantity dialog.
+      if (exceptionsMode && canUseExceptions) {
+        const asset = inventoryTrackingService.findLineRecord(packingList, assetId);
+        if (selectedMode.resultingStatus === RETURNED_STATUS) {
+          const candidates = outCandidates(packingList, kitId, [{ id: assetId, quantity: asset?.quantity ?? line, tag_number: asset?.tag_number }], label);
+          if (candidates.length > 0) { setException({ kitId, name: label, candidates }); return; }
+        } else {
+          openLotExceptions(kitId, asset, assetId, label, line);
+          return;
+        }
+      }
+      await checkWholeLine(kitId, assetId, line);
       return;
     }
     await scanMatch(match);
-  }, [guardPack, openCounter, scanMatch]);
+  }, [canUseExceptions, checkWholeLine, exceptionsMode, openLotExceptions, packingList, scanMatch, selectedMode]);
 
   // From "+ Add": a unit or lot already on the gig is scanned or counted there, as its tag would
   // be; anything else is added on its own (a lot asks how many first).
@@ -1029,8 +1001,6 @@ export function useInventoryScreen(gigId: string | null) {
     setScannerError,
     noteDialog,
     setNoteDialog,
-    counter,
-    setCounter,
     packWarning,
     setPackWarning,
     extraScan,
@@ -1041,8 +1011,6 @@ export function useInventoryScreen(gigId: string | null) {
     setLotToAdd,
     addSearch,
     setAddSearch,
-    shortReturn,
-    setShortReturn,
     exception,
     exceptionCandidates,
     openException,
@@ -1091,18 +1059,15 @@ export function useInventoryScreen(gigId: string | null) {
     handleManualToggle,
     handleKitToggle,
     scanLot,
-    openCounter,
     openAnyExceptions,
     openLotExceptions,
     checkoutSheet,
     closeCheckoutSheet,
     applyCheckoutSheet,
-    confirmCounter,
-    leaveAtGig,
-    markMissing,
     openFinishUnload,
     finishUnload,
     handleAnyToggle,
+    checkWholeLine,
     handleSaveNote,
     handleModeSelect,
     matchLocally,

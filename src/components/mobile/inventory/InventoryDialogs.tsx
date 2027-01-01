@@ -1,5 +1,5 @@
 /** Inventory Mode's dialogs (split out of MobileInventoryMode, A14). */
-import { AlertTriangle, Minus, Plus } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { RETURNED_STATUS } from '../../../config/inventoryWorkflow';
 import { orgIndexService } from '../../../services/mobile/orgIndex.service';
 import { canManage, isStaffOrAbove } from '../../../utils/permissions';
@@ -19,11 +19,9 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
     selectedMode,
     noteDialog,
     setNoteDialog,
-    counter,
     checkoutSheet,
     closeCheckoutSheet,
     applyCheckoutSheet,
-    setCounter,
     packWarning,
     setPackWarning,
     extraScan,
@@ -34,8 +32,6 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
     setLotToAdd,
     addSearch,
     setAddSearch,
-    shortReturn,
-    setShortReturn,
     exception,
     exceptionCandidates,
     openException,
@@ -51,9 +47,6 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
     isKitOnGig,
     addKit,
     addLoose,
-    confirmCounter,
-    leaveAtGig,
-    markMissing,
     finishUnload,
     handleSaveNote,
     matchLocally,
@@ -62,60 +55,6 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
 
   return (
     <>
-      <Dialog open={counter !== null} onOpenChange={(open) => (!open ? setCounter(null) : undefined)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{counter?.name}</DialogTitle>
-          </DialogHeader>
-          {counter ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-center gap-3">
-                <Button variant="outline" className="h-12 w-12" aria-label="One fewer"
-                  onClick={() => setCounter((c) => (c ? { ...c, count: Math.max(0, c.count - 1) } : c))}>
-                  <Minus className="w-5 h-5" />
-                </Button>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  aria-label="How many"
-                  className="w-20 h-12 text-center text-xl font-semibold rounded-md border border-border bg-background"
-                  value={counter.count}
-                  min={0}
-                  onChange={(event) => {
-                    const n = Math.max(0, Math.floor(Number(event.target.value) || 0));
-                    setCounter((c) => (c ? { ...c, count: n } : c));
-                  }}
-                />
-                <Button variant="outline" className="h-12 w-12" aria-label="One more"
-                  onClick={() => setCounter((c) => (c ? { ...c, count: c.count + 1 } : c))}>
-                  <Plus className="w-5 h-5" />
-                </Button>
-              </div>
-              <p className="text-center text-xs text-muted-foreground">
-                {selectedMode.resultingStatus === RETURNED_STATUS ? `${counter.start} went out` : `Line calls for ${counter.line}`}
-              </p>
-            </div>
-          ) : null}
-          {counter && selectedMode.resultingStatus === RETURNED_STATUS ? (
-            <Button
-              variant="ghost"
-              className="h-9 text-sm text-sky-700"
-              onClick={() => {
-                const { kitId, assetId, name, line } = counter;
-                setCounter(null);
-                openException(kitId, name, exceptionCandidates(kitId, [{ id: assetId, quantity: line }], name));
-              }}
-            >
-              Some didn't come back?
-            </Button>
-          ) : null}
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" className="h-11" onClick={() => setCounter(null)}>Cancel</Button>
-            <Button className="h-11" onClick={() => void confirmCounter()}>Confirm</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <CheckoutExceptionSheet
         state={checkoutSheet}
         remainHint={selectedMode.id === 'pack-out' ? 'stays in the warehouse' : 'stays where it is'}
@@ -134,24 +73,6 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
         onClose={closeException}
         onApply={applyException}
       />
-
-      <Dialog open={shortReturn !== null} onOpenChange={(open) => (!open ? setShortReturn(null) : undefined)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{shortReturn?.name}</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm font-medium">{shortReturn?.stillOut} not back</p>
-          <p className="text-sm text-muted-foreground">
-            Leave them at the gig to pick up later, or mark them missing to take them out of inventory.
-          </p>
-          <DialogFooter className="gap-2 sm:gap-0">
-            {canManage(userRole) && navigator.onLine ? (
-              <Button variant="outline" className="h-11" onClick={() => void markMissing()}>Mark missing</Button>
-            ) : null}
-            <Button className="h-11" onClick={() => void leaveAtGig()}>Leave at the gig</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={kitToAdd !== null} onOpenChange={(open) => (!open ? setKitToAdd(null) : undefined)}>
         <DialogContent className="sm:max-w-sm">

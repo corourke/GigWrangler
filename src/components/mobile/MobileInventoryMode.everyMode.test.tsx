@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test/renderWithQuery'
 import userEvent from '@testing-library/user-event'
 import MobileInventoryMode from './MobileInventoryMode'
@@ -80,6 +80,7 @@ vi.mock('sonner', () => ({
 
 import { idbStore } from '../../utils/idb/store'
 import { inventoryTrackingService } from '../../services/mobile/inventoryTracking.service'
+import { writeOffPieces } from '../../services/writeOff.service'
 import { packingListService } from '../../services/mobile/packingList.service'
 import { SCANNING_MODES } from '../../config/inventoryWorkflow'
 
@@ -153,6 +154,7 @@ describe.each(MODES.map((m) => [m.label, m] as const))('Exceptions in %s', (_lab
   })
 
   it('on: a qty-5 line opens the sheet from its body with Take, Missing, Maintenance and Remain; nothing moves', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
     const user = userEvent.setup()
     await start(user, true)
     await user.click(screen.getByText("10' XLR"))
@@ -161,5 +163,78 @@ describe.each(MODES.map((m) => [m.label, m] as const))('Exceptions in %s', (_lab
       expect(within(dialog).getByRole('spinbutton', { name: field })).toBeInTheDocument()
     }
     expect(calls()).toHaveLength(0)
+  })
+
+  const sheetOf = async (user: ReturnType<typeof userEvent.setup>, name = "10' XLR") => {
+    await user.click(screen.getByText(name))
+    return screen.findByRole('dialog', { name: `Exceptions: ${name}` })
+  }
+  const setCount = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, field: string, n: number) => {
+    const input = within(dialog).getByRole('spinbutton', { name: field })
+    await user.clear(input)
+    await user.type(input, String(n))
+  }
+
+  it('on: Take 2, Missing 1, Maintenance 1 leaves Remain 1; Apply writes the take, the write-off and the maintenance flag', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    const user = userEvent.setup()
+    await start(user, true)
+    const dialog = await sheetOf(user)
+    await setCount(user, dialog, 'Take', 2)
+    await setCount(user, dialog, 'Missing', 1)
+    await setCount(user, dialog, 'Maintenance', 1)
+    expect(within(dialog).getByRole('spinbutton', { name: 'Remain' })).toHaveValue(1)
+    await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(writeOffPieces).toHaveBeenCalledWith(expect.objectContaining({ assetId: 'lot-xlr', quantity: 1, gigId: 'gig-1' })))
+    expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledWith(expect.objectContaining({ assetId: 'lot-xlr', quantity: 1 }))
+    expect(calls().some((c) => c.assetId === 'lot-xlr' && c.quantity === 2)).toBe(true)
+  })
+
+  it('a line with Take 2, 1 missing, 1 maintenance is not complete; Take 3 completes it', async () => {
+    const line = (take: number) => ({
+      ...list(),
+      tracking: [{ id: 't', gig_id: 'gig-1', kit_id: 'box', asset_id: 'lot-xlr', status: mode.resultingStatus, quantity: take, scanned_at: '2027-01-01T10:00:00Z', created_at: '2027-01-01T10:00:00Z' }],
+      written_off: [{ id: 'miss-1', item_id: null, kit_id: 'box', lot_id: 'lot-xlr', quantity: 1 }],
+      maintenance_split: { 'lot-xlr': 1 },
+    })
+    const done = (take: number) => inventoryTrackingService.getLotLineDone(line(take), 'box', 'lot-xlr', 5, mode.resultingStatus)
+    expect(done(2)).toBe(4)
+    expect(done(3)).toBe(5)
+  })
+
+  it('on, as Staff: the sheet has no Missing counter', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    auth.role = 'Staff'
+    try {
+      const user = userEvent.setup()
+      await start(user, true)
+      const dialog = await sheetOf(user)
+      expect(within(dialog).queryByRole('spinbutton', { name: 'Missing' })).not.toBeInTheDocument()
+      expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toBeInTheDocument()
+    } finally { auth.role = 'Admin' }
+  })
+
+  it('on, offline: Missing is refused with a message; Take and Maintenance stay', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    const user = userEvent.setup()
+    await start(user, true)
+    const dialog = await sheetOf(user)
+    expect(within(dialog).queryByRole('spinbutton', { name: 'Missing' })).not.toBeInTheDocument()
+    expect(within(dialog).getByText('Missing needs a connection.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toBeInTheDocument()
+  })
+
+  it('on: a single unit already in maintenance cannot be taken, and Maintenance cannot go below it', async () => {
+    const inMaint = () => { const l = list() as any; l.kits[0].kit.assets[0].asset.status = 'Maintenance'; return l }
+    vi.mocked(idbStore.getPackingList).mockImplementation(async () => inMaint())
+    vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => inMaint() as any)
+    const user = userEvent.setup()
+    await start(user, true)
+    const dialog = await sheetOf(user, 'DI Box')
+    const maint = within(dialog).getByRole('spinbutton', { name: 'Maintenance' })
+    expect(maint).toHaveValue(1)
+    expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(0)
+    await user.click(within(dialog).getByRole('button', { name: 'One more Take' }))
+    expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(0)
   })
 })

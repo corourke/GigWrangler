@@ -710,6 +710,7 @@ export const inventoryTrackingService = {
   getLotLineMissing,
   getLotLineDone,
   getLotLineMaintenance,
+  findLineRecord,
   getAnySlotFills,
   planAnyFills,
   lotsAtHome,

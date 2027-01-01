@@ -65,7 +65,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     guardPack,
     handleManualToggle,
     handleKitToggle,
-    openCounter,
+    checkWholeLine,
     handleAnyToggle,
     exceptionCandidates,
     openException,
@@ -78,8 +78,8 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     handleScan,
   } = screen;
 
-  // Exceptions (#598): a button in the header, in every mode. On Unload it turns on a mode where a tap on a line opens its sheet;
-  // in the others it shows a container's lines and a tap on an "any" line asks how many to take out (Take out only some).
+  // Exceptions (#598): a button in the header, in every mode, with one behavior: every line is highlighted and a tap on it (body or
+  // checkbox) opens its sheet. Off, a check is plain and moves the whole line. Unload's sheet keeps its own labels.
   const exceptionsOn = exceptionsMode && canUseExceptions;
   const problemsOn = exceptionsOn && selectedMode.resultingStatus === RETURNED_STATUS;
   const takeSomeOn = exceptionsOn && selectedMode.resultingStatus !== RETURNED_STATUS;
@@ -316,7 +316,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 <option key={label} value={label} />
               ))}
             </datalist>
-            {canUseExceptions && exceptionsOn ? <p className="mt-1.5 text-xs text-muted-foreground">{problemsOn ? 'Tap a line to handle part of it.' : 'Tap a line to take out only some of it.'}</p> : null}
+            {canUseExceptions && exceptionsOn ? <p className="mt-1.5 text-xs text-muted-foreground">Tap a line to handle part of it.</p> : null}
           </div>
         </div>
 
@@ -512,6 +512,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           const isAssetChecked = inventoryTrackingService.getLotLineDone(packingList, trackKitId, assetId, line, selectedMode.resultingStatus) >= line;
                           // Unload only, and only while pieces are still out: a way to say some did not come back (#598).
                           const writtenOff = isRetired(asset);
+                          const checkoutSheetOn = takeSomeOn && !writtenOff && !isAssetChecked;
                           const problemCandidates = problemsOn && !writtenOff && !isAssetChecked
                             ? exceptionCandidates(trackKitId, [{ id: assetId, quantity: asset.quantity ?? line, tag_number: assetTag }], assetName)
                             : [];
@@ -519,17 +520,19 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           return (
                             <div
                               key={assetId}
-                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isAssetChecked ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', problemCandidates.length > 0 && 'cursor-pointer ring-1 ring-sky-300')}
-                              {...(problemCandidates.length > 0 ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(trackKitId, assetName, problemCandidates); } } : {})}
+                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isAssetChecked ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', (problemCandidates.length > 0 || checkoutSheetOn) && 'cursor-pointer ring-1 ring-sky-300')}
+                              {...(problemCandidates.length > 0
+                                ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(trackKitId, assetName, problemCandidates); } }
+                                : checkoutSheetOn
+                                  ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openLotExceptions(trackKitId, asset, assetId, assetName, line); } }
+                                  : {})}
                             >
                               <button
                                 aria-label={`${isAssetChecked ? 'Uncheck' : 'Check'} ${assetName}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                                onClick={() => (takeSomeOn && isLotLine && !isAssetChecked
-                                  ? openLotExceptions(trackKitId, asset, assetId, assetName, line)
-                                  : isLotLine && !isAssetChecked
-                                    ? guardPack(trackKitId, assetId, async () => openCounter(trackKitId, assetId, assetName, line))
-                                    : handleManualToggle(trackKitId, assetId))}
+                                onClick={() => (isLotLine && !isAssetChecked
+                                  ? checkWholeLine(trackKitId, assetId, line)
+                                  : handleManualToggle(trackKitId, assetId))}
                               >
                                 <div className={cn(isAssetChecked ? 'text-emerald-500' : 'text-muted-foreground')}>
                                   {isAssetChecked ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
@@ -629,13 +632,17 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           return (
                             <div
                               key={`any-${slot.item_id}`}
-                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isFull ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', slotCandidates.length > 0 && 'cursor-pointer ring-1 ring-sky-300')}
-                              {...(slotCandidates.length > 0 ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(slot.kit_id, slot.item_name, slotCandidates); } } : {})}
+                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isFull ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', (slotCandidates.length > 0 || (takeSomeOn && !isFull)) && 'cursor-pointer ring-1 ring-sky-300')}
+                              {...(slotCandidates.length > 0
+                                ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(slot.kit_id, slot.item_name, slotCandidates); } }
+                                : takeSomeOn && !isFull
+                                  ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openAnyExceptions(slot); } }
+                                  : {})}
                             >
                               <button
                                 aria-label={`${isFull ? 'Uncheck' : 'Check'} ${slot.item_name}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                                onClick={() => (takeSomeOn && !isFull ? openAnyExceptions(slot) : void handleAnyToggle(slot))}
+                                onClick={() => void handleAnyToggle(slot)}
                               >
                                 <div className={cn(isFull ? 'text-emerald-500' : 'text-muted-foreground')}>
                                   {isFull ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
