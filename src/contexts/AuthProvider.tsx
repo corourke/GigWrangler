@@ -87,15 +87,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // back is used only once the check lets this person through; until then it is neither shown, saved nor claimed, and if
         // a code or setup is needed it is thrown away.
         type UserData = Awaited<ReturnType<typeof getCompleteUserData>>;
-        const early: Promise<UserData> = getCompleteUserData(session.user.id);
-        early.catch(() => {}); // a refusal here is read below, only when the answer is used
 
         // Two-factor sign-in (#361): a session that hasn't entered the code, or an Admin past the
         // grace period with no authenticator, does that first. Until then the database returns
-        // nothing to this session, so nothing else is loaded.
+        // nothing to this session, so nothing else is loaded. The check goes out first; the data request right behind it.
+        const twoFactorRequest = getTwoFactorStatus();
+        twoFactorRequest.catch(() => {}); // read below
+        const early: Promise<UserData> = getCompleteUserData(session.user.id);
+        early.catch(() => {}); // a refusal here is read below, only when the answer is used
+
         let allowedThrough = false;
         try {
-          const twoFactor = await getTwoFactorStatus();
+          const twoFactor = await twoFactorRequest;
           setTwoFactorPending(twoFactor.needsCode);
           setTwoFactorSetupRequired(twoFactor.setupRequired);
           setTwoFactorReminderUntil(reminderUntil(twoFactor));
