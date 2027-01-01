@@ -4,6 +4,9 @@ import { requireGigAccess } from '../lib/gigAccess.ts';
 import { supabaseAdmin } from '../lib/supabaseAdmin.ts';
 import { buildCalendarEvent, calendarAudienceOrgIds } from '../lib/pure/calendarEvent.ts';
 import {
+  desiredPrepEvents, planPrepSync, reconcilePrepEvents, removePrepEventsForAllUsers, type DesiredPrepEvent, type LedgerRow,
+} from '../lib/pure/prepCalendarEvents.ts';
+import {
   tokenNeedsRefresh, isInvalidGrant, calendarFailure, connectedSettings, RECONNECT_MESSAGE,
 } from '../lib/pure/googleCalendarAuth.ts';
 import { log } from '../../_shared/log.ts';
@@ -63,6 +66,44 @@ function failed(c: any, context: string, err: unknown, googleStatus = 500) {
   log('error', 'request.failed', { context, reference, err });
   const failure = calendarFailure(googleStatus, reference);
   return c.json(failure.body, failure.status as any);
+}
+
+
+/** The Google event for each off-span Prep entry of a gig, as it should be now (#513): none for a Cancelled gig. */
+async function desiredPrepForGig(gig: any, gigUrl: string): Promise<DesiredPrepEvent[]> {
+  const { data: entries, error } = await supabaseAdmin
+    .from('gig_schedule_entries').select('id, gig_id, activity_type, start_time, end_time')
+    .eq('gig_id', gig.id).eq('entry_type', 'prep');
+  if (error) throw error;
+  return desiredPrepEvents(gig, entries ?? [], gigUrl);
+}
+
+/**
+ * Brings one person's calendar in line with a gig's Prep entries (#513): the ledger says which events exist, so new ones are
+ * created, changed ones rewritten and the ones no longer wanted (entry deleted, moved inside the gig, gig cancelled) removed.
+ * Only ids and status codes are logged, never a token.
+ */
+async function syncPrepForUser(userId: string, calendarId: string, accessToken: string, gigId: string, desired: DesiredPrepEvent[]): Promise<void> {
+  const { data: rows, error } = await supabaseAdmin
+    .from('schedule_entry_sync_status').select('entry_id, google_event_id, content_hash, sync_status')
+    .eq('gig_id', gigId).eq('user_id', userId);
+  if (error) throw error;
+  const plan = planPrepSync(desired, (rows ?? []) as any[]);
+  if (plan.create.length + plan.update.length + plan.remove.length === 0) return;
+  const result = await reconcilePrepEvents({
+    calendarId, accessToken, plan, fetchFn: fetch as any,
+    log: (event, data) => log('error', event, { gig_id: gigId, user_id: userId, ...data }),
+  });
+  if (result.upserts.length > 0) {
+    const { error: upsertError } = await supabaseAdmin.from('schedule_entry_sync_status')
+      .upsert(result.upserts.map((u) => ({ ...u, gig_id: gigId, user_id: userId })), { onConflict: 'entry_id,user_id' });
+    if (upsertError) throw upsertError;
+  }
+  if (result.deletes.length > 0) {
+    const { error: deleteError } = await supabaseAdmin.from('schedule_entry_sync_status')
+      .delete().eq('user_id', userId).eq('gig_id', gigId).in('entry_id', result.deletes);
+    if (deleteError) throw deleteError;
+  }
 }
 
 // Google Calendar integration. The OAuth tokens never leave the server: every route acts on the
@@ -194,6 +235,51 @@ export function registerCalendar(app: App) {
     }
   });
 
+  // Before a gig is deleted (#513): its Prep events go from EVERY connected person's calendar, each with their own connection (the
+  // ledger rows go with the gig, so this is the last time the server knows whose events they are). Only for someone who may delete
+  // the gig (the same rule as the delete itself). A person whose connection is gone is skipped; Google slowing down stops that
+  // person only; the gig's delete goes ahead whatever happens here. Nothing secret is logged.
+  app.post('/integrations/google-calendar/remove-gig-prep-events', requireUser, async (c) => {
+    const { gig_id } = await c.req.json().catch(() => ({}));
+    if (typeof gig_id !== 'string' || !gig_id) return c.json({ error: 'gig_id is required' }, 400);
+    try {
+      const { data: allowed, error: allowedError } = await supabaseAdmin.rpc('user_can_delete_gig', { p_gig_id: gig_id, p_user: c.get('user').id });
+      if (allowedError) throw allowedError;
+      if (allowed !== true) return c.json({ error: 'Not allowed' }, 403);
+
+      const { data: rows, error: rowsError } = await supabaseAdmin.from('schedule_entry_sync_status')
+        .select('user_id, entry_id, google_event_id, content_hash, sync_status').eq('gig_id', gig_id);
+      if (rowsError) throw rowsError;
+      const byUser = new Map<string, LedgerRow[]>();
+      for (const r of (rows ?? []) as any[]) {
+        const list = byUser.get(r.user_id) ?? [];
+        list.push({ entry_id: r.entry_id, google_event_id: r.google_event_id, content_hash: r.content_hash, sync_status: r.sync_status });
+        byUser.set(r.user_id, list);
+      }
+      const result = await removePrepEventsForAllUsers({
+        rowsByUser: byUser,
+        connectionFor: async (userId) => {
+          try {
+            const { accessToken, settings } = await validAccessToken(userId);
+            return { accessToken, calendarId: settings.calendar_id ?? null };
+          } catch (err) {
+            if (!(err instanceof ReconnectRequired)) log('error', 'calendar.prep_remove_token_failed', { user_id: userId, err });
+            return null;
+          }
+        },
+        fetchFn: fetch as any,
+        log: (event, data) => log('error', event, { gig_id, ...data }),
+      });
+      // Ledger rows of removed events go now, so a refused delete leaves a gig whose next sync writes them again.
+      for (const [userId, entryIds] of Object.entries(result.removed)) {
+        await supabaseAdmin.from('schedule_entry_sync_status').delete().eq('gig_id', gig_id).eq('user_id', userId).in('entry_id', entryIds);
+      }
+      return c.json({ removed: Object.values(result.removed).reduce((n, ids) => n + ids.length, 0), skipped: result.skipped.length, stopped: result.stopped.length });
+    } catch (err) {
+      return failed(c, 'Error removing a gig\'s prep events', err);
+    }
+  });
+
   // Sync a gig to all relevant users' calendars. Q-D fix: requireGigAccess on
   // the body gig_id (was previously any-authenticated). Background work is
   // fire-and-forget, preserving the legacy behavior.
@@ -233,6 +319,12 @@ export function registerCalendar(app: App) {
           if (!userSettings || userSettings.length === 0) return;
 
           const venue = gig.participants?.find((p: any) => p.role === 'Venue')?.organization;
+          let desiredPrep: DesiredPrepEvent[] | null = null;
+          try {
+            desiredPrep = await desiredPrepForGig(gig, `${origin || 'http://localhost:3000'}/gigs/${gig_id}`);
+          } catch (prepError) {
+            log('error', 'calendar.prep_entries_failed', { gig_id, err: prepError });
+          }
           // Always all-day in the gig's local dates (#117). Updates use PUT,
           // which replaces the whole event, so a timed event becomes all-day.
           const eventData = buildCalendarEvent(gig, venue, `${origin || 'http://localhost:3000'}/gigs/${gig_id}`);
@@ -280,6 +372,15 @@ export function registerCalendar(app: App) {
                   last_synced_at: new Date().toISOString(),
                 }, { onConflict: 'gig_id,user_id' });
               }
+
+              // The gig's off-span Prep entries (#513); a failure here leaves the gig's own event as written.
+              if (desiredPrep) {
+                try {
+                  await syncPrepForUser(settings.user_id, settings.calendar_id, accessToken, gig_id, desiredPrep);
+                } catch (prepSyncError) {
+                  log('error', 'calendar.prep_sync_failed', { user_id: settings.user_id, gig_id, err: prepSyncError });
+                }
+              }
             } catch (userSyncError) {
               log('error', 'calendar.sync_user_failed', { user_id: settings.user_id, gig_id, err: userSyncError });
             }
@@ -290,6 +391,31 @@ export function registerCalendar(app: App) {
       })();
 
       return c.json({ success: true, message: 'Sync process started' });
+    }
+  );
+
+  // Bring the caller's own calendar in line with one gig's Prep entries (#513): "Sync all" asks this for each gig that has some.
+  app.post(
+    '/integrations/google-calendar/sync-prep-events',
+    requireUser,
+    requireGigAccess(undefined, async (c) => (await c.req.json()).gig_id, { activeOnly: true }),
+    async (c) => {
+      const { gig_id } = await c.req.json();
+      const origin = c.req.header('Origin') || '*';
+      try {
+        const { accessToken, settings } = await validAccessToken(c.get('user').id);
+        if (!settings.is_enabled || !settings.calendar_id) {
+          return c.json({ error: 'Google Calendar sync is off or no calendar is chosen' }, 409);
+        }
+        const { data: gig, error: gigError } = await supabaseAdmin
+          .from('gigs').select('id, title, start, end, all_day, timezone, status').eq('id', gig_id).single();
+        if (gigError || !gig) return c.json({ error: 'Gig not found' }, 404);
+        const desired = await desiredPrepForGig(gig, `${origin || 'http://localhost:3000'}/gigs/${gig_id}`);
+        await syncPrepForUser(c.get('user').id, settings.calendar_id, accessToken, gig_id, desired);
+        return c.json({ success: true });
+      } catch (err) {
+        return failed(c, 'Error syncing prep events', err);
+      }
     }
   );
 }

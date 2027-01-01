@@ -32,9 +32,10 @@ vi.mock('./googleCalendar.service', () => ({
   syncGigToCalendar: vi.fn().mockResolvedValue(undefined),
   deleteGigFromCalendar: vi.fn().mockResolvedValue(undefined),
   deleteCalendarEvent: vi.fn().mockResolvedValue(undefined),
+  removeGigPrepEvents: vi.fn().mockResolvedValue(undefined),
   debouncedSyncGigToAllCalendars: vi.fn(),
 }));
-import { deleteCalendarEvent, deleteGigFromCalendar } from './googleCalendar.service';
+import { deleteCalendarEvent, deleteGigFromCalendar, removeGigPrepEvents } from './googleCalendar.service';
 
 // Helper: build a chainable Supabase query builder that resolves to `result`
 function makeChain(result: { data: any; error: any }) {
@@ -386,6 +387,33 @@ describe('gig.service', () => {
       expect(deleteCalendarEvent).toHaveBeenCalledWith('u-1', 'ev-1');
       expect((deleteCalendarEvent as any).mock.invocationCallOrder[0])
         .toBeGreaterThan(gigChain.delete.mock.invocationCallOrder[0]);
+    });
+
+    // #513 (Forge's dev test): every connected person's Prep events go, not only the deleter's. The server does it, with each person's
+    // own connection, BEFORE the gig is deleted (its ledger rows go with the gig); the app reads no ledger rows itself.
+    it("asks the server to remove everyone's Prep-entry events before the gig is deleted, and reads no ledger itself", async () => {
+      const gigChain = makeChain({ data: [{ id: 'gig-1' }], error: null });
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'gig_sync_status') return makeChain({ data: [{ user_id: 'u-1', google_event_id: 'ev-1' }], error: null });
+        if (table === 'gigs') return gigChain;
+        return makeChain({ data: [], error: null });
+      });
+
+      await deleteGig('gig-1');
+
+      expect(removeGigPrepEvents).toHaveBeenCalledWith('gig-1');
+      expect((removeGigPrepEvents as any).mock.invocationCallOrder[0]).toBeLessThan(gigChain.delete.mock.invocationCallOrder[0]);
+      expect(mockSupabase.from).not.toHaveBeenCalledWith('schedule_entry_sync_status');
+      expect(deleteCalendarEvent).toHaveBeenCalledTimes(1); // the gig's own event, as before
+    });
+
+    it('a failed removal of the Prep events does not stop the delete', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      (removeGigPrepEvents as any).mockRejectedValueOnce(new Error('server down'));
+      const gigChain = makeChain({ data: [{ id: 'gig-1' }], error: null });
+      mockSupabase.from.mockImplementation((table: string) => (table === 'gigs' ? gigChain : makeChain({ data: [], error: null })));
+      await expect(deleteGig('gig-1')).resolves.toEqual({ success: true });
+      expect(gigChain.delete).toHaveBeenCalled();
     });
 
     it('leaves the calendar alone when the delete is refused', async () => {

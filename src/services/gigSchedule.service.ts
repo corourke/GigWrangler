@@ -1,3 +1,4 @@
+import { requestGigCalendarSync } from './gigCalendarSync.service';
 import { handleApiError } from '../utils/api-error-utils';
 import { getCurrentUser, getSupabase, listRecords } from './base/dataAccess';
 import { resolveGigActivityCtx, type GigActivityCtxInput } from './gigService.shared';
@@ -132,6 +133,10 @@ export async function updateGigScheduleEntries(
         });
       } catch (e) { console.error('Activity log failed:', e); }
     }
+
+    // A Prep entry outside the gig's hours has its own Google Calendar event (#513): a save of Prep entries, or any row removed (it may
+    // have been one), asks for a sync.
+    if (idsToDelete.length > 0 || entries.some((e) => e.entry_type === 'prep')) requestGigCalendarSync(gigId);
 
     return { ids };
   } catch (err) {

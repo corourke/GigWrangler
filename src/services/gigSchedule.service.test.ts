@@ -17,6 +17,9 @@ vi.mock('./activityLog.service', () => ({
   logActivity: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('./gigCalendarSync.service', () => ({ requestGigCalendarSync: vi.fn() }));
+import { requestGigCalendarSync } from './gigCalendarSync.service';
+
 import { logActivity } from './activityLog.service';
 
 function makeChain(result: { data: any; error: any }) {
@@ -97,6 +100,32 @@ function makeDb(rows: {
     return chain;
   });
 }
+
+// #513: a Prep entry's event in Google Calendar follows the entry, so saving Prep entries (or removing entries) asks for a sync.
+describe('updateGigScheduleEntries asks for a calendar sync (#513)', () => {
+  const existingId = '11111111-1111-1111-1111-111111111111';
+  let mockSupabase: any;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSupabase = { from: vi.fn((table: string) => (table === 'gig_schedule_entries' ? makeChain({ data: [{ id: existingId }], error: null }) : makeChain({ data: [], error: null }))) };
+    signIn(mockSupabase, { id: 'user-1', email: 'jane@example.com', user_metadata: { first_name: 'Jane', last_name: 'Doe' } });
+  });
+
+  it('after saving a Prep entry', async () => {
+    await updateGigScheduleEntries('gig-1', [{ id: existingId, activity_type: 'Truck prep', entry_type: 'prep', start_time: '2026-09-19T14:00:00.000Z' } as any]);
+    expect(requestGigCalendarSync).toHaveBeenCalledWith('gig-1');
+  });
+
+  it('after a row was removed, since it may have been a Prep entry', async () => {
+    await updateGigScheduleEntries('gig-1', [], undefined, [existingId]);
+    expect(requestGigCalendarSync).toHaveBeenCalledWith('gig-1');
+  });
+
+  it('not for a save of other entries only', async () => {
+    await updateGigScheduleEntries('gig-1', [{ id: existingId, activity_type: 'Load-in', entry_type: 'load_in', start_time: '2026-09-20T14:00:00.000Z' } as any]);
+    expect(requestGigCalendarSync).not.toHaveBeenCalled();
+  });
+});
 
 describe('updateGigScheduleEntries activity log organization (issue #103)', () => {
   const baseRows = {

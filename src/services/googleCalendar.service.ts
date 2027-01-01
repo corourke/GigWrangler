@@ -222,6 +222,20 @@ export async function deleteCalendarEvent(userId: string, eventId: string): Prom
 }
 
 /**
+ * Before a gig is deleted (#513): the server removes its Prep-entry events from every connected person's calendar, each with their
+ * own connection. Only for someone allowed to delete the gig; anyone else, or a failure, changes nothing (the delete goes ahead).
+ */
+export async function removeGigPrepEvents(gigId: string): Promise<void> {
+  const supabase = getSupabase();
+  try {
+    const { error } = await supabase.functions.invoke('server/integrations/google-calendar/remove-gig-prep-events', { method: 'POST', body: { gig_id: gigId } });
+    if (error) throw error;
+  } catch (error) {
+    console.error(`Prep events of gig ${gigId} were not removed from the calendars`, error);
+  }
+}
+
+/**
  * Get gig sync status
  */
 export async function getGigSyncStatus(gigId: string, userId: string): Promise<GigSyncStatus | null> {
@@ -423,6 +437,18 @@ export async function syncAllGigsForUser(
     }
     progress++;
     onProgress?.(progress, totalOps);
+  }
+
+  // A Prep entry outside a gig's hours has its own event (#513): the server brings this person's calendar in line for each such gig.
+  try {
+    const { data: prepRows } = await supabase
+      .from('gig_schedule_entries').select('gig_id').eq('entry_type', 'prep').in('gig_id', gigsToSync.map(g => g.id));
+    for (const gigId of [...new Set(((prepRows ?? []) as { gig_id: string }[]).map(r => r.gig_id))]) {
+      const { error } = await supabase.functions.invoke('server/integrations/google-calendar/sync-prep-events', { method: 'POST', body: { gig_id: gigId } });
+      if (error) console.error(`Prep events for gig ${gigId} were not synced`, error);
+    }
+  } catch (err) {
+    console.error('Prep events were not synced', err);
   }
 
   return { synced, failed, total: gigsToSync.length };

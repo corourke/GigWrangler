@@ -78,6 +78,15 @@ gig never lands on the wrong day. The event's description carries the gig's time
 its venue and its notes, plus a link back to the gig in GigWrangler. A gig that runs
 overnight and ends before 6 AM the next day shows on its start day only.
 
+A [Prep entry](/gigs/schedule/) that falls outside the gig's own start and end, such as
+a rehearsal two days before, is added as its own timed event named "*gig* · *entry*",
+such as "Harvest Gala Dinner & Dance · Rehearsal", in the gig's time zone with a link to
+the gig (the entry's notes aren't copied). Changing the entry updates it. Deleting the
+entry, moving it back inside the gig's hours, or cancelling the gig removes it, and
+deleting the gig removes it with the gig's own event. Only people who get the gig's
+event get these, each in their own calendar. Prep entries that already exist appear the
+next time the gig is saved, or when you select [**Sync All Gigs**](#syncing-your-existing-gigs).
+
 :::caution
 Edit gigs in GigWrangler, not in Google Calendar. Changes you make to the event in
 Google aren't copied back, and the next sync overwrites them.

@@ -7,7 +7,8 @@ import {
   OrganizationRole,
 } from '../utils/supabase/types';
 import { handleApiError } from '../utils/api-error-utils';
-import { deleteCalendarEvent } from './googleCalendar.service';
+import { deleteCalendarEvent, removeGigPrepEvents } from './googleCalendar.service';
+import { requestGigCalendarSync } from './gigCalendarSync.service';
 // createGig calls createGigFinancial internally (financial record on import).
 import { createGigFinancial } from './gigFinancial.service';
 // updateGig calls updateGigParticipants internally.
@@ -68,54 +69,14 @@ export {
   duplicateGigScheduleEntries,
 } from './gigSchedule.service';
 
-const SYNC_DEBOUNCE_MS = 30_000;
-const pendingSyncTimers = new Map<string, ReturnType<typeof setTimeout>>();
-
-function debouncedSyncGigToAllCalendars(gigId: string): void {
-  const existing = pendingSyncTimers.get(gigId);
-  if (existing) clearTimeout(existing);
-  const timer = setTimeout(() => {
-    pendingSyncTimers.delete(gigId);
-    syncGigToAllCalendars(gigId).catch(err =>
-      console.error('Debounced sync failed for gig:', gigId, err)
-    );
-  }, SYNC_DEBOUNCE_MS);
-  pendingSyncTimers.set(gigId, timer);
-}
-
-async function syncGigToAllCalendars(gigId: string): Promise<void> {
-  try {
-    const supabase = getSupabase();
-    
-    // Call the edge function to handle multi-user sync server-side (bypassing RLS)
-    const { data, error } = await supabase.functions.invoke(
-      'server/integrations/google-calendar/sync-gig-all-users',
-      {
-        method: 'POST',
-        body: { 
-          gig_id: gigId,
-          origin: window.location.origin
-        },
-      }
-    );
-
-    if (error) {
-      console.error('Error triggering server-side gig sync:', error);
-    } else {
-      console.log('Server-side gig sync triggered successfully:', data);
-    }
-  } catch (error) {
-    console.error('Error in syncGigToAllCalendars:', error);
-  }
-}
-
 /**
  * The Google Calendar events synced for a gig. Read before the gig is
  * deleted: its sync rows are deleted with it (#175).
  */
 async function getGigCalendarEvents(gigId: string): Promise<Array<{ user_id: string; google_event_id: string }>> {
   try {
-    const { data, error } = await getSupabase()
+    const supabase = getSupabase();
+    const { data, error } = await supabase
       .from('gig_sync_status')
       .select('user_id, google_event_id')
       .eq('gig_id', gigId)
@@ -413,7 +374,7 @@ export async function createGig(gigData: any, options?: { skipActivityLog?: bool
       }
     }
 
-    debouncedSyncGigToAllCalendars(newGigId);
+    requestGigCalendarSync(newGigId);
 
     return createdGig;
   } catch (err) {
@@ -555,7 +516,7 @@ export async function updateGig(gigId: string, gigData: {
     const updatedGig = await getGig(gigId);
 
     if (updatedGig.start && updatedGig.end && new Date(updatedGig.end) > new Date(updatedGig.start)) {
-      debouncedSyncGigToAllCalendars(gigId);
+      requestGigCalendarSync(gigId);
     }
 
     return updatedGig;
@@ -607,6 +568,9 @@ export async function deleteGig(gigId: string) {
     // The calendar events are removed only once the gig is gone (#175); their
     // ids are read first because the sync rows are deleted with the gig.
     const calendarEvents = await getGigCalendarEvents(gigId);
+    // Every connected person's Prep-entry events go too (#513): the server does it with each person's own connection, now,
+    // because the records of whose events they are go with the gig. A failure here never stops the delete.
+    try { await removeGigPrepEvents(gigId); } catch (prepError) { console.error('Prep events were not removed from the calendars:', prepError); }
 
     // .select() so we can tell whether a row was actually removed. RLS denies
     // silently (0 rows, no error), so without this a non-Admin's delete would

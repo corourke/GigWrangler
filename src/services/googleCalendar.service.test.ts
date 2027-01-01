@@ -330,6 +330,44 @@ describe('googleCalendar.service', () => {
     });
   });
 
+  // #513: "Sync all" also brings the person's calendar in line for the gigs that have Prep entries.
+  describe('syncAllGigsForUser and Prep entries (#513)', () => {
+    it('asks the server to reconcile the Prep events of each gig that has Prep entries, and only those', async () => {
+      const service = await import('./googleCalendar.service');
+      const settings = {
+        id: 's-1', user_id: 'user-123', calendar_id: 'cal-123',
+        token_expires_at: new Date(Date.now() + 3600000).toISOString(), is_enabled: true, sync_filters: {},
+      };
+      const gigs = [
+        { id: 'gig-a', title: 'A', start: '2026-10-03T20:00:00.000Z', end: '2026-10-03T23:00:00.000Z', timezone: 'UTC', status: 'Booked', participants: [] },
+        { id: 'gig-b', title: 'B', start: '2026-10-04T20:00:00.000Z', end: '2026-10-04T23:00:00.000Z', timezone: 'UTC', status: 'Booked', participants: [] },
+      ];
+      const answers: Record<string, any> = {
+        user_google_calendar_settings: { data: settings, error: null },
+        gig_participants: { data: [{ gig_id: 'gig-a', inactive: false }, { gig_id: 'gig-b', inactive: false }], error: null },
+        gigs: { data: gigs, error: null },
+        gig_schedule_entries: { data: [{ gig_id: 'gig-b' }, { gig_id: 'gig-b' }], error: null },
+        gig_sync_status: { data: null, error: null },
+      };
+      mockSupabase.from = vi.fn((table: string) => {
+        const b: any = {};
+        ['select', 'eq', 'in', 'not', 'upsert', 'update', 'order', 'limit'].forEach((m) => { b[m] = vi.fn(() => b); });
+        const answer = answers[table] ?? { data: null, error: null };
+        b.maybeSingle = vi.fn(() => Promise.resolve(answer));
+        b.single = vi.fn(() => Promise.resolve(answer));
+        b.then = (res: any, rej: any) => Promise.resolve(answer).then(res, rej);
+        return b;
+      });
+      mockSupabase.functions.invoke.mockResolvedValue({ data: { eventId: 'ev-new', success: true }, error: null });
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await service.syncAllGigsForUser('user-123', 'org-1');
+
+      const prepCalls = mockSupabase.functions.invoke.mock.calls.filter((c: any[]) => c[0] === 'server/integrations/google-calendar/sync-prep-events');
+      expect(prepCalls.map((c: any[]) => c[1].body.gig_id)).toEqual(['gig-b']);
+    });
+  });
+
   describe('bulkSyncAllGigsServerSide', () => {
     it('successfully queries all gigs and invokes sync-gig-all-users for each', async () => {
       const service = await import('./googleCalendar.service');
