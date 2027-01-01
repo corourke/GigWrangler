@@ -471,4 +471,29 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
       expect(within(dialog).getByRole('spinbutton', { name: 'Missing' })).toHaveValue(2)
     })
   })
+
+  // Forge's dev test of #666: Take 2 + Maintenance 3, then Take 5 must write 5, and the toast must match what is written.
+  it('a second Take after maintenance plans against what is taken: 5 written, not 2', async () => {
+    records['item-xlr20'] = [
+      { id: 'lot-1', quantity: 4, at_home: 2, at_gig: 2, status: 'Active', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'lot-2', quantity: 4, at_home: 4, at_gig: 0, status: 'Active', created_at: '2026-01-02T00:00:00Z' },
+      { id: 'lot-3', quantity: 4, at_home: 4, at_gig: 0, status: 'Active', created_at: '2026-01-03T00:00:00Z' },
+      { id: 'split-1', quantity: 3, at_home: 0, at_gig: 0, status: 'Maintenance', created_at: '2026-01-04T00:00:00Z' },
+    ]
+    tracking = [out('lot-1', 2)]
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: /20' XLR/ }))
+    await sheet()
+    expect(screen.getByRole('spinbutton', { name: 'Take' })).toHaveValue(2)
+    expect(screen.getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(3)
+    await setCount(user, 'Take', 5)
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(written().length).toBeGreaterThan(0))
+    // the lots' new totals add up to 5 taken (lot-1 already had 2)
+    const totals = new Map<string, number>([['lot-1', 2]])
+    for (const r of written()) totals.set(r.asset_id, r.quantity)
+    expect([...totals.values()].reduce((n, q) => n + q, 0)).toBe(5)
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('5 take · 3 maintenance · 3 remain (11 in all)')
+  })
 })
