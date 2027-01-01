@@ -148,35 +148,26 @@ async function removeGigCalendarEvents(gigId: string, events: Array<{ user_id: s
 export async function getGigsForOrganization(organizationId: string) {
   const supabase = getSupabase();
   try {
-    // 1. Get IDs of gigs this organization is participating in
-    const { data: participatingGigs, error: participantError } = await supabase
-      .from('gig_participants')
-      .select('gig_id')
-      .eq('organization_id', organizationId);
-
-    if (participantError) throw participantError;
-    if (!participatingGigs?.length) return [];
-
-    const gigIds = participatingGigs.map(pg => pg.gig_id);
-
-    // 2. Fetch those gigs with their participants in one query. Each organization embeds only what the
-    //    lists read (id, name, and claimed for Delete gig's rule); the full rows were most of the payload (#453).
+    // One request: the gigs this organization takes part in (the inner embed `mine` keeps only gigs with a participant row
+    // for it), each with all its participants. Each organization embeds only what the lists read (id, name, and claimed
+    // for Delete gig's rule); the full rows were most of the payload (#453).
     const { data: gigs, error } = await supabase
       .from('gigs')
       .select(`
         *,
+        mine:gig_participants!inner(organization_id),
         participants:gig_participants(
           *,
           organization:organization_id(id, name, claimed)
         )
       `)
-      .in('id', gigIds)
+      .eq('mine.organization_id', organizationId)
       .order('start', { ascending: false });
 
     if (error) throw error;
 
-    // 3. Map venue and act organizations for UI convenience
-    const gigsWithParticipants = (gigs || []).map((gig: any) => {
+    // Map venue and act organizations for UI convenience; the filter embed is not part of the row.
+    const gigsWithParticipants = (gigs || []).map(({ mine: _mine, ...gig }: any) => {
       const venue = gig.participants?.find((p: any) => p.role === 'Venue')?.organization;
       const act = gig.participants?.find((p: any) => p.role === 'Act')?.organization;
 
