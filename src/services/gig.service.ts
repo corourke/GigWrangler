@@ -7,7 +7,7 @@ import {
   OrganizationRole,
 } from '../utils/supabase/types';
 import { handleApiError } from '../utils/api-error-utils';
-import { deleteCalendarEvent } from './googleCalendar.service';
+import { deleteCalendarEvent, removeGigPrepEvents } from './googleCalendar.service';
 import { requestGigCalendarSync } from './gigCalendarSync.service';
 // createGig calls createGigFinancial internally (financial record on import).
 import { createGigFinancial } from './gigFinancial.service';
@@ -82,12 +82,7 @@ async function getGigCalendarEvents(gigId: string): Promise<Array<{ user_id: str
       .eq('gig_id', gigId)
       .not('google_event_id', 'is', null);
     if (error) throw error;
-    // The events for the gig's off-span Prep entries (#513) go with it: their rows cascade the same way.
-    const { data: prep, error: prepError } = await (supabase as any).from('schedule_entry_sync_status')
-      .select('user_id, google_event_id')
-      .eq('gig_id', gigId);
-    if (prepError) throw prepError;
-    return [...(data ?? []), ...(prep ?? [])] as Array<{ user_id: string; google_event_id: string }>;
+    return (data ?? []) as Array<{ user_id: string; google_event_id: string }>;
   } catch (error) {
     console.error('Error fetching sync statuses for deletion:', error);
     return [];
@@ -573,6 +568,9 @@ export async function deleteGig(gigId: string) {
     // The calendar events are removed only once the gig is gone (#175); their
     // ids are read first because the sync rows are deleted with the gig.
     const calendarEvents = await getGigCalendarEvents(gigId);
+    // Every connected person's Prep-entry events go too (#513): the server does it with each person's own connection, now,
+    // because the records of whose events they are go with the gig. A failure here never stops the delete.
+    try { await removeGigPrepEvents(gigId); } catch (prepError) { console.error('Prep events were not removed from the calendars:', prepError); }
 
     // .select() so we can tell whether a row was actually removed. RLS denies
     // silently (0 rows, no error), so without this a non-Admin's delete would
