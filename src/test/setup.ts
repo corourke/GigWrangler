@@ -1,11 +1,16 @@
 import '@testing-library/jest-dom/vitest'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 
 // `TEST_NOW=2027-01-01T00:30:00Z npm run test:run` runs the whole suite as if it were that moment, to find tests that depend on today's
 // date (a New Year's, month-end or leap-day bug shows only on those days). Only Date is faked; timers stay real.
+// A test that calls vi.useRealTimers() would drop back to the real clock, so the date is set again before every test.
 if (process.env.TEST_NOW) {
-  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true })
-  vi.setSystemTime(new Date(process.env.TEST_NOW))
+  const setNow = () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(process.env.TEST_NOW as string))
+  }
+  setNow()
+  beforeEach(setNow)
 }
 
 if (typeof globalThis.ResizeObserver === 'undefined') {
