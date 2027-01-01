@@ -76,6 +76,14 @@ describe('writeOff.service (#185)', () => {
     expect(supabase.rpc).toHaveBeenLastCalledWith('undo_write_off', { p_asset_id: 'missing-1' });
   });
 
+  it('from a checkout mode the write-off asks not to touch the gig\'s count; otherwise the call is the same as ever', async () => {
+    supabase.rpc.mockResolvedValue({ data: 'missing-2', error: null });
+    await writeOffPieces({ assetId: 'cables', quantity: 2, gigId: 'gig-1', kitId: 'foh', track: false });
+    expect(supabase.rpc).toHaveBeenLastCalledWith('write_off_pieces', expect.objectContaining({ p_asset_id: 'cables', p_quantity: 2, p_track: false }));
+    await writeOffPieces({ assetId: 'cables', quantity: 2, gigId: 'gig-1', kitId: 'foh', track: true });
+    expect((supabase.rpc.mock.lastCall as any)[1]).not.toHaveProperty('p_track');
+  });
+
   it('a refused write-off throws', async () => {
     supabase.rpc.mockResolvedValue({ data: null, error: { message: 'Permission denied' } });
     await expect(undoWriteOff('x')).rejects.toBeTruthy();
