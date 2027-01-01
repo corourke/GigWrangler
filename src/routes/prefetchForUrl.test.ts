@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 // Which screen files a page load starts downloading at boot (#453): the one the address is about to show, and only for a
 // browser that already holds a saved sign-in.
@@ -68,5 +69,23 @@ describe('prefetchForUrl', () => {
     expect(loaded.list).not.toHaveBeenCalled();
     expect(loaded.mobileList).not.toHaveBeenCalled();
     expect(loaded.dashboard).not.toHaveBeenCalled();
+  });
+});
+
+// Forge's measurement of #669: written as one ternary over two import() calls, the bundler gave BOTH branches one merged list of files
+// to preload, so a phone fetched the desktop screen's files too (phone cold 2710 -> 3007 ms). Each screen is its own import statement.
+describe('prefetch.ts keeps the phone path free of the desktop screens', () => {
+  const source = readFileSync(`${process.cwd()}/src/routes/prefetch.ts`, 'utf8')
+    .split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n');
+
+  it('never chooses between two import() calls in one expression', () => {
+    expect(source).not.toMatch(/\?\s*import\(/);
+    expect(source).not.toMatch(/:\s*import\(/);
+  });
+
+  it('names each import() exactly once, in its own branch', () => {
+    for (const name of ['mobile/MobileGigList', 'GigListScreen', 'Dashboard']) {
+      expect(source.split(`import('../components/${name}')`).length - 1).toBe(1);
+    }
   });
 });
