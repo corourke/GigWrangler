@@ -19,6 +19,10 @@
 
 ## Cameron's product decisions (newest first)
 
+**2027-01-01: New gig button.** Staff do not see a New gig button (phone gig list, and anywhere else it shows). Brief for a fresh engineer: hide the control for roles that cannot create gigs, and make sure the route behind it agrees with the same role rule (test first, demo data, neutral PR text).
+
+**2027-01-01: single tagged unit in Exceptions.** With Exceptions on, a single tagged unit opens the same sheet (Take, Missing, Maintenance, Remain of 1), like every other line.
+
 **2027-01-01: Exceptions in every phone inventory mode** (spec: [specs/exceptions-every-mode](./specs/exceptions-every-mode/SPEC.md))
 - No "Finish unload". "Problems" becomes "Exceptions", in every inventory mode, on the same row as the Location box with tight padding.
 - Sheet counters in every mode: "Take, Missing, Maintenance, Remain". A line is complete when taken, missing and maintenance reach its quantity.
@@ -39,5 +43,7 @@
 See [WORK_PLAN.md](../WORK_PLAN.md) §2 and the spec's section 6. Today: the Remain caption outside Pack-Out; whether Unload's labels change; the first counter's label per mode; pieces out at two gigs; the notes rename on equipment items; the year used by the tax-years estimate inputs.
 
 ## Open work (snapshot 2027-01-01; WORK_PLAN.md is the live board)
+
+**In flight (18:15 UTC):** one fresh engineer owns the Exceptions feature (plan approved; decided beyond the spec, listed in its PR: a barcode scan of a lot with Exceptions off moves the whole line and with it on opens the sheet; a kit or box header checkbox keeps the plain whole-kit move). It supersedes PR #668 (which has the Missing counter and the already-applied dev migration `20261228300000`; prod lacks it). The Engineering Lead finishes #662 only. Next fresh-engineer briefs, one at a time: the gig's own calendar event when a gig is deleted; hold the phone's Today-sheet pre-saving until the list has drawn (#453); the sign-in screen's pending-to-active call; hide New gig from Staff; lean gig columns (#453 D); the equipment notes rename. Held: starting the gigs request from the saved organization at boot (#453 B; needs written conditions first).
 
 Exceptions in every mode (spec above; includes the write-off log read and undo fix, PR #668); Prep entries on Google Calendar (#662, #513); gig list speed (#453: steps in flight); the gig's own calendar event when a gig is deleted; a held-scans banner; the equipment notes rename.
