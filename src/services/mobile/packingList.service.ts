@@ -182,7 +182,7 @@ export const packingListService = {
     let writtenOff: { id: string; item_id: string | null; kit_id: string | null; lot_id: string; quantity: number }[] | null = null;
     try {
       const { data: logRows, error: logError } = await (supabase.from('activity_log') as any)
-        .select('entity_id, created_at, quantity:context->>quantity, item_id:context->>item_id, kit_id:context->>kit_id, split_from:context->>split_from, source:context->>from')
+        .select('entity_id, occurred_at, quantity:context->>quantity, item_id:context->>item_id, kit_id:context->>kit_id, split_from:context->>split_from, source:context->>from')
         .eq('gig_id', gigId)
         .eq('event_type', 'asset.written_off')
         .eq('context->>from', 'checkout');
@@ -190,7 +190,7 @@ export const packingListService = {
       // One row per record, the newest: a whole lot written off, undone and written off again is the same record in the log twice.
       const newestFirst = ((logRows || []) as any[])
         .filter((r) => r.source === 'checkout' && r.entity_id)
-        .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')));
+        .sort((a, b) => String(b.occurred_at ?? '').localeCompare(String(a.occurred_at ?? '')));
       const seenRecords = new Set<string>();
       const fromCheckout = newestFirst.filter((r) => (seenRecords.has(r.entity_id) ? false : (seenRecords.add(r.entity_id), true)));
       const ids = [...new Set<string>(fromCheckout.map((r) => r.entity_id))];
