@@ -75,11 +75,12 @@ export function openCrewSpots<G extends GigLike>(
   return { spots: gigs.reduce((sum, g) => sum + g.open, 0), gigs };
 }
 
-/** Unpaid lines due today, and overdue (due before today). `today` is a YYYY-MM-DD date. */
-export function paymentsDue(lines: { due_date: string | null; stage: string }[], today: string): { due: number; overdue: number } {
+/** Unpaid lines due today, and overdue (due before today), except on a Cancelled gig. `today` is a YYYY-MM-DD date. */
+export function paymentsDue(lines: { due_date: string | null; stage: string; gig?: { status?: string | null } | null }[], today: string): { due: number; overdue: number } {
   let due = 0;
   let overdue = 0;
   for (const line of lines) {
+    if (line.gig?.status === 'Cancelled') continue;
     if (!line.due_date || !(UNPAID_STAGES as readonly string[]).includes(line.stage)) continue;
     if (line.due_date === today) due++;
     else if (line.due_date < today) overdue++;

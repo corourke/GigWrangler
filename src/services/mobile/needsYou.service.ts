@@ -70,12 +70,13 @@ export interface PaymentLine {
 export async function fetchPaymentsDue(orgId: string, today: string): Promise<{ due: number; overdue: number; lines: PaymentLine[] }> {
   const { data, error } = await getSupabase()
     .from('gig_financials')
-    .select('id, due_date, stage, direction, gig:gigs(id, title)')
+    .select('id, due_date, stage, direction, gig:gigs(id, title, status)')
     .eq('organization_id', orgId)
     .lte('due_date', today)
     .in('stage', [...UNPAID_STAGES]);
   if (error) throw error;
-  const rows = (data ?? []) as any[];
+  // A Cancelled gig has no payment due, as for the other Needs you items.
+  const rows = ((data ?? []) as any[]).filter((r) => r.gig?.status !== 'Cancelled');
   const lines = rows
     .map((r) => ({ id: r.id, gigId: r.gig?.id ?? '', gigTitle: r.gig?.title ?? '', direction: r.direction, due_date: r.due_date }))
     .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
