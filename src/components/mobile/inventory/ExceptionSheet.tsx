@@ -28,13 +28,16 @@ const KINDS: { kind: Kind; field: string }[] = [
   { kind: 'left', field: 'Left at the gig' },
 ];
 
-function Stepper({ field, value, max, onChange }: { field: string; value: number; max: number; onChange: (n: number) => void }) {
+export function Stepper({ field, value, max, min = 0, hint, onChange }: { field: string; value: number; max: number; min?: number; hint?: string; onChange: (n: number) => void }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <Label htmlFor={`exception-${field}`} className="text-sm">{field}</Label>
+      <div>
+        <Label htmlFor={`exception-${field}`} className="text-sm">{field}</Label>
+        {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      </div>
       <div className="flex items-center gap-1.5">
         <Button type="button" variant="outline" size="icon" className="h-9 w-9" aria-label={`One fewer ${field}`} onClick={() => onChange(value - 1)}><Minus className="w-4 h-4" /></Button>
-        <Input id={`exception-${field}`} type="number" inputMode="numeric" aria-label={field} className="h-9 w-16 text-center" min={0} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+        <Input id={`exception-${field}`} type="number" inputMode="numeric" aria-label={field} className="h-9 w-16 text-center" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
         <Button type="button" variant="outline" size="icon" className="h-9 w-9" aria-label={`One more ${field}`} onClick={() => onChange(value + 1)}><Plus className="w-4 h-4" /></Button>
       </div>
     </div>

@@ -95,10 +95,11 @@ const records: Record<string, any[]> = {
   'item-xlr20': [1, 2, 3].map((n) => ({ id: `lot-${n}`, quantity: 4, at_home: 4, at_gig: 0, created_at: `2026-01-0${n}T00:00:00Z` })),
 }
 let tracking: any[] = []
+let lotLines: any[] = []
 const list = () => ({
   gig_id: 'gig-1', gig_title: 'Show Day', top_level_kit_ids: ['box'], hierarchy_edges: [],
   kits: [
-    { kit_id: 'box', kit: { id: 'box', name: 'Cable Box', is_container: true, tag_number: 'BOX-1', assets: [],
+    { kit_id: 'box', kit: { id: 'box', name: 'Cable Box', is_container: true, tag_number: 'BOX-1', assets: lotLines,
       any_lines: [{ item_id: 'item-xlr20', item_name: "20' XLR", quantity: 11 }] } },
   ],
   item_records: records,
@@ -112,6 +113,7 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
   beforeEach(() => {
     vi.clearAllMocks()
     tracking = []
+    lotLines = []
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
     vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: 'Show Day' }])
     vi.mocked(idbStore.getPackingList).mockImplementation(async () => list())
@@ -231,6 +233,21 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     for (const r of written()) byLot[r.asset_id] = r.quantity
     expect(Object.values(byLot).reduce((n, q) => n + q, 0)).toBe(6)
     expect(Math.max(...Object.values(byLot))).toBeLessThanOrEqual(4)
+  })
+
+  it('a lot line inside the box opens the same sheet: Take writes that lot, Maintenance flags pieces of it', async () => {
+    lotLines = [{ asset_id: 'lot-x', quantity: 10, asset: { id: 'lot-x', manufacturer_model: 'Gaff Tape', quantity: 12, status: 'Active' } }]
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: 'Check Gaff Tape' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Exceptions: Gaff Tape' })
+    expect(within(dialog).getByText('Line calls for 10; 0 already counted')).toBeInTheDocument()
+    await setCount(user, 'Take', 4)
+    await setCount(user, 'Maintenance', 2)
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(written().length).toBeGreaterThan(0))
+    expect(written().map((r) => [r.asset_id, r.kit_id, r.quantity])).toEqual([['lot-x', 'box', 4]])
+    expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledWith(expect.objectContaining({ gigId: 'gig-1', assetId: 'lot-x', quantity: 2 }))
   })
 
   it('Apply is off until something changes', async () => {
