@@ -66,7 +66,6 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     handleManualToggle,
     handleKitToggle,
     openCounter,
-    openFinishUnload,
     handleAnyToggle,
     exceptionCandidates,
     openException,
@@ -308,7 +307,6 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
             {selectedMode.resultingStatus === RETURNED_STATUS ? (
               <>
                 <div className="mt-2 flex gap-2">
-                  <Button variant="outline" className="flex-1 h-10" onClick={openFinishUnload}>Finish unload</Button>
                   {canReportProblems ? (
                     <Button variant={problemsOn ? 'default' : 'outline'} className="h-10" aria-pressed={problemsOn} onClick={() => setProblemsMode(!problemsMode)}>
                       {problemsOn ? 'Done' : 'Problems'}

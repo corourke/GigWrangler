@@ -155,7 +155,7 @@ describe('Unload exceptions', () => {
       expect(screen.queryByRole('button', { name: /^Problems with/ })).not.toBeInTheDocument()
     })
 
-    it('there is one Problems control, in the header beside Finish unload, and a Viewer has none', async () => {
+    it('there is one Problems control, in the header, and a Viewer has none', async () => {
       const user = userEvent.setup()
       const { unmount } = render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await user.click(await screen.findByText(UNLOAD.label))
@@ -164,7 +164,7 @@ describe('Unload exceptions', () => {
       auth.role = 'Viewer'
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await userEvent.setup().click(await screen.findByText(UNLOAD.label))
-      await screen.findByRole('button', { name: 'Finish unload' })
+      await screen.findByText("20' XLR")
       expect(screen.queryByRole('button', { name: 'Problems' })).not.toBeInTheDocument()
     })
 
@@ -502,17 +502,6 @@ describe('Unload exceptions', () => {
       await user.click(screen.getByText("20' XLR"))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-
-    it('Finish unload does not list it again, so nothing is written off twice', async () => {
-      setList(() => withAny([out('lot-x', 2, 'Not Returned')]))
-      const user = userEvent.setup()
-      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(await screen.findByRole('button', { name: 'Finish unload' }))
-      expect(screen.getByText('Everything is back.')).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Done' }))
-      expect(writeOffPieces).not.toHaveBeenCalled()
-    })
   })
   describe('the sheet fits a phone screen', () => {
     it('is capped at the screen height, scrolls its body, and keeps Apply and Cancel in view', async () => {
@@ -551,18 +540,6 @@ describe('Unload exceptions', () => {
       await user.click(screen.getByRole('button', { name: 'Problems' }))
       await user.click(screen.getByText('K12 Speaker'))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    })
-
-    it('is not listed by Finish unload, whether or not the database also dated it', async () => {
-      for (const retire of [true, false]) {
-        setList(() => withMissing(retire))
-        const user = userEvent.setup()
-        const { unmount } = render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-        await user.click(await screen.findByText(UNLOAD.label))
-        await user.click(await screen.findByRole('button', { name: 'Finish unload' }))
-        expect(screen.getByText('Everything is back.')).toBeInTheDocument()
-        unmount()
-      }
     })
   })
 })
