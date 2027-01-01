@@ -41,7 +41,6 @@ const SESSION = { user: { id: 'user-1', email: 'sam@example.test' } };
 
 let authChangeHandler: any;
 const wrapper = ({ children }: { children: React.ReactNode }) => <AuthProvider>{children}</AuthProvider>;
-const deferred = <T,>() => { let resolve!: (v: T) => void; let reject!: (e: unknown) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
 const signIn = async () => {
   const hook = renderHook(() => useAuth(), { wrapper });
   await act(async () => { authChangeHandler('SIGNED_IN', SESSION); });
