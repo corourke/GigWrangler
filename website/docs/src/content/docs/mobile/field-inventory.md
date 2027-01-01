@@ -115,8 +115,8 @@ You see the summary, and the line shows, for example, "Any · 4 / 11"; the kit's
 M" count updates too. When some are taken and others are going to maintenance or
 missing, the line adds them, such as "Any · 6 / 10" and "2 missing", or "3
 maintenance". The line is done once what's taken, in maintenance and missing add up to
-what it calls for, as long as at least one piece is taken: maintenance or missing alone
-never checks a line off. The totals at the top, the kit's count and the box's check
+what it calls for. Maintenance alone never checks a line off, because those pieces may
+be in maintenance from another gig, but pieces marked missing here count on their own. The totals at the top, the kit's count and the box's check
 follow the same rule. If there isn't enough at home, it says so, such as "XLR Cable, 50
 ft: 3 short. Scan tagged ones to fill the rest." Checking off the whole kit or box later
 tops the line up to what it calls for; what's already out stays.
