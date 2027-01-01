@@ -12,6 +12,14 @@ Written by the Engineering Lead so a fresh or compacted engineer can carry on. *
 6. GitHub access is `gh api` REST only (no `gh pr`/`gh issue`). Scratch files go in `$TMPDIR`. Never print a token or secret value.
 7. Public text (PR titles and bodies, commits, code comments, test names, issues): nothing exploitable and no description of how a gap could be abused; security findings go to Cameron privately. Use invented data (`example.test` emails, demo gigs).
 
+## Who does what on dev and prod
+
+- **You (an engineer):** code, tests, PR, migration files. You never apply a migration, deploy a function or touch prod. Dev (`qcrzwsazasaojqoqxwnr`) is read-only/test for you.
+- **Coordinator:** applies a migration to dev from a green PR head (and diffs it against what dev has), verifies it, and posts the green head to Forge. Also runs the seed/cleanup SQL on dev for the timing kit and deletes Forge's listed test rows. A migration is never edited once it is on dev; a change is a new file.
+- **Forge:** deploys the `server` edge function to dev, runs the PR's dev smoke list and the timing kit, merges after a pass, and lists the test rows he made.
+- **Cameron:** only Cameron runs `./deploy_prod.sh` (he types "deploy" himself; a relayed message does not count) (gates, backups, migrations, functions, frontend, smoke check) and applies prod migrations. Google Calendar cannot be smoke-tested on dev (no Google connection): mocked tests carry it.
+- How to run the checks: see "How a change goes through" (the five commands). A docs-only PR (`docs/` paths) skips the `ci` and `docs` jobs; a change under `website/docs/` runs the docs job; anything else runs `ci`, and `supabase/` changes also run `edge` and `rls`.
+
 ## Things that are not obvious from the code
 
 **Tests and CI**
