@@ -251,6 +251,23 @@ describe('loadDayOfShowSheet', () => {
     expect(sheet?.crew_others).toEqual(had);
   });
 
+  // #453: a sheet asked for the person's arrival, the crew's arrivals and the other organizations' crew one after another; they do not
+  // depend on each other, so all three are asked for together.
+  it('asks for the arrival, the crew arrivals and the other crew together, not one after another', async () => {
+    setOnline(true);
+    (idbStore.getDayOfShow as any).mockResolvedValue(undefined);
+    const open: Array<() => void> = [];
+    const hold = <T,>(value: T) => new Promise<T>((resolve) => { open.push(() => resolve(value)); });
+    vi.mocked(fetchMyArrival).mockImplementationOnce(() => hold(null));
+    vi.mocked(fetchCrewArrivals).mockImplementationOnce(() => hold([]));
+    vi.mocked(fetchGigCrewRoster).mockImplementationOnce(() => hold([]));
+    const loading = loadDayOfShowSheet('gig-1', vi.fn());
+    await vi.waitFor(() => expect(open.length).toBe(3), { timeout: 500 }); // all three in flight before any answers
+    open.forEach((release) => release());
+    const sheet = await loading;
+    expect(sheet?.gig_id).toBe('gig-1');
+  });
+
   it('offline, returns the saved copy without asking the server', async () => {
     setOnline(false);
     const saved = { gig_id: 'gig-1', saved_at: 1 };
@@ -394,6 +411,20 @@ describe('keepDayOfShowSheet and forgetDayOfShowSheet', () => {
     (idbStore.getAllDayOfShow as any).mockResolvedValue([]);
     (idbStore.getDayOfShow as any).mockResolvedValue(undefined);
     vi.mocked(saveDayOfShowDocument).mockResolvedValue({ saved: true });
+  });
+
+  it('saving a sheet also asks for the arrival, the crew arrivals and the other crew together', async () => {
+    setOnline(true);
+    (idbStore.getDayOfShow as any).mockResolvedValue(undefined);
+    const open: Array<() => void> = [];
+    const hold = <T,>(value: T) => new Promise<T>((resolve) => { open.push(() => resolve(value)); });
+    vi.mocked(fetchMyArrival).mockImplementationOnce(() => hold(null));
+    vi.mocked(fetchCrewArrivals).mockImplementationOnce(() => hold([]));
+    vi.mocked(fetchGigCrewRoster).mockImplementationOnce(() => hold([]));
+    const saving = keepDayOfShowSheet('gig-1');
+    await vi.waitFor(() => expect(open.length).toBe(3), { timeout: 500 });
+    open.forEach((release) => release());
+    await saving;
   });
 
   it("saves the sheet as kept, with its PDFs and images", async () => {
