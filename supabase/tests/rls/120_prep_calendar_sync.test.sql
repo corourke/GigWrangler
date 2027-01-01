@@ -34,7 +34,7 @@ SELECT rls_test.expect('... nor change their own row', rls_test.try(rls_test.u('
 SELECT rls_test.expect('... nor delete it', rls_test.try(rls_test.u('a_admin'), 'DELETE FROM schedule_entry_sync_status'), -1);
 SELECT rls_test.expect('the rows are untouched', (SELECT count(*)::int FROM schedule_entry_sync_status), 2);
 
--- A status outside synced, failed and pending is refused, and so is an event id Google would not accept (base32hex: a-v and 0-9).
+-- A status outside synced, failed and pending is refused, and so is an event id Google would not accept (base32hex: a-v and 0-9; the column allows up to 255 characters).
 SELECT rls_test.expect('a status outside synced, failed and pending is refused', CASE WHEN rls_test.refused(format(
     'INSERT INTO schedule_entry_sync_status (entry_id, gig_id, user_id, google_event_id, sync_status) VALUES (%L, %L, %L, %L, %L)',
     gen_random_uuid(), rls_test.u('gig'), rls_test.u('a_admin'), 'prep00000000000000000000000bad01', 'nonsense')) THEN 1 ELSE 0 END, 1);
