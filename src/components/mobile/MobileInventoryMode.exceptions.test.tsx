@@ -88,7 +88,6 @@ import { packingListService } from '../../services/mobile/packingList.service'
 import { toast } from 'sonner'
 
 const UNLOAD = SCANNING_MODES.find((m) => m.id === 'unload')!
-const PACK_OUT = SCANNING_MODES[0]
 
 const out = (asset_id: string, quantity: number, status = 'On Site', kit_id = 'box') =>
   ({ id: `t-${asset_id}-${status}`, gig_id: 'gig-1', kit_id, asset_id, status, quantity, scanned_at: '2026-10-09T10:00:00.000Z', scanned_by: 'user-1' })
@@ -177,11 +176,11 @@ describe('Unload exceptions', () => {
       await user.click(await screen.findByText("20' XLR"))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Exceptions' }))
-      expect(screen.getByText('Tap a line to report a problem with it.')).toBeInTheDocument()
+      expect(screen.getByText('Tap a line to handle part of it.')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Done' }))
       await user.click(screen.getByText("20' XLR"))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(screen.queryByText('Tap a line to report a problem with it.')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tap a line to handle part of it.')).not.toBeInTheDocument()
     })
 
     it('on Unload, ticking the line still brings all of it back at once', async () => {

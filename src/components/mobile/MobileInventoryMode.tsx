@@ -69,15 +69,17 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     handleAnyToggle,
     exceptionCandidates,
     openException,
-    canReportProblems,
-    problemsMode,
-    setProblemsMode,
+    canUseExceptions,
+    exceptionsMode,
+    setExceptionsMode,
     handleModeSelect,
     handleScan,
   } = screen;
 
-  // Problems with a line (#598): on Unload, in a mode the person turns on from the header.
-  const problemsOn = problemsMode && canReportProblems && selectedMode.resultingStatus === RETURNED_STATUS;
+  // Exceptions (#598): the header button is in every mode. On Unload, turning it on makes a tap on a line open its sheet;
+  // the other modes get their own sheet next.
+  const exceptionsOn = exceptionsMode && canUseExceptions;
+  const problemsOn = exceptionsOn && selectedMode.resultingStatus === RETURNED_STATUS;
 
   // Scans made on this phone: counted while waiting to send; the ones that won't go by themselves are held apart (#623).
   const waitingCount = (packingList?.tracking || []).filter((r: any) => r.pending).length;
@@ -304,16 +306,14 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 <option key={label} value={label} />
               ))}
             </datalist>
-            {selectedMode.resultingStatus === RETURNED_STATUS ? (
+            {canUseExceptions ? (
               <>
                 <div className="mt-2 flex gap-2">
-                  {canReportProblems ? (
-                    <Button variant={problemsOn ? 'default' : 'outline'} className="h-10" aria-pressed={problemsOn} onClick={() => setProblemsMode(!problemsMode)}>
-                      {problemsOn ? 'Done' : 'Problems'}
-                    </Button>
-                  ) : null}
+                  <Button variant={exceptionsOn ? 'default' : 'outline'} className="h-10" aria-pressed={exceptionsOn} onClick={() => setExceptionsMode(!exceptionsMode)}>
+                    {exceptionsOn ? 'Done' : 'Exceptions'}
+                  </Button>
                 </div>
-                {problemsOn ? <p className="mt-1.5 text-xs text-muted-foreground">Tap a line to report a problem with it.</p> : null}
+                {problemsOn ? <p className="mt-1.5 text-xs text-muted-foreground">Tap a line to handle part of it.</p> : null}
               </>
             ) : null}
           </div>
