@@ -31,7 +31,7 @@ Tap **Open day sheet** on a card to open its [day sheet](/mobile/today-sheet/). 
 | **Open crew spots (14 days)** | Places still to fill on your organization's gigs starting in the next 14 days. Someone who declined doesn't fill a place. | Managers, Admins | Each gig as "Sat, Nov 14 · 2 open"; tap one to open its page. |
 | **Access requests** | Requests waiting for a decision: requests to join for Managers, and requests for more access too for Admins. | Managers, Admins | "Decide them on a computer: Team → Access Requests." |
 | **Receipts to review** | Receipts and invoices in the scan queue not yet saved or discarded. | Managers, Admins | The receipts, with "Review them on a computer: Purchases → Scan invoices." See [Capturing receipts on your phone](/mobile/receipt-capture/). |
-| **Payments due or overdue** | Unpaid lines, money in or out, due today or earlier, shown as "2 due today · 1 overdue". | Admins | Each line as **Money in** or **Money out** with its due date, such as "Money in · due Fri, Sep 25"; tap one to open its gig. |
+| **Payments due or overdue** | Unpaid lines, money in or out, due today or earlier, shown as "2 due today · 1 overdue". Payments on cancelled gigs are not counted. | Admins | Each line as **Money in** or **Money out** with its due date, such as "Money in · due Fri, Sep 25"; tap one to open its gig. |
 | **Equipment conflicts this week** | Your organization's gigs in the next 7 days that clash over equipment with another gig. | Managers, Admins | Each gig with "Clashes with …"; tap one to open its page. |
 
 Staff see only **Invites to reply to**. Accepting or declining there sends your reply straight away: you see "Accepted" or "Declined".

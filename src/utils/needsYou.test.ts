@@ -56,6 +56,16 @@ describe('paymentsDue', () => {
     ], today)).toEqual({ due: 2, overdue: 2 });
   });
 
+  it('skips a line on a Cancelled gig, counted or listed, as the other Needs you items do', () => {
+    const on = (status: string | null, due_date: string) => ({ due_date, stage: 'invoiced', gig: { status } })
+    expect(paymentsDue([
+      on('Cancelled', '2026-11-10'),
+      on('Cancelled', '2026-11-01'),
+      on('Booked', '2026-11-10'),
+      on(null, '2026-11-01'),
+    ], '2026-11-10')).toEqual({ due: 1, overdue: 1 })
+  })
+
   it('uses the same unpaid stages as the payment reminders', () => {
     expect([...UNPAID_STAGES]).toEqual(['accepted', 'contract_sent', 'contracted', 'invoiced']);
   });
