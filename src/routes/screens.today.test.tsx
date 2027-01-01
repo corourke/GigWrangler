@@ -176,6 +176,15 @@ describe('/today (day-of-show sheet, §3e)', () => {
     await waitFor(() => expect(saveAhead).toHaveBeenCalledWith({ userId: 'u1', orgId: 'org-1', role: 'Staff' }));
   });
 
+  // #453: the list draws and makes its first requests before the sheets are saved ahead in the background.
+  it("starts saving sheets ahead only after the gig list is on screen", async () => {
+    signInAs('Staff');
+    renderAt('/gigs');
+    await screen.findByText('MobileGigList stub');
+    expect(saveAhead).not.toHaveBeenCalled();
+    await waitFor(() => expect(saveAhead).toHaveBeenCalled());
+  });
+
   it('saves nothing ahead for a Viewer', async () => {
     signInAs('Viewer');
     renderAt('/gigs');
