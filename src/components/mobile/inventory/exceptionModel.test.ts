@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { RETURNED_STATUS, NOT_RETURNED_STATUS } from '../../../config/inventoryWorkflow';
-import { outCandidates, allocate, adjustSplit, planRecords, anySlotNotes, type ExceptionCandidate } from './exceptionModel';
+import {
+  outCandidates, allocate, adjustSplit, planRecords, anySlotNotes, adjustCheckout, checkoutRemain, checkoutSummary, anySlotMaintenance,
+  type ExceptionCandidate, type CheckoutLimits, type CheckoutSplit,
+} from './exceptionModel';
 
 const lot = (id: string, out: number, createdAt = '2026-01-01T00:00:00Z'): ExceptionCandidate => ({ id, label: `lot ${id}`, out, isLot: true, createdAt });
 const unit = (id: string, createdAt = '2026-01-01T00:00:00Z'): ExceptionCandidate => ({ id, label: `unit ${id}`, out: 1, isLot: false, createdAt });
@@ -126,3 +129,66 @@ describe('anySlotNotes: a line already handled says so', () => {
     expect(anySlotNotes(list, { kit_id: 'k', item_id: 'item', item_name: 'XLR', quantity: 11 })).toEqual({ left: 0, maintenance: 0 });
   });
 });
+
+// Exceptions outside Unload: Take + Maintenance + Remain add up to the line's quantity. Take and Maintenance are totals that
+// cannot go below what is already counted / flagged; together they cannot pass what is left at home.
+describe('the checkout split (Take, Maintenance, Remain)', () => {
+  const limits = (o: Partial<CheckoutLimits> = {}): CheckoutLimits => ({ total: 10, floorTake: 0, floorMaintenance: 0, limit: 10, ...o })
+  const split = (take: number, maintenance: number): CheckoutSplit => ({ take, maintenance })
+
+  it('Remain is what is neither taken nor sent to maintenance', () => {
+    expect(checkoutRemain(split(4, 1), 10)).toBe(5)
+  })
+
+  it('Take and Maintenance raise and lower, and the counts always add up to the line', () => {
+    const a = adjustCheckout(split(0, 0), 'take', 4, limits())
+    expect(a).toEqual({ take: 4, maintenance: 0 })
+    const b = adjustCheckout(a, 'maintenance', 1, limits())
+    expect(b).toEqual({ take: 4, maintenance: 1 })
+    expect(checkoutRemain(b, 10)).toBe(5)
+    expect(adjustCheckout(b, 'take', 30, limits())).toEqual({ take: 9, maintenance: 1 }) // never past the line
+    expect(adjustCheckout(b, 'maintenance', -3, limits())).toEqual({ take: 4, maintenance: 0 })
+  })
+
+  it('cannot go below what is already counted or flagged', () => {
+    const l = limits({ floorTake: 4, floorMaintenance: 1 })
+    expect(adjustCheckout(split(4, 1), 'take', 0, l)).toEqual({ take: 4, maintenance: 1 })
+    expect(adjustCheckout(split(4, 1), 'maintenance', 0, l)).toEqual({ take: 4, maintenance: 1 })
+  })
+
+  it('cannot take or flag more than is left at home', () => {
+    const l = limits({ floorTake: 4, limit: 7 }) // 3 more pieces at home
+    expect(adjustCheckout(split(4, 0), 'take', 9, l)).toEqual({ take: 7, maintenance: 0 })
+    expect(adjustCheckout(split(7, 0), 'maintenance', 2, l)).toEqual({ take: 7, maintenance: 0 })
+    expect(adjustCheckout(split(5, 0), 'maintenance', 2, l)).toEqual({ take: 5, maintenance: 2 })
+  })
+
+  it('setting Remain moves Take first, and only down to what is already counted', () => {
+    expect(adjustCheckout(split(0, 0), 'remain', 6, limits())).toEqual({ take: 4, maintenance: 0 })
+    expect(adjustCheckout(split(6, 2), 'remain', 5, limits())).toEqual({ take: 3, maintenance: 2 })
+    expect(adjustCheckout(split(6, 2), 'remain', 9, limits({ floorTake: 2, floorMaintenance: 1 }))).toEqual({ take: 2, maintenance: 1 })
+    // Remain cannot be made smaller than the line less what can still go out
+    expect(adjustCheckout(split(0, 0), 'remain', 0, limits({ limit: 7 }))).toEqual({ take: 7, maintenance: 0 })
+  })
+
+  it('reads as one line', () => {
+    expect(checkoutSummary(split(4, 1), 10)).toBe('4 take · 1 maintenance · 5 remain (10 in all)')
+    expect(checkoutSummary(split(4, 0), 10)).toBe('4 take · 6 remain (10 in all)')
+    expect(checkoutSummary(split(0, 0), 10)).toBe('0 take · 10 remain (10 in all)')
+  })
+})
+
+describe('anySlotMaintenance: what an "any" line already has in maintenance (#660)', () => {
+  const slot = { kit_id: 'k', item_id: 'item', item_name: 'XLR', quantity: 11 }
+  it('counts pieces in Maintenance and pieces flagged for it, and nothing else', () => {
+    const list = { item_records: { item: [
+      { id: 'a', quantity: 4, status: 'Active' },
+      { id: 'b', quantity: 1, status: 'Maintenance' },
+      { id: 'c', quantity: 5, status: 'Active', maintenance_pending: true, maintenance_pending_quantity: 2 },
+      { id: 'd', quantity: 3, status: 'Active', maintenance_pending: true, maintenance_pending_quantity: null },
+    ] } }
+    expect(anySlotMaintenance(list, slot)).toBe(1 + 2 + 3)
+    expect(anySlotMaintenance({ item_records: { item: [{ id: 'a', quantity: 4, status: 'Active' }] } }, slot)).toBe(0)
+    expect(anySlotMaintenance(null, slot)).toBe(0)
+  })
+})

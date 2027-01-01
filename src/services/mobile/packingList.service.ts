@@ -160,6 +160,23 @@ export const packingListService = {
       assetMap = new Map((assets || []).map((a: any) => [a.id, withItemFields(a)]));
     }
 
+    // Pieces split off a listed lot into Maintenance are their own records, so the line would forget them: count them per lot.
+    const maintenanceSplit: Record<string, number> = {};
+    const listedLotIds = [...assetMap.values()].filter((a: any) => recordKind(a) === 'lot').map((a: any) => a.id as string);
+    if (listedLotIds.length > 0) {
+      const { data: pieces, error: piecesError } = await supabase
+        .from('assets')
+        .select('maintenance_from, quantity')
+        .eq('status', 'Maintenance')
+        .in('maintenance_from', listedLotIds);
+      if (piecesError) throw piecesError;
+      for (const piece of (pieces || []) as any[]) {
+        if (piece.maintenance_from && listedLotIds.includes(piece.maintenance_from)) {
+          maintenanceSplit[piece.maintenance_from] = (maintenanceSplit[piece.maintenance_from] ?? 0) + Math.max(1, Number(piece.quantity ?? 1) || 1);
+        }
+      }
+    }
+
     const assetsByKit = new Map<string, any[]>();
     for (const row of (flattenedRows || []) as any[]) {
       const list = assetsByKit.get(row.kit_id) ?? [];
@@ -218,7 +235,7 @@ export const packingListService = {
     if (itemIds.length > 0) {
       const { data: items, error: itemsError } = await supabase
         .from('equipment_items')
-        .select('id, manufacturer_model, records:assets(id, tag_number, serial_number, quantity, status, retired_on, created_at)')
+        .select('id, manufacturer_model, records:assets(id, tag_number, serial_number, quantity, status, retired_on, created_at, maintenance_pending, maintenance_pending_quantity, maintenance_pending_gig_id)')
         .in('id', itemIds);
       if (itemsError) throw itemsError;
       owned = ((items || []) as any[]).flatMap((i) => (i.records ?? []).filter((r: any) => !isRetired(r)).map((r: any) => ({ ...r, item_id: i.id })));
@@ -387,6 +404,7 @@ export const packingListService = {
       item_records: itemRecords,
       elsewhere,
       lot_places: lotPlaces,
+      maintenance_split: maintenanceSplit,
       last_records: lastRecords,
       extra_assets: extraAssets,
       tracking: mergedTracking,

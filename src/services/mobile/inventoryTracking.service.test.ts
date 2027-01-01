@@ -901,6 +901,38 @@ describe('inventoryTrackingService', () => {
       expect(assetIn(saved(), 'lot-1')).toMatchObject({ status: 'Active', quantity: 7, maintenance_pending: false })
     })
 
+    // Forge's dev test of #660: an "any" line's lots are only in item_records, so the cached list was never patched for them.
+    describe("a lot on an 'any' line (only in item_records)", () => {
+      const anyList = (records: any[]) => ({ gig_id: 'gig-1', kits: [], tracking: [], item_records: { 'item-x': records } })
+      const lotA = { id: 'lot-a', quantity: 5, at_home: 5, at_gig: 0, status: 'Active' }
+
+      it('pieces home split off: the cached lot is smaller with fewer at home, and the piece is listed in Maintenance', async () => {
+        vi.mocked(idbStore.getPackingList).mockResolvedValue(anyList([{ ...lotA }]))
+        await inventoryTrackingService.sendToMaintenance({ gigId: 'gig-1', assetId: 'lot-a', quantity: 1 })
+        const records = saved().item_records['item-x']
+        expect(records.find((r: any) => r.id === 'lot-a')).toMatchObject({ quantity: 4, at_home: 4, maintenance_pending: false })
+        const inMaintenance = records.filter((r: any) => r.status === 'Maintenance')
+        expect(inMaintenance.reduce((n: number, r: any) => n + r.quantity, 0)).toBe(1)
+        expect(inMaintenance.every((r: any) => r.at_home === 0)).toBe(true) // not offered for a Take
+      })
+
+      it('a lot with pieces out here is flagged pending in item_records', async () => {
+        const out = { gig_id: 'gig-1', kit_id: 'kit-1', asset_id: 'lot-a', status: 'Checked Out', quantity: 3, scanned_at: '2026-10-22T10:00:00.000Z', scanned_by: 'u' }
+        vi.mocked(idbStore.getPackingList).mockResolvedValue({ ...anyList([{ ...lotA, at_home: 2, at_gig: 0 }]), tracking: [out] })
+        await inventoryTrackingService.sendToMaintenance({ gigId: 'gig-1', assetId: 'lot-a', quantity: 1 })
+        expect(saved().item_records['item-x'].find((r: any) => r.id === 'lot-a')).toMatchObject({ maintenance_pending: true, maintenance_pending_quantity: 1 })
+      })
+    })
+
+    it('a lot line\'s split-off piece is remembered for the line: maintenance_split grows by what was sent', async () => {
+      vi.mocked(idbStore.getPackingList).mockResolvedValue(cached())
+      await inventoryTrackingService.sendToMaintenance({ gigId: 'gig-1', assetId: 'lot-1', quantity: 3 })
+      expect(saved().maintenance_split).toEqual({ 'lot-1': 3 })
+      vi.mocked(idbStore.getPackingList).mockResolvedValue(saved())
+      await inventoryTrackingService.sendToMaintenance({ gigId: 'gig-1', assetId: 'lot-1', quantity: 2 })
+      expect(saved().maintenance_split).toEqual({ 'lot-1': 5 })
+    })
+
     it('returnFromMaintenance queues MAINTENANCE_RETURN and restores the cached record', async () => {
       vi.mocked(idbStore.getPackingList).mockResolvedValue(cached())
       await inventoryTrackingService.sendToMaintenance({ gigId: 'gig-1', assetId: 'u-1', quantity: 1 })

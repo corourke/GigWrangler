@@ -239,20 +239,35 @@ const getAnySlotTargets = (packingList: any, kitId: string): CascadeTarget[] =>
       .map((r) => ({ kit_id: slot.kit_id, asset_id: r.id, quantity: 0 })));
 
 /**
+ * An "any" line's lots that are available, with the pieces of each still at home: as of the fetch, less what this gig took or put
+ * back since. A lot in Maintenance or Inactive isn't listed (#186, Cameron 10-22); one only flagged to maintenance still is: it
+ * stays available until it comes home. Tagged units are never picked.
+ */
+const lotsAtHome = (packingList: any, slot: AnySlot, gigId: string): { id: string; created_at?: string | null; at_home: number }[] => {
+  const tracking: TrackingRecord[] = packingList?.tracking || [];
+  const records: any[] = packingList?.item_records?.[slot.item_id] || [];
+  const hereRows = tracking.filter((t) => t.gig_id === gigId) as TrackingRow[];
+  return records.filter((r) => recordKind(r) === 'lot' && isAvailable(r)).map((r) => {
+    const hereNow = placementOf(hereRows, r).find((p) => p.gig_id === gigId)?.quantity ?? 0;
+    return { id: r.id, created_at: r.created_at, at_home: Math.max(0, Number(r.at_home ?? 0) + Number(r.at_gig ?? 0) - hereNow) };
+  });
+};
+
+/**
  * The rows that fill an "any" line in `status` (#185), each saying the record's new count under
  * the line's kit. First whatever the kit already holds of the item in an earlier status moves
  * on at the same count; then, except on Unload or when leaving pieces at the gig, lots at home
  * make up the rest, most at home first (pickLots). Tagged units are never picked: they're
  * scanned one by one.
  */
-const getAnySlotFills = (packingList: any, slot: AnySlot, status: string, gigId: string) => {
+const planAnyFills = (packingList: any, slot: AnySlot, status: string, gigId: string) => {
   const tracking: TrackingRecord[] = packingList?.tracking || [];
   const records: any[] = packingList?.item_records?.[slot.item_id] || [];
   const latestOf = (r: any) => getLatestTrackingRecord(tracking, slot.kit_id, r.id);
   const countOf = (row: TrackingRecord) => Math.max(1, Number(row.quantity ?? 1) || 1);
 
   let need = slot.quantity - getAnySlotFilled(packingList, slot, status);
-  if (need <= 0) return { fills: [] as { asset_id: string; quantity: number }[], short: 0 };
+  if (need <= 0) return { fills: [] as { asset_id: string; quantity: number }[], short: 0, fromHome: [] as { asset_id: string; quantity: number }[] };
 
   const next = new Map<string, number>();
   for (const r of records) {
@@ -263,16 +278,11 @@ const getAnySlotFills = (packingList: any, slot: AnySlot, status: string, gigId:
   }
 
   let short = Math.max(0, need);
+  let fromHome: { asset_id: string; quantity: number }[] = [];
   if (need > 0 && status !== RETURNED_STATUS && status !== NOT_RETURNED_STATUS) {
-    // at_home is as of the fetch; what this gig took or put back since moves it.
-    const hereRows = tracking.filter((t) => t.gig_id === gigId) as TrackingRow[];
-    // A lot in Maintenance or Inactive isn't picked (#186, Cameron 10-22); one only flagged to
-    // maintenance still is: it stays available until it comes home.
-    const lots = records.filter((r) => recordKind(r) === 'lot' && isAvailable(r)).map((r) => {
-      const hereNow = placementOf(hereRows, r).find((p) => p.gig_id === gigId)?.quantity ?? 0;
-      return { id: r.id, created_at: r.created_at, at_home: Math.max(0, Number(r.at_home ?? 0) + Number(r.at_gig ?? 0) - hereNow) };
-    });
+    const lots = lotsAtHome(packingList, slot, gigId);
     const picked = pickLots(lots, need);
+    fromHome = picked.picks.map((p) => ({ asset_id: p.asset_id, quantity: p.quantity }));
     for (const p of picked.picks) {
       const latest = latestOf({ id: p.asset_id });
       const base = next.get(p.asset_id) ?? (latest?.status === status ? countOf(latest) : 0);
@@ -281,7 +291,13 @@ const getAnySlotFills = (packingList: any, slot: AnySlot, status: string, gigId:
     short = picked.short;
   }
 
-  return { fills: [...next.entries()].map(([asset_id, quantity]) => ({ asset_id, quantity })), short };
+  return { fills: [...next.entries()].map(([asset_id, quantity]) => ({ asset_id, quantity })), short, fromHome };
+};
+
+/** The rows that fill an "any" line in `status`, and how many pieces are still short. */
+const getAnySlotFills = (packingList: any, slot: AnySlot, status: string, gigId: string) => {
+  const { fills, short } = planAnyFills(packingList, slot, status, gigId);
+  return { fills, short };
 };
 
 const rootsOf = (packingList: any): string[] =>
@@ -552,7 +568,32 @@ const cachedRecord = (packingList: any, assetId: string): any => {
       if ((a.asset_id || a.asset?.id) === assetId && a.asset) return a.asset;
     }
   }
+  // A lot that is only on an "any" line is listed with its item's records.
+  for (const records of Object.values((packingList?.item_records || {}) as Record<string, any[]>)) {
+    const found = records.find((r) => r.id === assetId);
+    if (found) return found;
+  }
   return null;
+};
+
+/**
+ * A piece split off a lot at home goes into Maintenance at once: the line keeps count of it (`maintenance_split`, as the fetch
+ * does) and an "any" line lists it with its item's records, as the next fetch will.
+ */
+const withSplitPiece = (packingList: any, assetId: string, quantity: number) => {
+  if (!packingList) return packingList;
+  const split = packingList.maintenance_split ?? {};
+  const next = { ...packingList, maintenance_split: { ...split, [assetId]: (split[assetId] ?? 0) + quantity } };
+  if (!packingList.item_records) return next;
+  return {
+    ...next,
+    item_records: Object.fromEntries(Object.entries(packingList.item_records as Record<string, any[]>).map(([item, records]) => [
+      item,
+      records.some((r) => r.id === assetId)
+        ? [...records, { id: `split:${assetId}:${records.length}`, item_id: item, quantity, status: 'Maintenance', at_home: 0, at_gig: 0, maintenance_pending: false, created_at: new Date().toISOString() }]
+        : records,
+    ])),
+  };
 };
 
 /** Pieces of the record at this gig now, from this gig's rows. */
@@ -599,6 +640,8 @@ export const inventoryTrackingService = {
   getAnySlots,
   getAnySlotFilled,
   getAnySlotFills,
+  planAnyFills,
+  lotsAtHome,
   lotHomeNow,
   piecesAtGigNow: (packingList: any, assetId: string, gigId: string) => {
     const record = cachedRecord(packingList, assetId);
@@ -846,7 +889,8 @@ export const inventoryTrackingService = {
         maintenance_location: location ?? a.maintenance_location ?? null,
         maintenance_expected_back: expectedBack ?? a.maintenance_expected_back ?? null,
       });
-      const patch = record.maintenance_pending || isOutForMaintenance(packingList, record, gigId)
+      const flagOnly = record.maintenance_pending || isOutForMaintenance(packingList, record, gigId);
+      const patch = flagOnly
         ? (a: any) => {
           // Flagged; more of a flagged lot adds to the flag, up to the whole lot (null).
           const flagged = a.maintenance_pending ? Number(a.maintenance_pending_quantity ?? size) : 0;
@@ -856,9 +900,14 @@ export const inventoryTrackingService = {
         }
         : quantity < size
           // Part of a lot at home splits off into its own record (not on this list); the lot is smaller.
-          ? () => ({ quantity: size - quantity, maintenance_pending: false })
+          ? (a: any) => ({
+            quantity: size - quantity, maintenance_pending: false,
+            ...(a.at_home !== undefined ? { at_home: Math.max(0, Number(a.at_home) - quantity) } : {}),
+          })
           : (a: any) => ({ ...details(a), status: 'Maintenance', status_before_maintenance: a.status ?? 'Active', maintenance_pending: false });
-      await idbStore.putPackingList(gigId, patchRecord(packingList, assetId, patch));
+      const patched = patchRecord(packingList, assetId, patch);
+      const splitOff = !flagOnly && quantity < size;
+      await idbStore.putPackingList(gigId, splitOff ? withSplitPiece(patched, assetId, quantity) : patched);
     }
     await offlineSyncService.queueTrackingUpdate({
       asset_id: assetId, quantity, notes, location, expected_back: expectedBack, gig_id: gigId,

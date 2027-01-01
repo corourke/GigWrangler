@@ -100,6 +100,30 @@ describe('packingListService.fetchGigPackingList', () => {
     expect(rackEntry?.kit.assets[0].asset_id).toBe('mic-1');
   });
 
+  // Forge's dev test of #660: a lot line forgot the pieces it had sent to maintenance, because they are another record.
+  it('carries, for each listed lot, the pieces split off it that are in Maintenance', async () => {
+    const tableResponses: Record<string, any> = {
+      gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: 'RACK-1', is_container: false } }], error: null },
+      kits: { data: [], error: null },
+      kit_flattened_cache: { data: [{ kit_id: 'rack', asset_id: 'lot-1', total_quantity: 6 }], error: null },
+      assets: {
+        data: [
+          { id: 'lot-1', manufacturer_model: 'XLR Cable', quantity: 5 },
+          { id: 'piece-1', manufacturer_model: 'XLR Cable', quantity: 1, status: 'Maintenance', maintenance_from: 'lot-1' },
+          { id: 'other', manufacturer_model: 'Other', quantity: 2, status: 'Maintenance', maintenance_from: 'not-listed' },
+        ],
+        error: null,
+      },
+      inventory_tracking: { data: [], error: null },
+      gigs: { data: { title: 'Test Gig' }, error: null },
+    };
+    const { createClient } = await import('../../utils/supabase/client');
+    vi.mocked(createClient).mockReturnValue(createSupabaseMock(tableResponses, { data: [], error: null }) as any);
+    const { packingListService } = await import('./packingList.service');
+    const result = await packingListService.fetchGigPackingList('gig-1');
+    expect(result.maintenance_split).toEqual({ 'lot-1': 1 });
+  });
+
   it('returns hierarchy edges and per-kit direct (non-flattened) assets, for rendering a true nested tree', async () => {
     // "Rack" (not a container) directly contains both "Mic Case" (a nested
     // sub-kit) and its own direct asset "Cable Snake" — the tree view needs

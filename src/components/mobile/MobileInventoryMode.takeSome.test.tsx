@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test/renderWithQuery'
 import userEvent from '@testing-library/user-event'
 import MobileInventoryMode from './MobileInventoryMode'
@@ -85,22 +85,27 @@ vi.mock('sonner', () => ({
 import { idbStore } from '../../utils/idb/store'
 import { offlineSyncService } from '../../services/mobile/offlineSync.service'
 import { packingListService } from '../../services/mobile/packingList.service'
+import { inventoryTrackingService } from '../../services/mobile/inventoryTracking.service'
 import { SCANNING_MODES } from '../../config/inventoryWorkflow'
 
 const PACK_OUT = SCANNING_MODES[0]
 const UNLOAD = SCANNING_MODES.find((m) => m.id === 'unload')!
 // A container with one "any" line of 11 drawn from three lots of 4, so a partial take-out has lots to come from.
-const records: Record<string, any[]> = {
-  'item-xlr20': [1, 2, 3].map((n) => ({ id: `lot-${n}`, quantity: 4, at_home: 4, at_gig: 0, created_at: `2026-01-0${n}T00:00:00Z` })),
-}
+const defaultRecords = () => ({
+  'item-xlr20': [1, 2, 3].map((n) => ({ id: `lot-${n}`, quantity: 4, at_home: 4, at_gig: 0, status: 'Active', created_at: `2026-01-0${n}T00:00:00Z` })),
+})
+let records: Record<string, any[]> = defaultRecords()
 let tracking: any[] = []
+let lotLines: any[] = []
+let maintenanceSplit: Record<string, number> = {}
 const list = () => ({
   gig_id: 'gig-1', gig_title: 'Show Day', top_level_kit_ids: ['box'], hierarchy_edges: [],
   kits: [
-    { kit_id: 'box', kit: { id: 'box', name: 'Cable Box', is_container: true, tag_number: 'BOX-1', assets: [],
+    { kit_id: 'box', kit: { id: 'box', name: 'Cable Box', is_container: true, tag_number: 'BOX-1', assets: lotLines,
       any_lines: [{ item_id: 'item-xlr20', item_name: "20' XLR", quantity: 11 }] } },
   ],
   item_records: records,
+  maintenance_split: maintenanceSplit,
   tracking,
 })
 const queued = () => vi.mocked(offlineSyncService.queueTrackingUpdate).mock.calls.map((c) => c[0] as any)
@@ -111,6 +116,9 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
   beforeEach(() => {
     vi.clearAllMocks()
     tracking = []
+    lotLines = []
+    maintenanceSplit = {}
+    records = defaultRecords()
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
     vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: 'Show Day' }])
     vi.mocked(idbStore.getPackingList).mockImplementation(async () => list())
@@ -151,39 +159,180 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     expect(screen.queryByRole('button', { name: "Check 20' XLR" })).not.toBeInTheDocument()
   })
 
-  it('a tap on the line asks how many; 4 writes 4 pieces from the oldest lot and NOT the box', async () => {
+  const sheet = async () => screen.findByRole('dialog', { name: "Exceptions: 20' XLR" })
+  const setCount = async (user: ReturnType<typeof userEvent.setup>, field: string, n: number) => {
+    const input = screen.getByRole('spinbutton', { name: field })
+    await user.clear(input)
+    await user.type(input, String(n))
+  }
+
+  it('a tap on the line opens the Exceptions sheet: Take, Maintenance and Remain add up to the line', async () => {
     const user = userEvent.setup()
     await openLine(user)
     await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
-    const how = await screen.findByRole('spinbutton', { name: 'How many' })
-    await user.clear(how)
-    await user.type(how, '4')
-    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    const dialog = await sheet()
+    expect(within(dialog).getByText('Line calls for 11; 0 already counted')).toBeInTheDocument()
+    expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(0)
+    expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(0)
+    expect(within(dialog).getByRole('spinbutton', { name: 'Remain' })).toHaveValue(11)
+    expect(within(dialog).getByText('stays in the warehouse')).toBeInTheDocument() // Pack-Out
+    await setCount(user, 'Take', 4)
+    expect(within(dialog).getByRole('spinbutton', { name: 'Remain' })).toHaveValue(7)
+    expect(within(dialog).getByRole('status')).toHaveTextContent('4 take · 7 remain (11 in all)')
+  })
+
+  it('Apply with Take 4 writes 4 pieces from the oldest lot and NOT the box; Cancel writes nothing', async () => {
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
+    await sheet()
+    await setCount(user, 'Take', 4)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(queued()).toHaveLength(0)
+    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
+    await sheet()
+    await setCount(user, 'Take', 4)
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
     await waitFor(() => expect(written().length).toBeGreaterThan(0))
     expect(written().reduce((n, r) => n + r.quantity, 0)).toBe(4)
     expect(written().map((r) => r.asset_id)).toEqual(['lot-1'])
     expect(queued().filter((r) => !r.asset_id)).toHaveLength(0) // the box's own record is untouched
     expect(new Set(queued().map((r) => r.client_id)).size).toBe(queued().length)
+    expect(inventoryTrackingService.sendToMaintenance).not.toHaveBeenCalled()
   })
 
-  it('a second take-out sets the total: it starts at what is out, cannot go lower, and writes only the difference', async () => {
+  it('Maintenance 1 sends one piece to maintenance from a lot, beside the Take', async () => {
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
+    const dialog = await sheet()
+    await setCount(user, 'Take', 4)
+    await setCount(user, 'Maintenance', 1)
+    expect(within(dialog).getByRole('status')).toHaveTextContent('4 take · 1 maintenance · 6 remain (11 in all)')
+    expect(within(dialog).getByLabelText('Maintenance location')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledTimes(1))
+    expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledWith(expect.objectContaining({ gigId: 'gig-1', quantity: 1 }))
+    expect(written().reduce((n, r) => n + r.quantity, 0)).toBe(4)
+    // the flagged piece comes from what was left at home after the take, so it is not one of the 4 taken
+    const flagged = vi.mocked(inventoryTrackingService.sendToMaintenance).mock.calls[0][0].assetId
+    expect(['lot-2', 'lot-3', 'lot-1']).toContain(flagged)
+  })
+
+  it('a second time it starts at what is out, cannot go lower, and writes only the difference', async () => {
     tracking = [out('lot-1', 4)]
     const user = userEvent.setup()
     await openLine(user)
     await user.click(await screen.findByRole('button', { name: /20' XLR/ }))
-    const how = await screen.findByRole('spinbutton', { name: 'How many' })
-    expect(how).toHaveValue(4)
-    await user.click(screen.getByRole('button', { name: 'One fewer' }))
-    expect(how).toHaveValue(4)
-    await user.click(screen.getByRole('button', { name: 'One more' }))
-    await user.click(screen.getByRole('button', { name: 'One more' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    const dialog = await sheet()
+    expect(within(dialog).getByText('Line calls for 11; 4 already counted')).toBeInTheDocument()
+    expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(4)
+    await user.click(within(dialog).getByRole('button', { name: 'One fewer Take' }))
+    expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(4)
+    await user.click(within(dialog).getByRole('button', { name: 'One more Take' }))
+    await user.click(within(dialog).getByRole('button', { name: 'One more Take' }))
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
     await waitFor(() => expect(written().length).toBeGreaterThan(0))
     // 6 in all: lot-1's 4 stay, 2 more from a lot; no lot holds more than its 4
     const byLot: Record<string, number> = { 'lot-1': 4 }
     for (const r of written()) byLot[r.asset_id] = r.quantity
     expect(Object.values(byLot).reduce((n, q) => n + q, 0)).toBe(6)
     expect(Math.max(...Object.values(byLot))).toBeLessThanOrEqual(4)
+  })
+
+  it('a lot line inside the box opens the same sheet: Take writes that lot, Maintenance flags pieces of it', async () => {
+    lotLines = [{ asset_id: 'lot-x', quantity: 10, asset: { id: 'lot-x', manufacturer_model: 'Gaff Tape', quantity: 12, status: 'Active' } }]
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: 'Check Gaff Tape' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Exceptions: Gaff Tape' })
+    expect(within(dialog).getByText('Line calls for 10; 0 already counted')).toBeInTheDocument()
+    await setCount(user, 'Take', 4)
+    await setCount(user, 'Maintenance', 2)
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(written().length).toBeGreaterThan(0))
+    expect(written().map((r) => [r.asset_id, r.kit_id, r.quantity])).toEqual([['lot-x', 'box', 4]])
+    expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledWith(expect.objectContaining({ gigId: 'gig-1', assetId: 'lot-x', quantity: 2 }))
+  })
+
+  it('remembers what is in maintenance: the sheet opens with it, it cannot go lower, and Take cannot pass what is left at home', async () => {
+    // lot 1 lost a piece to maintenance (4 left at home) and that piece is its own record in Maintenance
+    records['item-xlr20'] = [
+      { id: 'lot-1', quantity: 4, at_home: 4, at_gig: 0, status: 'Active', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'lot-2', quantity: 5, at_home: 5, at_gig: 0, status: 'Active', created_at: '2026-01-02T00:00:00Z' },
+      { id: 'split-1', quantity: 1, at_home: 0, at_gig: 0, status: 'Maintenance', created_at: '2026-01-03T00:00:00Z' },
+    ]
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
+    const dialog = await sheet()
+    expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(1)
+    await user.click(within(dialog).getByRole('button', { name: 'One fewer Maintenance' }))
+    expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(1)
+    await setCount(user, 'Take', 30)
+    await user.tab() // leaving the box shows the number it settled on
+    expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(9) // 4 + 5 at home
+    expect(within(dialog).getByRole('status')).toHaveTextContent('9 take · 1 maintenance · 1 remain (11 in all)')
+  })
+
+  it('a lot line remembers the piece it sent to maintenance: opens with it, cannot lower it, and Take stays within what is home', async () => {
+    // a line calling for 6 from a lot that is down to 5 because one piece was split off into maintenance
+    lotLines = [{ asset_id: 'lot-x', quantity: 6, asset: { id: 'lot-x', manufacturer_model: 'Gaff Tape', quantity: 5, status: 'Active' } }]
+    maintenanceSplit = { 'lot-x': 1 }
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: 'Check Gaff Tape' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Exceptions: Gaff Tape' })
+    expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(1)
+    await user.click(within(dialog).getByRole('button', { name: 'One fewer Maintenance' }))
+    expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(1)
+    await setCount(user, 'Take', 30)
+    await user.tab()
+    expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(5) // the 5 left in the lot
+    expect(within(dialog).getByRole('status')).toHaveTextContent('5 take · 1 maintenance · 0 remain (6 in all)')
+  })
+
+  it('a very long name with no spaces still wraps in the title (320px)', async () => {
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
+    const dialog = await sheet()
+    expect(within(dialog).getByText("Exceptions: 20' XLR").className).toMatch(/overflow-wrap:anywhere/)
+  })
+
+  it('sends the maintenance piece first, from a lot with nothing out here, then writes the Take', async () => {
+    tracking = [out('lot-1', 4)]
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: /20' XLR/ }))
+    await sheet()
+    await setCount(user, 'Take', 6)
+    await setCount(user, 'Maintenance', 1)
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledTimes(1))
+    const call = vi.mocked(inventoryTrackingService.sendToMaintenance).mock.calls[0][0]
+    expect(['lot-2', 'lot-3']).toContain(call.assetId) // lot 1 has 4 out here: a flag there would only wait
+    await waitFor(() => expect(written().length).toBeGreaterThan(0))
+    expect(vi.mocked(inventoryTrackingService.sendToMaintenance).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(offlineSyncService.queueTrackingUpdate).mock.invocationCallOrder[0])
+  })
+
+  it('the title leaves room for the close button and wraps a long name (320px)', async () => {
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
+    const dialog = await sheet()
+    const title = within(dialog).getByText("Exceptions: 20' XLR")
+    expect(title.className).toMatch(/pr-8/)
+    expect(title.className).toMatch(/break-words/)
+  })
+
+  it('Apply is off until something changes', async () => {
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
+    await sheet()
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
   })
 
   it('then ticking the whole box tops the line up to 11 (the 4 already out stay) and writes the box once, no lot twice or over its size', async () => {

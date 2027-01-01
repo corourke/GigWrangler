@@ -69,7 +69,8 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     handleAnyToggle,
     exceptionCandidates,
     openException,
-    openAnyCounter,
+    openAnyExceptions,
+    openLotExceptions,
     canUseExceptions,
     exceptionsMode,
     setExceptionsMode,
@@ -523,9 +524,11 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                               <button
                                 aria-label={`${isAssetChecked ? 'Uncheck' : 'Check'} ${assetName}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                                onClick={() => (isLotLine && !isAssetChecked
-                                  ? guardPack(trackKitId, assetId, async () => openCounter(trackKitId, assetId, assetName, line))
-                                  : handleManualToggle(trackKitId, assetId))}
+                                onClick={() => (takeSomeOn && isLotLine && !isAssetChecked
+                                  ? openLotExceptions(trackKitId, asset, assetId, assetName, line)
+                                  : isLotLine && !isAssetChecked
+                                    ? guardPack(trackKitId, assetId, async () => openCounter(trackKitId, assetId, assetName, line))
+                                    : handleManualToggle(trackKitId, assetId))}
                               >
                                 <div className={cn(isAssetChecked ? 'text-emerald-500' : 'text-muted-foreground')}>
                                   {isAssetChecked ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
@@ -624,7 +627,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                               <button
                                 aria-label={`${isFull ? 'Uncheck' : 'Check'} ${slot.item_name}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                                onClick={() => (takeSomeOn && !isFull ? openAnyCounter(slot) : void handleAnyToggle(slot))}
+                                onClick={() => (takeSomeOn && !isFull ? openAnyExceptions(slot) : void handleAnyToggle(slot))}
                               >
                                 <div className={cn(isFull ? 'text-emerald-500' : 'text-muted-foreground')}>
                                   {isFull ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}

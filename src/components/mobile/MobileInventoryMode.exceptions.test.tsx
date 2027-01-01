@@ -176,6 +176,17 @@ describe('Unload exceptions', () => {
       expect(screen.queryByRole('button', { name: 'Exceptions' })).not.toBeInTheDocument()
     })
 
+    it('the Unload sheet title leaves room for the close button and wraps a long name (320px)', async () => {
+      const user = userEvent.setup()
+      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+      await user.click(await screen.findByText(UNLOAD.label))
+      const dialog = await openExceptions(user)
+      const title = within(dialog).getByText("Exceptions: 20' XLR")
+      expect(title.className).toMatch(/pr-8/)
+      expect(title.className).toMatch(/break-words/)
+      expect(title.className).toMatch(/overflow-wrap:anywhere/) // a long word with no spaces too
+    })
+
     it('Exceptions turns on a mode where tapping a row opens its sheet; Done leaves it', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
