@@ -1,6 +1,6 @@
 # Decisions and standing rules
 
-**The durable memory of the project.** What Cameron has decided, in his words where it matters, and the rules every agent follows. It exists so a session can be replaced or compacted without losing what he asked for. **Read this and [WORK_PLAN.md](../WORK_PLAN.md) before starting work; when Cameron decides something, add it here the same day.** Older history: [WORK_LOG.md](../WORK_LOG.md) ("Settled decisions and closed threads"). Specs: [docs/specs/](./specs/). Engineering rules and traps: [development/ENGINEERING_NOTES.md](./development/ENGINEERING_NOTES.md).
+**The durable memory of the project.** What Cameron has decided, in his words where it matters, and the rules every agent follows. It exists so a session can be replaced or compacted without losing what he asked for. **Read this and [WORK_PLAN.md](../WORK_PLAN.md) before starting work; when Cameron decides something, add it here the same day.** Older history: [WORK_LOG.md](../WORK_LOG.md) ("Settled decisions and closed threads"). Specs: [docs/specs/](./specs/).
 
 **Public repo: no tax-return figures, prod amounts, client or gig names, payment details, real email addresses or personal information in anything committed; demo data only.**
 
@@ -16,6 +16,7 @@
 - Docs merge with code: the Docs Lead's commit is on the PR branch before it is called green.
 - A head is posted to Forge only when CI is green on that final head.
 - Only start persistent sessions on Cameron's command.
+- **Engineering rules and traps** (how a change goes through, what is not obvious from the code, who does what on dev and prod): [development/ENGINEERING_NOTES.md](./development/ENGINEERING_NOTES.md).
 
 ## Cameron's product decisions (newest first)
 
