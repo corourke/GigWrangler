@@ -444,10 +444,43 @@ export function useInventoryScreen(gigId: string | null) {
     setCounter({ kitId, assetId, name, line, start, count: start });
   }, [packingList, selectedMode]);
 
+  // An "any" line taken out only in part (Exceptions, any mode but Unload): a counter that sets the total out so far. It starts at what is
+  // already out (or the whole line), cannot go below what is out, and writes only the difference, from the oldest lot first.
+  const openAnyCounter = useCallback((slot: AnySlot) => {
+    const filled = packingList ? Math.min(slot.quantity, inventoryTrackingService.getAnySlotFilled(packingList, slot, selectedMode.resultingStatus)) : 0;
+    const start = filled > 0 ? filled : slot.quantity;
+    setCounter({ kitId: slot.kit_id, assetId: '', name: slot.item_name, line: slot.quantity, start, count: start, anySlot: slot, min: filled, max: slot.quantity });
+  }, [packingList, selectedMode]);
+
+  const confirmAnyCounter = useCallback(async (slot: AnySlot, count: number) => {
+    if (!gigId || !packingList || !selectedOrganization || !user) return;
+    const status = selectedMode.resultingStatus;
+    const { fills, short } = inventoryTrackingService.getAnySlotFills(packingList, { ...slot, quantity: count }, status, gigId);
+    for (const fill of fills) {
+      await inventoryTrackingService.submitScan({
+        gigId,
+        kitId: slot.kit_id,
+        assetId: fill.asset_id,
+        quantity: fill.quantity,
+        status,
+        organizationId: selectedOrganization.id,
+        scannedBy: user.id,
+        location: locationInput || null,
+      });
+    }
+    await refreshPackingList(gigId);
+    if (short > 0) toast.warning(`${slot.item_name}: ${short} short. Scan tagged ones to fill the rest.`);
+    else toast.success(count < slot.quantity ? `${slot.item_name}: ${count} of ${slot.quantity}` : 'Item checked');
+  }, [gigId, locationInput, packingList, refreshPackingList, selectedMode, selectedOrganization, user]);
+
   const confirmCounter = useCallback(async () => {
     if (!counter) return;
     const { kitId, assetId, name, start, count } = counter;
     setCounter(null);
+    if (counter.anySlot) {
+      if (count > (counter.min ?? 0)) await confirmAnyCounter(counter.anySlot, Math.min(count, counter.max ?? count));
+      return;
+    }
     if (selectedMode.resultingStatus === RETURNED_STATUS && count < start) {
       setShortReturn({ kitId, assetId, name, stillOut: start - count });
       return;
@@ -455,7 +488,7 @@ export function useInventoryScreen(gigId: string | null) {
     if (count <= 0) return;
     await scanLot(kitId, assetId, count, selectedMode.resultingStatus);
     toast.success(count < counter.line ? `${name}: ${count} of ${counter.line}` : 'Item checked');
-  }, [counter, scanLot, selectedMode]);
+  }, [confirmAnyCounter, counter, scanLot, selectedMode]);
 
   // Leave at the gig: one Not Returned row with what's still out; the rest are home.
   const leaveAtGig = useCallback(async () => {
@@ -972,6 +1005,7 @@ export function useInventoryScreen(gigId: string | null) {
     handleKitToggle,
     scanLot,
     openCounter,
+    openAnyCounter,
     confirmCounter,
     leaveAtGig,
     markMissing,
