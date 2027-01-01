@@ -218,7 +218,7 @@ export const packingListService = {
     if (itemIds.length > 0) {
       const { data: items, error: itemsError } = await supabase
         .from('equipment_items')
-        .select('id, manufacturer_model, records:assets(id, tag_number, serial_number, quantity, status, retired_on, created_at)')
+        .select('id, manufacturer_model, records:assets(id, tag_number, serial_number, quantity, status, retired_on, created_at, maintenance_pending, maintenance_pending_quantity, maintenance_pending_gig_id)')
         .in('id', itemIds);
       if (itemsError) throw itemsError;
       owned = ((items || []) as any[]).flatMap((i) => (i.records ?? []).filter((r: any) => !isRetired(r)).map((r: any) => ({ ...r, item_id: i.id })));

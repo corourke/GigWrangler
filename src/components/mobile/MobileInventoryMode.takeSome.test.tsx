@@ -267,6 +267,7 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     await user.click(within(dialog).getByRole('button', { name: 'One fewer Maintenance' }))
     expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(1)
     await setCount(user, 'Take', 30)
+    await user.tab() // leaving the box shows the number it settled on
     expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(9) // 4 + 5 at home
     expect(within(dialog).getByRole('status')).toHaveTextContent('9 take · 1 maintenance · 1 remain (11 in all)')
   })

@@ -178,3 +178,21 @@ export function checkoutSummary(split: CheckoutSplit, total: number): string {
     `${checkoutRemain(split, total)} remain (${total} in all)`,
   ].filter(Boolean).join(' · ');
 }
+
+/**
+ * What an "any" line's item already has in maintenance: pieces in Maintenance (a piece split off a lot goes in at once) and pieces
+ * flagged for it (a lot with pieces out waits to come home). The Exceptions sheet starts Maintenance there and cannot go lower.
+ * Pieces of the item in maintenance from another gig count too: they are not there to take.
+ */
+export function anySlotMaintenance(
+  packingList: { item_records?: Record<string, any[]> } | null | undefined,
+  slot: AnySlot,
+): number {
+  let n = 0;
+  for (const r of packingList?.item_records?.[slot.item_id] || []) {
+    const size = Math.max(1, Number(r.quantity ?? 1) || 1);
+    if (r.status === 'Maintenance') n += size;
+    else if (r.maintenance_pending) n += Math.min(size, Math.max(1, Number(r.maintenance_pending_quantity ?? size) || size));
+  }
+  return n;
+}

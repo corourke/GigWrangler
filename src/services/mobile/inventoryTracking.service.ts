@@ -568,7 +568,26 @@ const cachedRecord = (packingList: any, assetId: string): any => {
       if ((a.asset_id || a.asset?.id) === assetId && a.asset) return a.asset;
     }
   }
+  // A lot that is only on an "any" line is listed with its item's records.
+  for (const records of Object.values((packingList?.item_records || {}) as Record<string, any[]>)) {
+    const found = records.find((r) => r.id === assetId);
+    if (found) return found;
+  }
   return null;
+};
+
+/** A piece split off a lot at home goes into Maintenance at once: list it with its item's records, as the next fetch will. */
+const withSplitPiece = (packingList: any, assetId: string, quantity: number) => {
+  if (!packingList?.item_records) return packingList;
+  return {
+    ...packingList,
+    item_records: Object.fromEntries(Object.entries(packingList.item_records as Record<string, any[]>).map(([item, records]) => [
+      item,
+      records.some((r) => r.id === assetId)
+        ? [...records, { id: `split:${assetId}:${records.length}`, item_id: item, quantity, status: 'Maintenance', at_home: 0, at_gig: 0, maintenance_pending: false, created_at: new Date().toISOString() }]
+        : records,
+    ])),
+  };
 };
 
 /** Pieces of the record at this gig now, from this gig's rows. */
@@ -864,7 +883,8 @@ export const inventoryTrackingService = {
         maintenance_location: location ?? a.maintenance_location ?? null,
         maintenance_expected_back: expectedBack ?? a.maintenance_expected_back ?? null,
       });
-      const patch = record.maintenance_pending || isOutForMaintenance(packingList, record, gigId)
+      const flagOnly = record.maintenance_pending || isOutForMaintenance(packingList, record, gigId);
+      const patch = flagOnly
         ? (a: any) => {
           // Flagged; more of a flagged lot adds to the flag, up to the whole lot (null).
           const flagged = a.maintenance_pending ? Number(a.maintenance_pending_quantity ?? size) : 0;
@@ -874,9 +894,14 @@ export const inventoryTrackingService = {
         }
         : quantity < size
           // Part of a lot at home splits off into its own record (not on this list); the lot is smaller.
-          ? () => ({ quantity: size - quantity, maintenance_pending: false })
+          ? (a: any) => ({
+            quantity: size - quantity, maintenance_pending: false,
+            ...(a.at_home !== undefined ? { at_home: Math.max(0, Number(a.at_home) - quantity) } : {}),
+          })
           : (a: any) => ({ ...details(a), status: 'Maintenance', status_before_maintenance: a.status ?? 'Active', maintenance_pending: false });
-      await idbStore.putPackingList(gigId, patchRecord(packingList, assetId, patch));
+      const patched = patchRecord(packingList, assetId, patch);
+      const splitOff = !flagOnly && quantity < size;
+      await idbStore.putPackingList(gigId, splitOff ? withSplitPiece(patched, assetId, quantity) : patched);
     }
     await offlineSyncService.queueTrackingUpdate({
       asset_id: assetId, quantity, notes, location, expected_back: expectedBack, gig_id: gigId,

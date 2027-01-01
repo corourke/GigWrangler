@@ -46,7 +46,7 @@ export function CheckoutExceptionSheet({ state, remainHint, canMaintenance, onCl
     <Dialog open={state !== null} onOpenChange={(open) => (!open && !busy ? onClose() : undefined)}>
       <DialogContent className="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-4 sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{`Exceptions: ${state?.name ?? ''}`}</DialogTitle>
+          <DialogTitle className="pr-8 break-words">{`Exceptions: ${state?.name ?? ''}`}</DialogTitle>
         </DialogHeader>
         <div className="min-h-0 space-y-3 overflow-y-auto">
           <p className="text-sm font-medium">{`Line calls for ${total}; ${limits.floorTake} already counted`}</p>

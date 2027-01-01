@@ -12,10 +12,11 @@ import { additionWarnings, type Addition } from '../../../services/conflictDetec
 import { canManage, isStaffOrAbove } from '../../../utils/permissions';
 import { inventoryTrackingService } from '../../../services/mobile/inventoryTracking.service';
 import { recordKind } from '../../../utils/equipmentItems';
+import { idbStore } from '../../../utils/idb/store';
 import { toast } from 'sonner';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useMobileInventoryData } from './useMobileInventoryData';
-import { outCandidates, splitSummary, anySlotNotes, checkoutSummary, type CheckoutSplit, type ExceptionCandidate, type RecordPlan } from './exceptionModel';
+import { outCandidates, splitSummary, anySlotMaintenance, checkoutSummary, type CheckoutSplit, type ExceptionCandidate, type RecordPlan } from './exceptionModel';
 import type { ExceptionDetails } from './ExceptionSheet';
 import { type TrackingRecord, type NoteDialogState, getLatestTrackingRecordForItem, getDisplayedTrackingRecord, isKitFullyScanned, type AnySlot, SENT_TO_MAINTENANCE, type CounterState, type CheckoutSheetState, type ShortReturnState, personName } from './inventoryModel';
 
@@ -446,6 +447,7 @@ export function useInventoryScreen(gigId: string | null) {
 
   // Exceptions outside Unload: one "any" line or one lot line taken out in part, with some sent to maintenance. Take and Maintenance are
   // totals (they start at what is already counted or flagged and cannot go lower); only the difference is written; Remain writes nothing.
+  // A Take fills from the lot with the most pieces at home first, the older lot on a tie (pickLots, as a whole-kit tick does).
   const [checkoutSheet, setCheckoutSheet] = useState<CheckoutSheetState | null>(null);
   const closeCheckoutSheet = useCallback(() => setCheckoutSheet(null), []);
 
@@ -453,7 +455,7 @@ export function useInventoryScreen(gigId: string | null) {
     if (!packingList || !gigId) return;
     const status = selectedMode.resultingStatus;
     const floorTake = Math.min(slot.quantity, inventoryTrackingService.getAnySlotFilled(packingList, slot, status));
-    const flagged = anySlotNotes(packingList, slot).maintenance;
+    const flagged = anySlotMaintenance(packingList, slot);
     const home = inventoryTrackingService.lotsAtHome(packingList, slot, gigId).reduce((n: number, l: { at_home: number }) => n + l.at_home, 0);
     setCheckoutSheet({
       name: slot.item_name, total: slot.quantity, floorTake,
@@ -486,36 +488,39 @@ export function useInventoryScreen(gigId: string | null) {
     let short = 0;
     if (sheet.target.kind === 'any') {
       const slot = sheet.target.slot;
-      const plan = split.take > sheet.floorTake
-        ? inventoryTrackingService.planAnyFills(packingList, { ...slot, quantity: split.take }, status, gigId)
-        : { fills: [] as { asset_id: string; quantity: number }[], short: 0, fromHome: [] as { asset_id: string; quantity: number }[] };
-      short = plan.short;
-      for (const fill of plan.fills) {
-        await inventoryTrackingService.submitScan({
-          gigId, kitId: slot.kit_id, assetId: fill.asset_id, quantity: fill.quantity, status,
-          organizationId: selectedOrganization.id, scannedBy: user.id, location: locationInput || null,
-        });
-      }
       if (more > 0) {
-        // What is flagged comes from what is left at home once the Take has its pieces, oldest lot first.
-        const taken = new Map(plan.fromHome.map((p) => [p.asset_id, p.quantity]));
+        // Maintenance first, while the pieces are still at home, from a lot with nothing out here (a lot with pieces out only gets a
+        // flag that waits for them to come home): oldest first among those, the lots with pieces out last.
+        const here = new Set((packingList.tracking || []).filter((t: TrackingRecord) => t.gig_id === gigId && t.asset_id).map((t: TrackingRecord) => t.asset_id as string));
         const lots = inventoryTrackingService.lotsAtHome(packingList, slot, gigId)
-          .map((l: { id: string; created_at?: string | null; at_home: number }) => ({ ...l, left: l.at_home - (taken.get(l.id) ?? 0) }))
-          .sort((a: { created_at?: string | null; id: string }, b: { created_at?: string | null; id: string }) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.id.localeCompare(b.id));
+          .sort((x: { created_at?: string | null; id: string }, y: { created_at?: string | null; id: string }) =>
+            Number(here.has(x.id)) - Number(here.has(y.id)) || (x.created_at ?? '').localeCompare(y.created_at ?? '') || x.id.localeCompare(y.id));
         let need = more;
         for (const lot of lots) {
           if (need <= 0) break;
-          const n = Math.min(need, Math.max(0, lot.left));
+          const n = Math.min(need, Math.max(0, lot.at_home));
           if (n > 0) { await flag(lot.id, n); need -= n; }
+        }
+      }
+      if (split.take > sheet.floorTake) {
+        // The Take is planned from the list as it is now, after the flag has taken its pieces out of the lots.
+        const current = (await idbStore.getPackingList(gigId)) ?? packingList;
+        const plan = inventoryTrackingService.planAnyFills(current, { ...slot, quantity: split.take }, status, gigId);
+        short = plan.short;
+        for (const fill of plan.fills) {
+          await inventoryTrackingService.submitScan({
+            gigId, kitId: slot.kit_id, assetId: fill.asset_id, quantity: fill.quantity, status,
+            organizationId: selectedOrganization.id, scannedBy: user.id, location: locationInput || null,
+          });
         }
       }
     } else {
       const { kitId, assetId } = sheet.target;
+      if (more > 0) await flag(assetId, more);
       if (split.take > sheet.floorTake) await inventoryTrackingService.submitScan({
         gigId, kitId, assetId, quantity: split.take, status,
         organizationId: selectedOrganization.id, scannedBy: user.id, location: locationInput || null,
       });
-      if (more > 0) await flag(assetId, more);
     }
     await refreshPackingList(gigId);
     if (short > 0) toast.warning(`${sheet.name}: ${short} short. Scan tagged ones to fill the rest.`);
