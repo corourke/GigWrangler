@@ -34,7 +34,9 @@ Something already on the gig is marked "on this gig":
 
 - **A kit** is greyed out. It's on the gig already, so you can't add it again.
 - **A unit** is scanned, just as if you'd scanned its tag.
-- **A lot** that's a line in one of the gig's kits opens the counter. A lot you added
+- **A lot** that's a line in one of the gig's kits checks off the whole line, as its tag
+  would; while [Exceptions](/mobile/field-inventory/#taking-out-only-some) is on, it
+  opens the line's sheet instead. A lot you added
   at pack-out is scanned with the number you added.
 
 ![Add to this gig: a search for "Case" with Kits and Items results, each marked "on this gig"](../../../assets/screenshots/mobile/adding-at-pack-out-search.png)
