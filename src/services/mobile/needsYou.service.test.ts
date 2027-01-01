@@ -60,6 +60,15 @@ describe('needsYou.service', () => {
     expect(due).toEqual({ due: 1, overdue: 0, lines: [expect.objectContaining({ id: 'f1', gigId: 'g1', gigTitle: 'Show', direction: 'in' })] });
   });
 
+  it('payments: a Cancelled gig has no payment due, in the count or the list', async () => {
+    result = { data: [
+      { id: 'f1', due_date: '2026-11-10', stage: 'invoiced', direction: 'in', gig: { id: 'g1', title: 'Show', status: 'Booked' } },
+      { id: 'f2', due_date: '2026-11-09', stage: 'invoiced', direction: 'in', gig: { id: 'g2', title: 'Called Off', status: 'Cancelled' } },
+    ], error: null };
+    const due = await fetchPaymentsDue('org-1', '2026-11-10');
+    expect(due).toEqual({ due: 1, overdue: 0, lines: [expect.objectContaining({ id: 'f1' })] });
+  });
+
   it('access requests: the pending ones the server returns for the role', async () => {
     vi.mocked(getOrgAccessRequests).mockResolvedValue([{ id: 'r1' }, { id: 'r2' }] as any);
     expect(await fetchAccessRequestCount('org-1')).toBe(2);
