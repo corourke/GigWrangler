@@ -478,13 +478,17 @@ describe('Filed tax years, under Schedule C only', () => {
 
 // A10 characterization: loading, a failed load, another organization, and fresh data after a save.
 describe('ReportingTab: loading and refreshing (A10)', () => {
+  // Pinned, so "the year it opens on" is 2026 whatever day this runs.
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
     vi.clearAllMocks();
     vi.mocked(getTaxReportData).mockResolvedValue({ lines: [], gigRows: [], categories: [], scheduleC: [], equipmentCategories: [] } as any);
     vi.mocked(getLockedTaxYears).mockResolvedValue(new Set([2025]));
     vi.mocked(getTaxYearDepreciation).mockResolvedValue([]);
   });
-  const tape = (id: string, description: string) => purchaseLine({ id, purchase_date: `${new Date().getFullYear()}-01-05`, description,
+  afterEach(() => vi.useRealTimers());
+  const tape = (id: string, description: string) => purchaseLine({ id, purchase_date: '2026-01-05', description,
     category: 'Supplies', item_cost: 40, line_cost: 40, tax_treatment: 'expense' });
 
   it('shows Loading reports…, then the report', async () => {

@@ -18,6 +18,7 @@ import {
 import { buildScheduleCSummary, buildNeedsAttentionReport, scheduleCCsv, needsAttentionCsv, usd } from '../../utils/taxSummaryReports';
 import { recoveryPeriodLabel } from '../../utils/recoveryPeriod';
 import { taxTreatmentLabel } from '../../utils/taxTreatment';
+import { defaultReportYear } from '../../utils/reportYear';
 
 // The purchase editor, where a line's treatment is changed; loaded when first opened.
 const ReviewScannedDataDialog = lazy(() => import('../ReviewScannedDataDialog'));
@@ -49,15 +50,15 @@ interface ReportingTabProps {
  */
 export default function ReportingTab({ organizationId, organizationName, userRole, onEditAsset }: ReportingTabProps) {
   const thisYear = new Date().getFullYear();
-  const [year, setYear] = useState(thisYear);
+  const [year, setYear] = useState(defaultReportYear);
   const [kind, setKind] = useState<ReportKind>('income');
   const { data, locked, figures, purchaseSaved, taxYearsChanged } = useReportingData(organizationId);
   // The purchase open in the editor (Grey zone).
   const [editPurchaseId, setEditPurchaseId] = useState<string | null>(null);
 
-  // Every year with data, and this year. Disposals count too, as the Assets report lists them (#194).
+  // Every year with data, this year, and the year it opens on. Disposals count too, as the Assets report lists them (#194).
   const years = useMemo(() => {
-    const ys = new Set<number>([thisYear]);
+    const ys = new Set<number>([thisYear, defaultReportYear()]);
     for (const l of data?.lines ?? []) {
       const d = dayOf(l.purchase_date ?? l.parent?.purchase_date); if (d) ys.add(Number(d.slice(0, 4)));
       const gone = l.tax_treatment === 'depreciate' ? dayOf(l.asset?.retired_on) : null; if (gone) ys.add(Number(gone.slice(0, 4)));
