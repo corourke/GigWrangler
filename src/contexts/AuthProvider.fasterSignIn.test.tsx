@@ -77,6 +77,26 @@ describe('faster sign-in load (#453)', () => {
     await act(async () => { check.resolve(ALLOWED); });
   });
 
+  // Forge's cold-load measurement: the sign-in check goes out FIRST, the data request right behind it, and a person who is already
+  // set up makes no conversion request at all, so a cold load is never longer than when they ran one after another.
+  it('request order: the sign-in check first, then the data request, and nothing else for an already active person', async () => {
+    const hook = await signIn();
+    await settled(hook);
+    const order = (fn: { mock: { invocationCallOrder: number[] } }) => fn.mock.invocationCallOrder[0];
+    expect(order(getTwoFactorStatus)).toBeLessThan(order(getData));
+    expect(convertPendingToActive).not.toHaveBeenCalled();
+    expect(getData).toHaveBeenCalledTimes(1);
+  });
+
+  it('request order for a pending person: check, data, then conversion, then the data again', async () => {
+    getData.mockResolvedValueOnce({ profile: null, organizations: [] }).mockResolvedValueOnce(data('Converted'));
+    const hook = await signIn();
+    await settled(hook);
+    expect(getTwoFactorStatus.mock.invocationCallOrder[0]).toBeLessThan(getData.mock.invocationCallOrder[0]);
+    expect(getData.mock.invocationCallOrder[0]).toBeLessThan(convertPendingToActive.mock.invocationCallOrder[0]);
+    expect(convertPendingToActive.mock.invocationCallOrder[0]).toBeLessThan(getData.mock.invocationCallOrder[1]);
+  });
+
   it('an allowed, already active person: loaded once, with the same result, the account saved, the offline copy claimed; nothing to convert', async () => {
     const hook = await signIn();
     await settled(hook);
