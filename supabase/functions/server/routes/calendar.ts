@@ -3,7 +3,9 @@ import { requireUser } from '../lib/auth.ts';
 import { requireGigAccess } from '../lib/gigAccess.ts';
 import { supabaseAdmin } from '../lib/supabaseAdmin.ts';
 import { buildCalendarEvent, calendarAudienceOrgIds } from '../lib/pure/calendarEvent.ts';
-import { desiredPrepEvents, planPrepSync, reconcilePrepEvents, type DesiredPrepEvent } from '../lib/pure/prepCalendarEvents.ts';
+import {
+  desiredPrepEvents, planPrepSync, reconcilePrepEvents, removePrepEventsForAllUsers, type DesiredPrepEvent, type LedgerRow,
+} from '../lib/pure/prepCalendarEvents.ts';
 import {
   tokenNeedsRefresh, isInvalidGrant, calendarFailure, connectedSettings, RECONNECT_MESSAGE,
 } from '../lib/pure/googleCalendarAuth.ts';
@@ -230,6 +232,51 @@ export function registerCalendar(app: App) {
       return c.json({ success: true });
     } catch (err) {
       return failed(c, 'Error deleting a calendar event', err);
+    }
+  });
+
+  // Before a gig is deleted (#513): its Prep events go from EVERY connected person's calendar, each with their own connection (the
+  // ledger rows go with the gig, so this is the last time the server knows whose events they are). Only for someone who may delete
+  // the gig (the same rule as the delete itself). A person whose connection is gone is skipped; Google slowing down stops that
+  // person only; the gig's delete goes ahead whatever happens here. Nothing secret is logged.
+  app.post('/integrations/google-calendar/remove-gig-prep-events', requireUser, async (c) => {
+    const { gig_id } = await c.req.json().catch(() => ({}));
+    if (typeof gig_id !== 'string' || !gig_id) return c.json({ error: 'gig_id is required' }, 400);
+    try {
+      const { data: allowed, error: allowedError } = await supabaseAdmin.rpc('user_can_delete_gig', { p_gig_id: gig_id, p_user: c.get('user').id });
+      if (allowedError) throw allowedError;
+      if (allowed !== true) return c.json({ error: 'Not allowed' }, 403);
+
+      const { data: rows, error: rowsError } = await supabaseAdmin.from('schedule_entry_sync_status')
+        .select('user_id, entry_id, google_event_id, content_hash, sync_status').eq('gig_id', gig_id);
+      if (rowsError) throw rowsError;
+      const byUser = new Map<string, LedgerRow[]>();
+      for (const r of (rows ?? []) as any[]) {
+        const list = byUser.get(r.user_id) ?? [];
+        list.push({ entry_id: r.entry_id, google_event_id: r.google_event_id, content_hash: r.content_hash, sync_status: r.sync_status });
+        byUser.set(r.user_id, list);
+      }
+      const result = await removePrepEventsForAllUsers({
+        rowsByUser: byUser,
+        connectionFor: async (userId) => {
+          try {
+            const { accessToken, settings } = await validAccessToken(userId);
+            return { accessToken, calendarId: settings.calendar_id ?? null };
+          } catch (err) {
+            if (!(err instanceof ReconnectRequired)) log('error', 'calendar.prep_remove_token_failed', { user_id: userId, err });
+            return null;
+          }
+        },
+        fetchFn: fetch as any,
+        log,
+      });
+      // Ledger rows of removed events go now, so a refused delete leaves a gig whose next sync writes them again.
+      for (const [userId, entryIds] of Object.entries(result.removed)) {
+        await supabaseAdmin.from('schedule_entry_sync_status').delete().eq('gig_id', gig_id).eq('user_id', userId).in('entry_id', entryIds);
+      }
+      return c.json({ removed: Object.values(result.removed).reduce((n, ids) => n + ids.length, 0), skipped: result.skipped.length, stopped: result.stopped.length });
+    } catch (err) {
+      return failed(c, 'Error removing a gig\'s prep events', err);
     }
   });
 

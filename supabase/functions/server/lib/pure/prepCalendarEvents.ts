@@ -221,3 +221,50 @@ export async function reconcilePrepEvents(opts: {
   }
   return result;
 }
+
+export interface RemoveAllResult {
+  /** Per person: the entry ids whose events are gone (so their ledger rows can go too). */
+  removed: Record<string, string[]>;
+  /** People with no usable connection or no calendar chosen: nothing to remove from, nothing sent. */
+  skipped: string[];
+  /** People Google asked to slow down on, or failed for: the rest of their events stay. */
+  stopped: string[];
+}
+
+/**
+ * When a gig is deleted (#513): every connected person's Prep events go from their own calendar, each with their own connection, not
+ * only the person who deleted it. `connectionFor` gives a person's access token and chosen calendar (null or a throw when the
+ * connection is gone or revoked: that person is skipped, logged without anything secret, and the others go on).
+ */
+export async function removePrepEventsForAllUsers(opts: {
+  rowsByUser: ReadonlyMap<string, readonly LedgerRow[]>;
+  connectionFor: (userId: string) => Promise<{ accessToken: string; calendarId: string | null } | null>;
+  fetchFn: FetchLike;
+  log?: (event: string, data: Record<string, unknown>) => void;
+}): Promise<RemoveAllResult> {
+  const log = opts.log ?? (() => {});
+  const out: RemoveAllResult = { removed: {}, skipped: [], stopped: [] };
+  for (const [userId, rows] of opts.rowsByUser) {
+    let connection: { accessToken: string; calendarId: string | null } | null = null;
+    try {
+      connection = await opts.connectionFor(userId);
+    } catch {
+      connection = null;
+    }
+    if (!connection || !connection.calendarId) {
+      log('calendar.prep_remove_skipped', { user_id: userId });
+      out.skipped.push(userId);
+      continue;
+    }
+    const result = await reconcilePrepEvents({
+      calendarId: connection.calendarId,
+      accessToken: connection.accessToken,
+      plan: { create: [], update: [], remove: [...rows] },
+      fetchFn: opts.fetchFn,
+      log,
+    });
+    if (result.deletes.length > 0) out.removed[userId] = result.deletes;
+    if (result.stopped) out.stopped.push(userId);
+  }
+  return out;
+}
