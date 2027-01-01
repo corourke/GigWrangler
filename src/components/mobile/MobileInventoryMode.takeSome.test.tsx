@@ -370,8 +370,7 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
       { id: 'lot-3', quantity: 3, at_home: 3, at_gig: 0, status: 'Maintenance' },
     ] }
     tracking = [out('lot-1', 4), out('lot-2', 4)]
-    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-    await user.click(await screen.findByText('Cable Box'))
+    await openLine(user)
     expect(await screen.findByText('Any · 8 / 11')).toBeInTheDocument()
     expect(screen.getByText('3 maintenance')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: "Uncheck 20' XLR" })).toBeInTheDocument()
