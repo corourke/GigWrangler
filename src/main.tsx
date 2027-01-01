@@ -8,6 +8,7 @@ import { AuthProvider } from "./contexts/AuthProvider";
 import { ErrorFallback } from "./components/ErrorFallback";
 import { queryClient } from "./lib/queryClient";
 import { scrubEvent } from "../supabase/functions/_shared/sentryScrub";
+import { prefetchForUrl } from "./routes/prefetch";
 
 // Error monitoring — no-op unless VITE_SENTRY_DSN is set (dev/test unaffected)
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN;
@@ -22,6 +23,9 @@ if (sentryDsn) {
     beforeBreadcrumb: scrubEvent,
   });
 }
+
+// Start the screen files the address is about to show while the sign-in data is still on its way (#453).
+prefetchForUrl(window.location.pathname);
 
 createRoot(document.getElementById("root")!).render(
   <Sentry.ErrorBoundary fallback={<ErrorFallback />}>

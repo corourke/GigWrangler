@@ -2,7 +2,7 @@ import { lazy, useEffect, useState } from 'react';
 import { Navigate, Outlet, useNavigate, useLocation } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
 import { useAppShell } from './appShell';
-import { prefetchLandingScreen } from './prefetch';
+import { prefetchLandingScreen, isLandingPath } from './prefetch';
 import LoginScreen from '../components/LoginScreen';
 import TwoFactorReminder from '../components/security/TwoFactorReminder';
 import InvitationErrorScreen from '../components/InvitationErrorScreen';
@@ -82,9 +82,13 @@ export function RequireAuth() {
 
   // Fetch the landing screen's code while the org is being picked, so it is
   // ready when the first navigation happens.
+  // Only at a landing address: elsewhere (the gig list, a deep link) the screen's own files are started at boot (prefetchForUrl),
+  // and the landing screen's would only compete with them (#453).
+  const { pathname } = useLocation();
+  const landing = isLandingPath(pathname);
   useEffect(() => {
-    if (signedIn) prefetchLandingScreen();
-  }, [signedIn]);
+    if (signedIn && landing) prefetchLandingScreen();
+  }, [signedIn, landing]);
 
   if (isLoading) return <LoadingSpinner />;
 

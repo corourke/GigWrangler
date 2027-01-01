@@ -10,3 +10,46 @@ export function prefetchLandingScreen(isMobile: boolean = window.innerWidth < 76
     : import('../components/Dashboard');
   load.catch(() => {});
 }
+
+/**
+ * Whether this browser holds a saved sign-in: only that the library's key is in storage (`sb-<project>-auth-token`), never what it
+ * holds. Nothing is read, parsed, sent or printed.
+ */
+export function hasSavedSession(storage: Storage = window.localStorage): boolean {
+  try {
+    for (let i = 0; i < storage.length; i += 1) {
+      if (/^sb-.+-auth-token$/.test(storage.key(i) ?? '')) return true;
+    }
+  } catch {
+    // storage is not available: no saved sign-in to speak of
+  }
+  return false;
+}
+
+/** The addresses that only redirect to a first screen (the landing screen's files are for them, and for nothing else). */
+export const isLandingPath = (pathname: string) => pathname === '/' || pathname === '/dashboard' || pathname === '/today';
+
+/**
+ * At boot (#453), start downloading the screen the address is about to show, while the sign-in data is still on its way, so the
+ * screen mounts as soon as the data arrives instead of after its own files. Only for a browser with a saved sign-in, only for
+ * addresses it knows, and the phone/desktop rule is the router's (narrower than 768 px). The files are the same public build
+ * files everyone gets. A failure is swallowed: the route's own import handles it.
+ */
+export function prefetchForUrl(
+  pathname: string,
+  isMobile: boolean = window.innerWidth < 768,
+  signedInBefore: boolean = hasSavedSession(),
+): void {
+  if (!signedInBefore) return;
+  const path = pathname.replace(/\/+$/, '') || '/';
+  if (isLandingPath(path)) {
+    prefetchLandingScreen(isMobile);
+    return;
+  }
+  if (path === '/gigs') {
+    const load = isMobile
+      ? import('../components/mobile/MobileGigList')
+      : import('../components/GigListScreen');
+    load.catch(() => {});
+  }
+}
