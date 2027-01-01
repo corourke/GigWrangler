@@ -713,14 +713,14 @@ describe('MobileInventoryMode', () => {
       vi.mocked(idbStore.getPackingList).mockImplementation(async () => atGig())
     })
 
-    it('is hidden: not offered on any mode, Unload included, while Problems stays on Unload', async () => {
+    it('is hidden: not offered on any mode, Unload included, while Exceptions stays on Unload', async () => {
       const user = userEvent.setup()
       render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
       await screen.findByText('Stage Box')
       expect(screen.queryByRole('button', { name: 'Finish unload' })).not.toBeInTheDocument()
       await user.click(screen.getByText(UNLOAD.label))
       expect(screen.queryByRole('button', { name: 'Finish unload' })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Problems' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Exceptions' })).toBeInTheDocument()
     })
   })
 
