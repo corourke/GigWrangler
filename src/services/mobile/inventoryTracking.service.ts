@@ -576,11 +576,17 @@ const cachedRecord = (packingList: any, assetId: string): any => {
   return null;
 };
 
-/** A piece split off a lot at home goes into Maintenance at once: list it with its item's records, as the next fetch will. */
+/**
+ * A piece split off a lot at home goes into Maintenance at once: the line keeps count of it (`maintenance_split`, as the fetch
+ * does) and an "any" line lists it with its item's records, as the next fetch will.
+ */
 const withSplitPiece = (packingList: any, assetId: string, quantity: number) => {
-  if (!packingList?.item_records) return packingList;
+  if (!packingList) return packingList;
+  const split = packingList.maintenance_split ?? {};
+  const next = { ...packingList, maintenance_split: { ...split, [assetId]: (split[assetId] ?? 0) + quantity } };
+  if (!packingList.item_records) return next;
   return {
-    ...packingList,
+    ...next,
     item_records: Object.fromEntries(Object.entries(packingList.item_records as Record<string, any[]>).map(([item, records]) => [
       item,
       records.some((r) => r.id === assetId)

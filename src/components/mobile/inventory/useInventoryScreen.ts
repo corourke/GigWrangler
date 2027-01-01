@@ -468,7 +468,9 @@ export function useInventoryScreen(gigId: string | null) {
     const size = Math.max(1, Number(asset?.quantity ?? line) || 1);
     const floorTake = latest?.status === selectedMode.resultingStatus ? Math.min(line, Math.max(1, Number((latest as any).quantity ?? line) || 1)) : 0;
     const flagged = asset?.maintenance_pending ? Number(asset.maintenance_pending_quantity ?? size) : 0;
-    const floorMaintenance = Math.min(flagged, Math.max(0, line - floorTake));
+    // Pieces already split off this lot into Maintenance are not in its size any more: they count for the line too.
+    const inMaintenance = Number(packingList?.maintenance_split?.[assetId] ?? 0);
+    const floorMaintenance = Math.min(flagged + inMaintenance, Math.max(0, line - floorTake));
     setCheckoutSheet({
       name, total: line, floorTake, floorMaintenance,
       home: Math.max(0, size - floorTake - flagged), target: { kind: 'lot', kitId, assetId },
