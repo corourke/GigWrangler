@@ -520,6 +520,7 @@ export default function GigPage({
                 gigStart={gig.start}
                 gigTimezone={gig.timezone}
                 gigEnd={gig.end}
+                gigStatus={gig.status}
                 editing={editing}
               />
             </TabsContent>

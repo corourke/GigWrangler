@@ -28,9 +28,9 @@ export const STATUS_TONE: Record<AccountingSectionId, string> = {
 export const SECTION_ORDER: AccountingSectionId[] = ['needs-attention', 'upcoming', 'settled'];
 
 export function classifyGig(gig: GigAccountingSummary, now: Date = new Date()): AccountingSectionId | null {
-  const nothingMoved =
-    gig.contractAmount === 0 && gig.received === 0 && gig.totalCosts === 0 && gig.paymentsToMake === 0;
-  if (gig.gigStatus === 'Cancelled' && nothingMoved) return null;
+  // A cancelled gig is never in Needs attention, whatever is owed either way (Cameron, 1 Jan): it is listed, as Settled, only
+  // where money actually moved (received or paid); otherwise it is left out.
+  if (gig.gigStatus === 'Cancelled') return gig.received > 0 || gig.actualCosts > 0 ? 'settled' : null;
 
   if (gig.dueRevenue > 0 || gig.paymentsDue > 0) return 'needs-attention';
   if (gig.gigStatus === 'Completed' && gig.contractAmount === 0) return 'needs-attention';
@@ -42,6 +42,8 @@ export function classifyGig(gig: GigAccountingSummary, now: Date = new Date()): 
 
 /** One line on why a gig sits where it does, for the report's Status column. */
 export function gigStatusText(gig: GigAccountingSummary): string {
+  // Nothing is due or overdue on a cancelled gig.
+  if (gig.gigStatus === 'Cancelled') return 'Cancelled';
   const parts: string[] = [];
   if (gig.gigStatus === 'Completed' && gig.contractAmount === 0) parts.push('No money in recorded');
   else if (gig.moneyInBadge) parts.push(gig.moneyInBadge.label);

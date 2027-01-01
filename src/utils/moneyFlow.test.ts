@@ -93,6 +93,12 @@ describe('moneyFlow', () => {
       expect(moneyInBadge([row({ stage: 'invoiced', due_date: '2026-10-01' })], '2026-09-01T20:00:00Z', now))
         .toEqual({ label: 'Overdue', tone: 'attention' });
     });
+    it('says nothing of a payment due or overdue on a cancelled gig: the plain stage instead', () => {
+      const badge = moneyInBadge([row({ stage: 'invoiced', due_date: '2026-10-01' })], '2026-09-01T20:00:00Z', now, { cancelled: true });
+      expect(badge?.label).not.toMatch(/Overdue|Payment due/);
+      expect(badge?.tone).toBe('pending');
+      expect(moneyInBadge([row({ stage: 'accepted' })], '2026-10-03T20:00:00Z', now, { cancelled: true })?.tone).toBe('pending');
+    });
     it('shows the least advanced unpaid row with its due date', () => {
       const badge = moneyInBadge(
         [

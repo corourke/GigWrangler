@@ -15,7 +15,7 @@ sidebar:
 | **Upcoming** | Gigs still to come | Yes |
 | **Settled** | Gigs where everything is paid | No |
 
-Turn sections on and off with the buttons that show each section's count. Cancelled gigs with no money recorded are left out.
+Turn sections on and off with the buttons that show each section's count. Cancelled gigs don't appear in **Needs attention**. One where money actually changed hands (received or paid) is listed under **Settled**, with the status **Cancelled**; any other cancelled gig is left out.
 
 ## Filters
 

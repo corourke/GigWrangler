@@ -123,6 +123,15 @@ describe('GigFinancialsSection', () => {
     expect(screen.getByText('$1,000.00 due now')).toBeInTheDocument();
   });
 
+  it('on a cancelled gig the badge and the owed tile do not say due', async () => {
+    render(<GigFinancialsSection {...defaultProps} gigStatus="Cancelled" />);
+    await screen.findByTestId('money-in-fee');
+    expect(screen.queryByText('Payment due')).not.toBeInTheDocument();
+    expect(screen.queryByText('Overdue')).not.toBeInTheDocument();
+    expect(screen.queryByText('$1,000.00 due now')).not.toBeInTheDocument();
+    expect(screen.getByText('Gig cancelled')).toBeInTheDocument();
+  });
+
   it('does not call a fee due before the gig is over', async () => {
     vi.mocked(gigService.getGigProfitabilitySummary).mockResolvedValue({ ...summary, dueIn: 0 } as any);
     render(<GigFinancialsSection {...defaultProps} gigEnd="2099-10-03T23:00:00Z" />);
