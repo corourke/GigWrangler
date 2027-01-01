@@ -4,11 +4,15 @@
  * browser's module cache with the lazy routes in screens.tsx. A failure here is
  * harmless: the route's own import (and its ChunkLoadBoundary) handles it.
  */
+// Each screen is its own import statement: written as one ternary over two import() calls, the bundler gave both branches one
+// merged list of files to preload, so a phone fetched the desktop screen's files too (#669).
+const loadPhoneList = () => import('../components/mobile/MobileGigList').catch(() => {});
+const loadDesktopList = () => import('../components/GigListScreen').catch(() => {});
+const loadDashboard = () => import('../components/Dashboard').catch(() => {});
+
 export function prefetchLandingScreen(isMobile: boolean = window.innerWidth < 768): void {
-  const load = isMobile
-    ? import('../components/mobile/MobileGigList')
-    : import('../components/Dashboard');
-  load.catch(() => {});
+  if (isMobile) void loadPhoneList();
+  else void loadDashboard();
 }
 
 /**
@@ -47,9 +51,7 @@ export function prefetchForUrl(
     return;
   }
   if (path === '/gigs') {
-    const load = isMobile
-      ? import('../components/mobile/MobileGigList')
-      : import('../components/GigListScreen');
-    load.catch(() => {});
+    if (isMobile) void loadPhoneList();
+    else void loadDesktopList();
   }
 }
