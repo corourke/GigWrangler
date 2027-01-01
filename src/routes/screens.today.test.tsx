@@ -12,7 +12,7 @@ let isMobile = true;
 vi.mock('./appShell', () => ({
   useAppShell: () => ({ isMobile, openEditProfile: vi.fn(), lockMobile: vi.fn(), mobileGigListScrollTop: { current: 0 } }),
 }));
-vi.mock('./prefetch', () => ({ prefetchLandingScreen: vi.fn() }));
+vi.mock('./prefetch', async (importOriginal) => ({ ...(await importOriginal<typeof import('./prefetch')>()), prefetchLandingScreen: vi.fn() }));
 
 vi.mock('../services/mobile/myAssignments.service', () => ({ fetchMyAssignment: vi.fn() }));
 vi.mock('../components/mobile/InviteReplySheet', () => ({

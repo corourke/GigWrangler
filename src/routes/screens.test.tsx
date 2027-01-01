@@ -18,7 +18,7 @@ vi.mock('./appShell', () => ({
 }));
 
 // Keep the sign-in landing prefetch out of the way
-vi.mock('./prefetch', () => ({ prefetchLandingScreen: vi.fn() }));
+vi.mock('./prefetch', async (importOriginal) => ({ ...(await importOriginal<typeof import('./prefetch')>()), prefetchLandingScreen: vi.fn() }));
 
 vi.mock('../components/OrganizationSelectionScreen', () => ({
   default: () => <div>OrganizationSelectionScreen stub</div>,

@@ -12,7 +12,8 @@ vi.mock('./appShell', () => ({
   useAppShell: () => mockUseAppShell(),
 }));
 
-vi.mock('./prefetch', () => ({ prefetchLandingScreen: vi.fn() }));
+vi.mock('./prefetch', async (importOriginal) => ({ ...(await importOriginal<typeof import('./prefetch')>()), prefetchLandingScreen: vi.fn() }));
+import { prefetchLandingScreen } from './prefetch';
 vi.mock('../components/TemporaryPasswordScreen', () => ({
   default: ({ onComplete }: any) => <button type="button" onClick={onComplete}>Temporary password screen</button>,
 }));
@@ -212,6 +213,33 @@ describe('RequireAuth after a failed profile load (#94)', () => {
     mockUseAuth.mockReturnValue({ isLoading: false, user: null, profileLoadError: null, refreshProfile: vi.fn() });
     renderRequireAuth();
     expect(screen.getByTestId('login-screen')).toBeTruthy();
+  });
+});
+
+// #453: the landing screen's files are fetched only when the address is the landing one. On /gigs the list's own files are started
+// at boot, and the landing screen's would only compete with them.
+describe('RequireAuth: the landing prefetch', () => {
+  const user = { id: 'u1', first_name: 'Ann', last_name: 'Lee', email: 'ann@example.com' };
+  const renderAt = (path: string) => render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<RequireAuth />}>
+          <Route path="*" element={<div data-testid="app" />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  );
+  beforeEach(() => { vi.clearAllMocks(); mockUseAuth.mockReturnValue({ isLoading: false, user }); });
+
+  it.each(['/', '/dashboard', '/today'])('is started at %s', async (path) => {
+    renderAt(path);
+    await waitFor(() => expect(prefetchLandingScreen).toHaveBeenCalledTimes(1));
+  });
+
+  it.each(['/gigs', '/gigs/abc', '/equipment'])('is not started at %s', async (path) => {
+    renderAt(path);
+    await screen.findByTestId('app');
+    expect(prefetchLandingScreen).not.toHaveBeenCalled();
   });
 });
 
