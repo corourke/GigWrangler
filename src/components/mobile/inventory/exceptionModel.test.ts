@@ -176,21 +176,6 @@ describe('the checkout split (Take, Maintenance, Remain)', () => {
     expect(checkoutSummary(split(4, 0), 10)).toBe('4 take · 6 remain (10 in all)')
     expect(checkoutSummary(split(0, 0), 10)).toBe('0 take · 10 remain (10 in all)')
   })
-})
-
-describe('anySlotMaintenance: what an "any" line already has in maintenance (#660)', () => {
-  const slot = { kit_id: 'k', item_id: 'item', item_name: 'XLR', quantity: 11 }
-  it('counts pieces in Maintenance and pieces flagged for it, and nothing else', () => {
-    const list = { item_records: { item: [
-      { id: 'a', quantity: 4, status: 'Active' },
-      { id: 'b', quantity: 1, status: 'Maintenance' },
-      { id: 'c', quantity: 5, status: 'Active', maintenance_pending: true, maintenance_pending_quantity: 2 },
-      { id: 'd', quantity: 3, status: 'Active', maintenance_pending: true, maintenance_pending_quantity: null },
-    ] } }
-    expect(anySlotMaintenance(list, slot)).toBe(1 + 2 + 3)
-    expect(anySlotMaintenance({ item_records: { item: [{ id: 'a', quantity: 4, status: 'Active' }] } }, slot)).toBe(0)
-    expect(anySlotMaintenance(null, slot)).toBe(0)
-  })
 
   // X3b: Missing is a third total. It can't go below what this gig already wrote off, and shares the pieces at home with the others.
   describe('with Missing', () => {
@@ -219,5 +204,20 @@ describe('anySlotMaintenance: what an "any" line already has in maintenance (#66
       expect(checkoutSummary(three(4, 1, 2), 10)).toBe('4 take · 1 maintenance · 2 missing · 3 remain (10 in all)')
       expect(checkoutSummary(three(4, 0, 0), 10)).toBe('4 take · 6 remain (10 in all)')
     })
+  })
+})
+
+describe('anySlotMaintenance: what an "any" line already has in maintenance (#660)', () => {
+  const slot = { kit_id: 'k', item_id: 'item', item_name: 'XLR', quantity: 11 }
+  it('counts pieces in Maintenance and pieces flagged for it, and nothing else', () => {
+    const list = { item_records: { item: [
+      { id: 'a', quantity: 4, status: 'Active' },
+      { id: 'b', quantity: 1, status: 'Maintenance' },
+      { id: 'c', quantity: 5, status: 'Active', maintenance_pending: true, maintenance_pending_quantity: 2 },
+      { id: 'd', quantity: 3, status: 'Active', maintenance_pending: true, maintenance_pending_quantity: null },
+    ] } }
+    expect(anySlotMaintenance(list, slot)).toBe(1 + 2 + 3)
+    expect(anySlotMaintenance({ item_records: { item: [{ id: 'a', quantity: 4, status: 'Active' }] } }, slot)).toBe(0)
+    expect(anySlotMaintenance(null, slot)).toBe(0)
   })
 })

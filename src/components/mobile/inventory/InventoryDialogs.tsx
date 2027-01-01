@@ -120,6 +120,8 @@ export function InventoryDialogs({ screen }: { screen: InventoryScreen }) {
         state={checkoutSheet}
         remainHint={selectedMode.id === 'pack-out' ? 'stays in the warehouse' : 'stays where it is'}
         canMaintenance={isStaffOrAbove(userRole)}
+        canMissing={canManage(userRole) && navigator.onLine}
+        missingNeedsConnection={canManage(userRole) && !navigator.onLine}
         onClose={closeCheckoutSheet}
         onApply={applyCheckoutSheet}
       />

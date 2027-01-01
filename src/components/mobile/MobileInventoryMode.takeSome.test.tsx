@@ -87,6 +87,8 @@ import { offlineSyncService } from '../../services/mobile/offlineSync.service'
 import { packingListService } from '../../services/mobile/packingList.service'
 import { inventoryTrackingService } from '../../services/mobile/inventoryTracking.service'
 import { SCANNING_MODES } from '../../config/inventoryWorkflow'
+import { writeOffPieces } from '../../services/writeOff.service'
+import { toast } from 'sonner'
 
 const PACK_OUT = SCANNING_MODES[0]
 const UNLOAD = SCANNING_MODES.find((m) => m.id === 'unload')!
@@ -98,6 +100,7 @@ let records: Record<string, any[]> = defaultRecords()
 let tracking: any[] = []
 let lotLines: any[] = []
 let maintenanceSplit: Record<string, number> = {}
+let writtenOffHere: any[] = []
 const list = () => ({
   gig_id: 'gig-1', gig_title: 'Show Day', top_level_kit_ids: ['box'], hierarchy_edges: [],
   kits: [
@@ -106,6 +109,7 @@ const list = () => ({
   ],
   item_records: records,
   maintenance_split: maintenanceSplit,
+  written_off: writtenOffHere,
   tracking,
 })
 const queued = () => vi.mocked(offlineSyncService.queueTrackingUpdate).mock.calls.map((c) => c[0] as any)
@@ -118,6 +122,7 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     tracking = []
     lotLines = []
     maintenanceSplit = {}
+    writtenOffHere = []
     records = defaultRecords()
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
     vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: 'Show Day' }])
@@ -385,5 +390,85 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     await openLine(user)
     expect(await screen.findByText('Any · 0 / 11')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: "Check 20' XLR" })).toBeInTheDocument()
+  })
+
+  // X3b: the Missing counter, in every mode but Unload: online, Admin or Manager.
+  describe('Missing', () => {
+    const openSheet = async (user: ReturnType<typeof userEvent.setup>) => {
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+      await openLine(user)
+      await user.click(await screen.findByRole('button', { name: /20' XLR/ }))
+      return sheet()
+    }
+
+    it('shows a Missing counter to an Admin or Manager who is online, and not to Staff', async () => {
+      const user = userEvent.setup()
+      const dialog = await openSheet(user)
+      expect(within(dialog).getByRole('spinbutton', { name: 'Missing' })).toHaveValue(0)
+    })
+
+    it('offers Staff no Missing at all', async () => {
+      auth.role = 'Staff'
+      const user = userEvent.setup()
+      const dialog = await openSheet(user)
+      expect(within(dialog).queryByRole('spinbutton', { name: 'Missing' })).not.toBeInTheDocument()
+      expect(within(dialog).queryByText('Missing needs a connection.')).not.toBeInTheDocument()
+      auth.role = 'Admin'
+    })
+
+    it('says it needs a connection when offline', async () => {
+      const user = userEvent.setup()
+      await openLine(user)
+      await user.click(await screen.findByRole('button', { name: /20' XLR/ }))
+      const dialog = await sheet()
+      expect(within(dialog).queryByRole('spinbutton', { name: 'Missing' })).not.toBeInTheDocument()
+      expect(within(dialog).getByText('Missing needs a connection.')).toBeInTheDocument()
+    })
+
+    it('Apply writes Missing first (no tracking row asked for), then Maintenance, then the Take', async () => {
+      const user = userEvent.setup()
+      await openSheet(user)
+      await setCount(user, 'Take', 3)
+      await setCount(user, 'Maintenance', 1)
+      await setCount(user, 'Missing', 2)
+      expect(within(await sheet()).getByRole('status')).toHaveTextContent('3 take · 1 maintenance · 2 missing · 5 remain (11 in all)')
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await waitFor(() => expect(writeOffPieces).toHaveBeenCalled())
+      const asked = vi.mocked(writeOffPieces).mock.calls.map((c) => c[0])
+      expect(asked.reduce((n, a) => n + a.quantity, 0)).toBe(2)
+      expect(asked.every((a) => a.gigId === 'gig-1' && a.kitId === 'box' && a.track === false && a.stillOut === undefined)).toBe(true)
+      await waitFor(() => expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(written().length).toBeGreaterThan(0))
+      const firstOff = Math.min(...vi.mocked(writeOffPieces).mock.invocationCallOrder)
+      expect(firstOff).toBeLessThan(vi.mocked(inventoryTrackingService.sendToMaintenance).mock.invocationCallOrder[0])
+      expect(vi.mocked(inventoryTrackingService.sendToMaintenance).mock.invocationCallOrder[0])
+        .toBeLessThan(vi.mocked(offlineSyncService.queueTrackingUpdate).mock.invocationCallOrder[0])
+    })
+
+    it('a refused write-off stops there: nothing else is written', async () => {
+      vi.mocked(writeOffPieces).mockRejectedValueOnce(new Error('Permission denied'))
+      const user = userEvent.setup()
+      await openSheet(user)
+      await setCount(user, 'Take', 3)
+      await setCount(user, 'Missing', 1)
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(inventoryTrackingService.sendToMaintenance).not.toHaveBeenCalled()
+      expect(written()).toHaveLength(0)
+    })
+
+    it('what this gig already wrote off shows on the line, starts the sheet there, and cannot be lowered', async () => {
+      writtenOffHere = [{ id: 'miss-1', item_id: 'item-xlr20', kit_id: 'box', lot_id: 'lot-1', quantity: 2 }]
+      const user = userEvent.setup()
+      await openLine(user)
+      expect(await screen.findByText('Any · 0 / 11')).toBeInTheDocument()
+      expect(screen.getByText('2 missing')).toBeInTheDocument()
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+      await user.click(await screen.findByRole('button', { name: /20' XLR/ }))
+      const dialog = await sheet()
+      expect(within(dialog).getByRole('spinbutton', { name: 'Missing' })).toHaveValue(2)
+      await setCount(user, 'Missing', 0)
+      expect(within(dialog).getByRole('spinbutton', { name: 'Missing' })).toHaveValue(2)
+    })
   })
 })

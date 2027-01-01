@@ -105,6 +105,8 @@ export type CheckoutSheetState = {
   total: number;
   floorTake: number;
   floorMaintenance: number;
+  /** Already written off as missing from this mode for this gig. */
+  floorMissing?: number;
   /** Pieces still at home that could be taken or flagged. */
   home: number;
   target: { kind: 'any'; slot: AnySlot } | { kind: 'lot'; kitId: string; assetId: string };

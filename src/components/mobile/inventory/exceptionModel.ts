@@ -139,42 +139,52 @@ export function splitSummary(parts: { back: number; missing: number; maintenance
 
 // Exceptions outside Unload: Take + Maintenance + Remain add up to the line's quantity. Take and Maintenance are totals: they
 // cannot go below what is already counted or flagged, and together they cannot pass what can still go out (`limit`).
-export interface CheckoutSplit { take: number; maintenance: number }
+export interface CheckoutSplit { take: number; maintenance: number; missing?: number }
 export interface CheckoutLimits {
   /** The line's quantity. */
   total: number;
-  /** Already counted in this mode / already flagged for maintenance. */
+  /** Already counted in this mode / already flagged for maintenance / already written off as missing from this mode. */
   floorTake: number;
   floorMaintenance: number;
-  /** The most Take + Maintenance may come to: the line, and no more than is left at home. */
+  floorMissing?: number;
+  /** The most Take + Maintenance + Missing may come to: the line, and no more than is left at home. */
   limit: number;
 }
 
 const whole = (n: number) => Math.floor(Number.isFinite(n) ? n : 0);
 const within = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, whole(n)));
+// The Missing key is there only when there is some, so a split without it reads as it always did.
+const built = (take: number, maintenance: number, missing: number): CheckoutSplit => (missing > 0 ? { take, maintenance, missing } : { take, maintenance });
 
-/** Remain: what is neither taken nor sent to maintenance; it stays where it is and writes nothing. */
-export const checkoutRemain = (split: CheckoutSplit, total: number) => total - split.take - split.maintenance;
+/** Remain: what is neither taken, missing nor sent to maintenance; it stays where it is and writes nothing. */
+export const checkoutRemain = (split: CheckoutSplit, total: number) => total - split.take - split.maintenance - (split.missing ?? 0);
 
-/** One counter changed; the three always add up. Remain moves Take first, and only down to what is already counted. */
-export function adjustCheckout(split: CheckoutSplit, field: 'take' | 'maintenance' | 'remain', value: number, l: CheckoutLimits): CheckoutSplit {
-  if (field === 'take') return { take: within(value, l.floorTake, l.limit - split.maintenance), maintenance: split.maintenance };
-  if (field === 'maintenance') return { take: split.take, maintenance: within(value, l.floorMaintenance, l.limit - split.take) };
-  const remain = within(value, l.total - l.limit, l.total - l.floorTake - l.floorMaintenance);
+/** One counter changed; the counts always add up. Remain moves Take first, then Maintenance, then Missing, each only down to what is already counted. */
+export function adjustCheckout(split: CheckoutSplit, field: 'take' | 'maintenance' | 'missing' | 'remain', value: number, l: CheckoutLimits): CheckoutSplit {
+  const missing = split.missing ?? 0;
+  const floorMissing = l.floorMissing ?? 0;
+  if (field === 'take') return built(within(value, l.floorTake, l.limit - split.maintenance - missing), split.maintenance, missing);
+  if (field === 'maintenance') return built(split.take, within(value, l.floorMaintenance, l.limit - split.take - missing), missing);
+  if (field === 'missing') return built(split.take, split.maintenance, within(value, floorMissing, l.limit - split.take - split.maintenance));
+  const remain = within(value, l.total - l.limit, l.total - l.floorTake - l.floorMaintenance - floorMissing);
   const target = l.total - remain;
-  const current = split.take + split.maintenance;
-  if (target >= current) return { take: split.take + (target - current), maintenance: split.maintenance };
+  const current = split.take + split.maintenance + missing;
+  if (target >= current) return built(split.take + (target - current), split.maintenance, missing);
   let excess = current - target;
   const fromTake = Math.min(excess, split.take - l.floorTake);
   excess -= fromTake;
-  return { take: split.take - fromTake, maintenance: split.maintenance - Math.min(excess, split.maintenance - l.floorMaintenance) };
+  const fromMaintenance = Math.min(excess, split.maintenance - l.floorMaintenance);
+  excess -= fromMaintenance;
+  const fromMissing = Math.min(excess, missing - floorMissing);
+  return built(split.take - fromTake, split.maintenance - fromMaintenance, missing - fromMissing);
 }
 
-/** "4 take · 1 maintenance · 5 remain (10 in all)": Maintenance only when there is some. */
+/** "4 take · 1 maintenance · 2 missing · 3 remain (10 in all)": Maintenance and Missing only when there is some. */
 export function checkoutSummary(split: CheckoutSplit, total: number): string {
   return [
     `${split.take} take`,
     split.maintenance > 0 ? `${split.maintenance} maintenance` : null,
+    (split.missing ?? 0) > 0 ? `${split.missing} missing` : null,
     `${checkoutRemain(split, total)} remain (${total} in all)`,
   ].filter(Boolean).join(' · ');
 }
