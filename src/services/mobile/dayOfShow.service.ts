@@ -333,9 +333,12 @@ export async function loadDayOfShowSheet(
     ]);
     fresh = buildDayOfShowSheet(gig, contacts, attachments ?? []);
     if (cached?.kept) { fresh.kept = true; if (cached.kept_at !== undefined) fresh.kept_at = cached.kept_at; }
-    fresh.my_arrival = await arrivalForSheet(gigId, cached);
-    fresh.crew_arrivals = await crewArrivalsForSheet(gigId, cached);
-    fresh.crew_others = await crewOthersForSheet(fresh, cached);
+    // Independent of each other (each keeps what the phone had when it cannot be read), so asked for together (#453).
+    [fresh.my_arrival, fresh.crew_arrivals, fresh.crew_others] = await Promise.all([
+      arrivalForSheet(gigId, cached),
+      crewArrivalsForSheet(gigId, cached),
+      crewOthersForSheet(fresh, cached),
+    ]);
   } catch (error) {
     if (cached) return cached;
     throw error;
@@ -362,10 +365,13 @@ export async function keepDayOfShowSheet(gigId: string): Promise<{ roomShort: bo
     ...buildDayOfShowSheet(gig, contacts, attachments ?? []),
     kept: true,
     kept_at: Date.now(),
-    my_arrival: await arrivalForSheet(gigId, cachedCopy),
-    crew_arrivals: await crewArrivalsForSheet(gigId, cachedCopy),
   };
-  sheet.crew_others = await crewOthersForSheet(sheet, cachedCopy);
+  // Independent of each other (each keeps what the phone had when it cannot be read), so asked for together (#453).
+  [sheet.my_arrival, sheet.crew_arrivals, sheet.crew_others] = await Promise.all([
+    arrivalForSheet(gigId, cachedCopy),
+    crewArrivalsForSheet(gigId, cachedCopy),
+    crewOthersForSheet(sheet, cachedCopy),
+  ]);
   await idbStore.putDayOfShow(sheet);
   let roomShort = false;
   for (const doc of sheet.documents) {
