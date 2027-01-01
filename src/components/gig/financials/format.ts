@@ -42,11 +42,11 @@ export function rowName(row: NamedRow): string {
   return row.description || (row.direction === 'out' ? 'Expense' : 'Booking');
 }
 
-/** Stage with its timing: "Paid Oct 11", "Accepted, payment due", "Invoiced, due Oct 20". */
-export function stageText(row: NamedRow, gigEnd?: string | null): string {
+/** Stage with its timing: "Paid Oct 11", "Accepted, payment due", "Invoiced, due Oct 20". On a cancelled gig nothing is due: the plain stage. */
+export function stageText(row: NamedRow, gigEnd?: string | null, cancelled = false): string {
   const label = stageLabel(row.direction, row.stage);
   if (row.stage === 'paid') return row.paid_at ? `${label} ${formatShort(row.paid_at)}` : label;
-  if (outstandingAmount(row) > 0) {
+  if (outstandingAmount(row) > 0 && !cancelled) {
     if (row.due_date && row.due_date < toDateKey(new Date())) return `${label}, overdue since ${formatShort(row.due_date)}`;
     if (row.due_date) return `${label}, due ${formatShort(row.due_date)}`;
     if (isDue(row, gigEnd)) return `${label}, payment due`;

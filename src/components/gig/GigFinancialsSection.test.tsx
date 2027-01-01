@@ -132,6 +132,18 @@ describe('GigFinancialsSection', () => {
     expect(screen.getByText('Gig cancelled')).toBeInTheDocument();
   });
 
+  it('on a cancelled gig no row, badge or payment dialog says due, overdue or due since', async () => {
+    const owed = [
+      { ...base, id: 'fee', direction: 'in', stage: 'invoiced', amount: 1000, date: '2026-07-22', due_date: '2026-08-01', description: 'Performance fee' },
+      { ...base, id: 'rent', direction: 'out', stage: 'invoiced', amount: 300, date: '2026-07-22', due_date: '2026-08-05', description: 'Van hire' },
+    ];
+    vi.mocked(gigService.getGigFinancials).mockResolvedValue(owed as any);
+    const { container } = render(<GigFinancialsSection {...defaultProps} gigStatus="Cancelled" />);
+    await screen.findByTestId('money-in-fee');
+    expect(container.textContent).not.toMatch(/overdue|payment due|, due |due now/i);
+    expect(screen.getAllByText('Invoiced').length).toBeGreaterThanOrEqual(2);
+  });
+
   it('does not call a fee due before the gig is over', async () => {
     vi.mocked(gigService.getGigProfitabilitySummary).mockResolvedValue({ ...summary, dueIn: 0 } as any);
     render(<GigFinancialsSection {...defaultProps} gigEnd="2099-10-03T23:00:00Z" />);
