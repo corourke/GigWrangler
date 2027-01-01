@@ -157,6 +157,37 @@ describe('packingListService.fetchGigPackingList', () => {
     expect(logSelect).not.toMatch(/note|actor|context\)|\*/)
   })
 
+  // Forge's dev test of #668: write a whole lot off, undo it, write it off again: the same record is Missing twice in the log.
+  it('counts a record written off, undone and written off again once, and different partial write-offs separately', async () => {
+    const logRows = [
+      { entity_id: 'lot-9', created_at: '2027-01-01T10:00:00Z', quantity: '4', item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' }, // first write-off (later undone)
+      { entity_id: 'lot-9', created_at: '2027-01-01T11:00:00Z', quantity: '4', item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' }, // the same lot again
+      { entity_id: 'miss-1', created_at: '2027-01-01T10:30:00Z', quantity: '2', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
+      { entity_id: 'miss-2', created_at: '2027-01-01T10:40:00Z', quantity: '1', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
+    ]
+    const tableResponses: Record<string, any> = {
+      gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: 'RACK-1', is_container: false } }], error: null },
+      kits: { data: [], error: null },
+      kit_flattened_cache: { data: [], error: null },
+      activity_log: { data: [...logRows].reverse(), error: null }, // the server may answer in any order
+      assets: { data: [{ id: 'lot-9', status: 'Missing' }, { id: 'miss-1', status: 'Missing' }, { id: 'miss-2', status: 'Missing' }], error: null },
+      inventory_tracking: { data: [], error: null },
+      gigs: { data: { title: 'Test Gig' }, error: null },
+    }
+    const { createClient } = await import('../../utils/supabase/client')
+    vi.mocked(createClient).mockReturnValue(createSupabaseMock(tableResponses, { data: [], error: null }) as any)
+    const { packingListService } = await import('./packingList.service')
+    const result = await packingListService.fetchGigPackingList('gig-1')
+    const byId = Object.fromEntries((result.written_off as any[]).map((w) => [w.id, w.quantity]))
+    expect(byId).toEqual({ 'lot-9': 4, 'miss-1': 2, 'miss-2': 1 })
+    expect((result.written_off as any[])).toHaveLength(3)
+    // the newest row is the one that counts
+    const later = { ...tableResponses, activity_log: { data: [{ ...logRows[0], quantity: '3' }, { ...logRows[1], quantity: '5' }], error: null } }
+    vi.mocked(createClient).mockReturnValue(createSupabaseMock(later, { data: [], error: null }) as any)
+    const again = await packingListService.fetchGigPackingList('gig-1')
+    expect((again.written_off as any[]).find((w) => w.id === 'lot-9').quantity).toBe(5)
+  })
+
   it('returns hierarchy edges and per-kit direct (non-flattened) assets, for rendering a true nested tree', async () => {
     // "Rack" (not a container) directly contains both "Mic Case" (a nested
     // sub-kit) and its own direct asset "Cable Snake" — the tree view needs
