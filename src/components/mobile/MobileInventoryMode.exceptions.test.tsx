@@ -146,6 +146,23 @@ describe('Unload exceptions', () => {
       expect(screen.queryByRole('button', { name: /^Exceptions with/ })).not.toBeInTheDocument()
     })
 
+    it('the Exceptions button is on the same row as the Location box, to its right, in every mode, below the mode chips', async () => {
+      const user = userEvent.setup()
+      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+      await screen.findByText("20' XLR")
+      for (const mode of SCANNING_MODES) {
+        await user.click(screen.getByText(mode.label))
+        const location = screen.getByLabelText('Current location')
+        const button = screen.getByRole('button', { name: 'Exceptions' })
+        expect(button.parentElement).toBe(location.parentElement) // one row
+        expect(location.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // to its right
+        const chip = screen.getByText(mode.label)
+        expect(chip.compareDocumentPosition(location) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // chips stay above
+        expect(button.className).toMatch(/h-9/) // 36px
+        expect(button.className).toMatch(/px-2\.5/) // 10px sides
+      }
+    })
+
     it('there is one Exceptions control, in the header, and a Viewer has none', async () => {
       const user = userEvent.setup()
       const { unmount } = render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)

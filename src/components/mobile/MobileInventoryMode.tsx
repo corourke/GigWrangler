@@ -294,30 +294,28 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
           </div>
 
           <div className="px-4 pb-3">
-            <input
-              type="text"
-              list="location-suggestions"
-              placeholder="Location (e.g. Truck 1, Warehouse A)"
-              className="w-full bg-muted/50 border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-sky-500 transition-all"
-              value={locationInput}
-              onChange={(event) => setLocationInput(event.target.value)}
-              aria-label="Current location"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                list="location-suggestions"
+                placeholder="Location (e.g. Truck 1, Warehouse A)"
+                className="min-w-0 flex-1 h-9 bg-muted/50 border-none rounded-xl px-3 text-sm focus:ring-2 focus:ring-sky-500 transition-all"
+                value={locationInput}
+                onChange={(event) => setLocationInput(event.target.value)}
+                aria-label="Current location"
+              />
+              {canUseExceptions ? (
+                <Button variant={exceptionsOn ? 'default' : 'outline'} className="h-9 px-2.5 text-[13px] shrink-0" aria-pressed={exceptionsOn} onClick={() => setExceptionsMode(!exceptionsMode)}>
+                  {exceptionsOn ? 'Done' : 'Exceptions'}
+                </Button>
+              ) : null}
+            </div>
             <datalist id="location-suggestions">
               {Array.from(new Set(SCANNING_MODES.map((mode) => mode.locationLabel))).map((label) => (
                 <option key={label} value={label} />
               ))}
             </datalist>
-            {canUseExceptions ? (
-              <>
-                <div className="mt-2 flex gap-2">
-                  <Button variant={exceptionsOn ? 'default' : 'outline'} className="h-10" aria-pressed={exceptionsOn} onClick={() => setExceptionsMode(!exceptionsMode)}>
-                    {exceptionsOn ? 'Done' : 'Exceptions'}
-                  </Button>
-                </div>
-                {exceptionsOn ? <p className="mt-1.5 text-xs text-muted-foreground">{problemsOn ? 'Tap a line to handle part of it.' : 'Tap a line to take out only some of it.'}</p> : null}
-              </>
-            ) : null}
+            {canUseExceptions && exceptionsOn ? <p className="mt-1.5 text-xs text-muted-foreground">{problemsOn ? 'Tap a line to handle part of it.' : 'Tap a line to take out only some of it.'}</p> : null}
           </div>
         </div>
 
