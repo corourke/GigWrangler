@@ -725,7 +725,9 @@ describe('GigListScreen: records the order a gig was opened from (#477)', () => 
 
 // #503: a Prep entry outside the gig's span shows on the calendar as its own, lighter item.
 describe('GigListScreen calendar: Prep entries (#503)', () => {
-  const hours = (h: number) => new Date(new Date(futureGig.start).getTime() + h * 3600000).toISOString();
+  // A fixed mid-month day, so the month the calendar opens on never depends on today's date.
+  const prepGig = { ...futureGig, start: '2026-06-16T14:00:00.000Z', end: '2026-06-16T18:00:00.000Z' };
+  const hours = (h: number) => new Date(new Date(prepGig.start).getTime() + h * 3600000).toISOString();
   const entry = (id: string, name: string, from: number, to: number) => ({ id, gig_id: 'gig-future', activity_type: name, start_time: hours(from), end_time: hours(to) });
 
   const renderCalendar = (onViewGig = vi.fn()) => {
@@ -737,13 +739,17 @@ describe('GigListScreen calendar: Prep entries (#503)', () => {
     return onViewGig;
   };
 
+  afterEach(() => { vi.useRealTimers(); });
+
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
     vi.clearAllMocks();
     localStorage.clear();
     sessionStorage.clear();
     // Open the calendar on the month of the Prep entry (an hour before the gig starts).
     sessionStorage.setItem('gw.gigListView.user-1.org-1', JSON.stringify({ calendarDate: hours(-5), calendarView: 'month' }));
-    vi.mocked(getGigsForOrganization).mockResolvedValue([futureGig, pastGig]);
+    vi.mocked(getGigsForOrganization).mockResolvedValue([prepGig, pastGig]);
     vi.mocked(getPrepEntriesForGigs).mockResolvedValue([
       entry('p-out', 'Equipment check', -6, -4),
       entry('p-in', 'Cable check', 0.5, 1),

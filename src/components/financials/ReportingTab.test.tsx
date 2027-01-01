@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, within, waitFor } from '@testing-library/react';
 import { renderWithQuery as render } from '../../test/renderWithQuery';
 import userEvent from '@testing-library/user-event';
@@ -72,9 +72,15 @@ const withData = (d: { lines?: unknown[]; gigRows?: unknown[]; assets?: unknown[
   scheduleC: [{ code: '9', label: 'Car and truck expenses' }, { code: '22', label: 'Supplies' }], equipmentCategories: ['Audio'],
 } as any);
 
+// The reports default to this year and the fixtures are 2026's: pin today so the tests mean the same on any day of any year.
 describe('ReportingTab (#125)', () => {
-  beforeEach(() => vi.clearAllMocks());
-  const year = String(new Date().getFullYear());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+  const year = '2026'; // the pinned year
 
   const open = async (onEditAsset = vi.fn()) => {
     render(<ReportingTab organizationId="org-1" organizationName="Act4 Audio" onEditAsset={onEditAsset} />);
