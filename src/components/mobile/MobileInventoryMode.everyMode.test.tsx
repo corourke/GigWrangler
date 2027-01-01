@@ -264,3 +264,45 @@ describe.each(MODES.map((m) => [m.label, m] as const))('Exceptions in %s', (_lab
     expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(0)
   })
 })
+
+// E10: the line text says what was done to it.
+describe('what a line says about maintenance and missing', () => {
+  const render0 = async (modeLabel: string, patch: (l: any) => void) => {
+    vi.clearAllMocks()
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    const l = list() as any
+    patch(l)
+    vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: 'Show Day' }])
+    vi.mocked(idbStore.getPackingList).mockImplementation(async () => l)
+    vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => l as any)
+    const user = userEvent.setup()
+    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+    await screen.findByText('Stage Box')
+    await user.click(screen.getByText(modeLabel))
+  }
+
+  it.each(MODES.map((m) => [m.label] as const))('%s: a lot line only sent to maintenance says "1 maintenance"', async (label) => {
+    await render0(label, (l) => { l.maintenance_split = { 'lot-xlr': 1 } })
+    const row = (await screen.findByText("10' XLR")).closest('div.items-stretch') as HTMLElement
+    expect(within(row).getByText('1 maintenance')).toBeInTheDocument()
+  })
+
+  it.each(MODES.map((m) => [m.label] as const))('%s: an Any line only sent to maintenance says "1 maintenance"', async (label) => {
+    await render0(label, (l) => { l.item_records['item-xlr20'].push({ id: 'lot-m', quantity: 1, at_home: 0, at_gig: 0, status: 'Maintenance', created_at: '2026-02-01T00:00:00Z' }) })
+    const row = (await screen.findByText("20' XLR")).closest('div.items-stretch') as HTMLElement
+    expect(within(row).getByText('1 maintenance')).toBeInTheDocument()
+  })
+
+  it('Unload: lot and Any lines say "N missing" for pieces written off at Unload', async () => {
+    await render0('Unload', (l) => {
+      l.written_off_unload = [
+        { id: 'lot-xlr', item_id: null, kit_id: 'box', lot_id: 'lot-xlr', quantity: 2 },
+        { id: 'miss-a', item_id: 'item-xlr20', kit_id: 'box', lot_id: 'lot-20', quantity: 3 },
+      ]
+    })
+    const lot = (await screen.findByText("10' XLR")).closest('div.items-stretch') as HTMLElement
+    expect(within(lot).getByText('2 missing')).toBeInTheDocument()
+    const any = screen.getByText("20' XLR").closest('div.items-stretch') as HTMLElement
+    expect(within(any).getByText('3 missing')).toBeInTheDocument()
+  })
+})

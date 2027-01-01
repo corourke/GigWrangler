@@ -510,7 +510,11 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           const piecesHere = assetTracking?.status === selectedMode.resultingStatus
                             ? Number((assetTracking as any).quantity ?? line) || line
                             : 0;
-                          const lotMissing = packingList && selectedMode.resultingStatus !== RETURNED_STATUS ? inventoryTrackingService.getLotLineMissing(packingList, trackKitId, assetId) : 0;
+                          // Missing written off from this mode, or at Unload (its own list: never part of a checkout line's count).
+                          const lotMissing = packingList ? inventoryTrackingService.getLotLineMissing(packingList, trackKitId, assetId, selectedMode.resultingStatus === RETURNED_STATUS) : 0;
+                          const lotMaintenance = packingList && selectedMode.resultingStatus !== RETURNED_STATUS
+                            ? Math.min(Math.max(0, line - piecesHere), Math.max(0, Number(packingList?.maintenance_split?.[assetId] ?? 0) || 0))
+                            : 0;
                           const isAssetChecked = inventoryTrackingService.getLotLineDone(packingList, trackKitId, assetId, line, selectedMode.resultingStatus) >= line;
                           // Unload only, and only while pieces are still out: a way to say some did not come back (#598).
                           const writtenOff = isRetired(asset);
@@ -547,6 +551,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                                     {isLotLine && piecesHere > 0 && piecesHere < line ? `${piecesHere} / ${line}` : `Qty: ${line}`}
                                   </span>
                                   {lotMissing > 0 ? <span className="text-[10px] text-destructive">{`${lotMissing} missing`}</span> : null}
+                                  {lotMaintenance > 0 ? <span className="text-[10px] text-amber-700">{`${lotMaintenance} maintenance`}</span> : null}
                                   <TrackingStatusBadge status={writtenOff ? 'Missing' : assetTracking?.status} />
                                   {(assetTracking as any)?.pending && <WaitingMarker />}
                                   {asset?.status === 'Maintenance' ? (
@@ -622,11 +627,11 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           const filled = packingList ? inventoryTrackingService.getAnySlotFilled(packingList, slot, selectedMode.resultingStatus) : 0;
                           const done = packingList ? inventoryTrackingService.getAnySlotDone(packingList, slot, selectedMode.resultingStatus) : 0;
                           const isFull = done >= slot.quantity;
-                          // Outside Unload the line also says what is in or flagged for maintenance, once some of it is taken (X4).
-                          const inMaintenance = packingList && filled > 0 && selectedMode.resultingStatus !== RETURNED_STATUS
+                          // Outside Unload the line says what is in or flagged for maintenance (E10), taken or not; completeness still needs something taken (X4).
+                          const inMaintenance = packingList && selectedMode.resultingStatus !== RETURNED_STATUS
                             ? Math.min(inventoryTrackingService.getAnySlotMaintenance(packingList, slot), Math.max(0, slot.quantity - filled))
                             : 0;
-                          const missingHere = packingList && selectedMode.resultingStatus !== RETURNED_STATUS ? inventoryTrackingService.getAnySlotMissing(packingList, slot) : 0;
+                          const missingHere = packingList ? inventoryTrackingService.getAnySlotMissing(packingList, slot, selectedMode.resultingStatus === RETURNED_STATUS) : 0;
                           const slotCandidates = problemsOn && !isFull
                             ? exceptionCandidates(slot.kit_id, packingList?.item_records?.[slot.item_id] || [], slot.item_name)
                             : [];

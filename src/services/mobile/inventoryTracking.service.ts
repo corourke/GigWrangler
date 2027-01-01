@@ -250,14 +250,14 @@ const getAnySlotMaintenance = (packingList: any, slot: AnySlot): number => {
 };
 
 /** Pieces of this item written off as Missing from a checkout mode for this gig, under the line's kit (X3b). */
-const getAnySlotMissing = (packingList: any, slot: AnySlot): number =>
-  ((packingList?.written_off || []) as { item_id: string | null; kit_id: string | null; quantity: number }[])
+const getAnySlotMissing = (packingList: any, slot: AnySlot, atUnload = false): number =>
+  ((packingList?.[atUnload ? 'written_off_unload' : 'written_off'] || []) as { item_id: string | null; kit_id: string | null; quantity: number }[])
     .filter((w) => w.item_id === slot.item_id && w.kit_id === slot.kit_id)
     .reduce((n, w) => n + Math.max(0, Number(w.quantity) || 0), 0);
 
 /** Pieces written off as Missing from a checkout mode for this gig from this lot, under the line's kit. */
-const getLotLineMissing = (packingList: any, kitId: string, assetId: string): number =>
-  ((packingList?.written_off || []) as { lot_id: string; kit_id: string | null; quantity: number }[])
+const getLotLineMissing = (packingList: any, kitId: string, assetId: string, atUnload = false): number =>
+  ((packingList?.[atUnload ? 'written_off_unload' : 'written_off'] || []) as { lot_id: string; kit_id: string | null; quantity: number }[])
     .filter((w) => w.lot_id === assetId && w.kit_id === kitId)
     .reduce((n, w) => n + Math.max(0, Number(w.quantity) || 0), 0);
 
