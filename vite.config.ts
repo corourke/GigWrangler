@@ -119,9 +119,17 @@
       // Only for the Sentry upload; 'hidden' leaves no sourceMappingURL in the shipped files.
       sourcemap: sentryUpload ? 'hidden' : false,
       rollupOptions: {
-        // Many small shared files (one per icon, per date function) made a cold load of a screen fetch dozens of files; chunks
-        // smaller than this are merged into a neighbour that shares their importers (#453).
-        output: { experimentalMinChunkSize: 20_000 },
+        output: {
+          experimentalMinChunkSize: 6_000,
+          // Many tiny shared files (one per icon, per date function) made a cold load of a screen fetch dozens of files (#453):
+          // chunks under 6 KB are merged into a neighbour that shares their importers (a bigger threshold grows the entry chunk
+          // past its budget), and the icon and date libraries each become one file of their own, outside the entry chunk.
+          manualChunks(id: string) {
+            if (id.includes('node_modules/lucide-react')) return 'icons';
+            if (id.includes('node_modules/date-fns')) return 'date-fns';
+            return undefined;
+          },
+        },
       },
     },
     server: {

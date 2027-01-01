@@ -10,8 +10,8 @@ describe('LIMITS', () => {
   });
 
   // #453: a cold load of a screen fetches every small file on its path, so the number of script files is kept down too.
-  it('caps how many script files the build may have (134 after merging tiny chunks, 207 before)', () => {
-    expect(LIMITS.jsFilesMax).toBe(160);
+  it('caps how many script files the build may have (98 after merging small chunks, 207 before)', () => {
+    expect(LIMITS.jsFilesMax).toBe(120);
   });
 });
 

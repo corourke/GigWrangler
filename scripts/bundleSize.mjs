@@ -11,7 +11,7 @@ export const LIMITS = {
   fileMax: 2_097_152,
   // How many script files the build may have. A cold load of a screen fetches every small file on its path (#453): 207 before
   // tiny chunks were merged (vite.config.ts experimentalMinChunkSize), 134 after. Raise it only with a reason.
-  jsFilesMax: 160,
+  jsFilesMax: 120,
 };
 
 /**
