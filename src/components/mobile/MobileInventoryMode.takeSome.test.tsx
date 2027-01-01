@@ -91,9 +91,10 @@ import { SCANNING_MODES } from '../../config/inventoryWorkflow'
 const PACK_OUT = SCANNING_MODES[0]
 const UNLOAD = SCANNING_MODES.find((m) => m.id === 'unload')!
 // A container with one "any" line of 11 drawn from three lots of 4, so a partial take-out has lots to come from.
-const records: Record<string, any[]> = {
-  'item-xlr20': [1, 2, 3].map((n) => ({ id: `lot-${n}`, quantity: 4, at_home: 4, at_gig: 0, created_at: `2026-01-0${n}T00:00:00Z` })),
-}
+const defaultRecords = () => ({
+  'item-xlr20': [1, 2, 3].map((n) => ({ id: `lot-${n}`, quantity: 4, at_home: 4, at_gig: 0, status: 'Active', created_at: `2026-01-0${n}T00:00:00Z` })),
+})
+let records: Record<string, any[]> = defaultRecords()
 let tracking: any[] = []
 let lotLines: any[] = []
 const list = () => ({
@@ -114,6 +115,7 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     vi.clearAllMocks()
     tracking = []
     lotLines = []
+    records = defaultRecords()
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
     vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: 'Show Day' }])
     vi.mocked(idbStore.getPackingList).mockImplementation(async () => list())
@@ -248,6 +250,52 @@ describe('Exceptions in every mode: take out only some of a container\'s "any" l
     await waitFor(() => expect(written().length).toBeGreaterThan(0))
     expect(written().map((r) => [r.asset_id, r.kit_id, r.quantity])).toEqual([['lot-x', 'box', 4]])
     expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledWith(expect.objectContaining({ gigId: 'gig-1', assetId: 'lot-x', quantity: 2 }))
+  })
+
+  it('remembers what is in maintenance: the sheet opens with it, it cannot go lower, and Take cannot pass what is left at home', async () => {
+    // lot 1 lost a piece to maintenance (4 left at home) and that piece is its own record in Maintenance
+    records['item-xlr20'] = [
+      { id: 'lot-1', quantity: 4, at_home: 4, at_gig: 0, status: 'Active', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'lot-2', quantity: 5, at_home: 5, at_gig: 0, status: 'Active', created_at: '2026-01-02T00:00:00Z' },
+      { id: 'split-1', quantity: 1, at_home: 0, at_gig: 0, status: 'Maintenance', created_at: '2026-01-03T00:00:00Z' },
+    ]
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
+    const dialog = await sheet()
+    expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(1)
+    await user.click(within(dialog).getByRole('button', { name: 'One fewer Maintenance' }))
+    expect(within(dialog).getByRole('spinbutton', { name: 'Maintenance' })).toHaveValue(1)
+    await setCount(user, 'Take', 30)
+    expect(within(dialog).getByRole('spinbutton', { name: 'Take' })).toHaveValue(9) // 4 + 5 at home
+    expect(within(dialog).getByRole('status')).toHaveTextContent('9 take · 1 maintenance · 1 remain (11 in all)')
+  })
+
+  it('sends the maintenance piece first, from a lot with nothing out here, then writes the Take', async () => {
+    tracking = [out('lot-1', 4)]
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: /20' XLR/ }))
+    await sheet()
+    await setCount(user, 'Take', 6)
+    await setCount(user, 'Maintenance', 1)
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledTimes(1))
+    const call = vi.mocked(inventoryTrackingService.sendToMaintenance).mock.calls[0][0]
+    expect(['lot-2', 'lot-3']).toContain(call.assetId) // lot 1 has 4 out here: a flag there would only wait
+    await waitFor(() => expect(written().length).toBeGreaterThan(0))
+    expect(vi.mocked(inventoryTrackingService.sendToMaintenance).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(offlineSyncService.queueTrackingUpdate).mock.invocationCallOrder[0])
+  })
+
+  it('the title leaves room for the close button and wraps a long name (320px)', async () => {
+    const user = userEvent.setup()
+    await openLine(user)
+    await user.click(await screen.findByRole('button', { name: "Check 20' XLR" }))
+    const dialog = await sheet()
+    const title = within(dialog).getByText("Exceptions: 20' XLR")
+    expect(title.className).toMatch(/pr-8/)
+    expect(title.className).toMatch(/break-words/)
   })
 
   it('Apply is off until something changes', async () => {
