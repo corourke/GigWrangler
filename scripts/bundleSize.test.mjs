@@ -8,6 +8,11 @@ describe('LIMITS', () => {
     expect(LIMITS.entryMax).toBe(880_000);
     expect(LIMITS.fileMax).toBe(2_097_152);
   });
+
+  // #453: a cold load of a screen fetches every small file on its path, so the number of script files is kept down too.
+  it('caps how many script files the build may have (98 after merging small chunks, 207 before)', () => {
+    expect(LIMITS.jsFilesMax).toBe(120);
+  });
 });
 
 describe('findEntryChunk', () => {
@@ -123,5 +128,16 @@ describe('forbiddenInEntry (A21)', () => {
 
   it('covers the calendar and the charts', () => {
     expect(ENTRY_FORBIDDEN.map((f) => f.name)).toEqual(['react-big-calendar', 'recharts']);
+  });
+
+  it('fails when the build has more script files than allowed, counting scripts only', () => {
+    const many = (n) => Array.from({ length: n }, (_, i) => ({ file: `static/c${i}.js`, bytes: 10, isEntry: false }));
+    const css = [{ file: 'static/a.css', bytes: 10, isEntry: false }, { file: 'static/b.css', bytes: 10, isEntry: false }];
+    expect(checkSizes([...many(3), ...css], { entryMax: 1000, fileMax: 2000, jsFilesMax: 3 }).ok).toBe(true);
+    const over = checkSizes(many(4), { entryMax: 1000, fileMax: 2000, jsFilesMax: 3 });
+    expect(over.ok).toBe(false);
+    expect(over.failures[0]).toMatch(/4 script files/);
+    // no limit given: not checked
+    expect(checkSizes(many(400), { entryMax: 1000, fileMax: 2000 }).ok).toBe(true);
   });
 });
