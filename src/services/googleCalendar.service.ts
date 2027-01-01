@@ -425,6 +425,18 @@ export async function syncAllGigsForUser(
     onProgress?.(progress, totalOps);
   }
 
+  // A Prep entry outside a gig's hours has its own event (#513): the server brings this person's calendar in line for each such gig.
+  try {
+    const { data: prepRows } = await supabase
+      .from('gig_schedule_entries').select('gig_id').eq('entry_type', 'prep').in('gig_id', gigsToSync.map(g => g.id));
+    for (const gigId of [...new Set(((prepRows ?? []) as { gig_id: string }[]).map(r => r.gig_id))]) {
+      const { error } = await supabase.functions.invoke('server/integrations/google-calendar/sync-prep-events', { method: 'POST', body: { gig_id: gigId } });
+      if (error) console.error(`Prep events for gig ${gigId} were not synced`, error);
+    }
+  } catch (err) {
+    console.error('Prep events were not synced', err);
+  }
+
   return { synced, failed, total: gigsToSync.length };
 }
 
