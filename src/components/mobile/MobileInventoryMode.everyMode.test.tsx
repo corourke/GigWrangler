@@ -129,6 +129,16 @@ describe.each(MODES.map((m) => [m.label, m] as const))('Exceptions in %s', (_lab
     expect(calls()[0]).toMatchObject({ kitId: 'box', assetId: 'lot-xlr' })
   })
 
+  it('off: a qty-5 lot with 2 pieces split off to maintenance takes the 3 at home, not the whole line', async () => {
+    const split = () => ({ ...list(), maintenance_split: { 'lot-xlr': 2 } })
+    vi.mocked(idbStore.getPackingList).mockImplementation(async () => split())
+    vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => split() as any)
+    const user = userEvent.setup()
+    await start(user, false)
+    await user.click(await screen.findByRole('button', { name: "Check 10' XLR" }))
+    expect(calls()[0]).toMatchObject({ assetId: 'lot-xlr', quantity: 3 })
+  })
+
   it('off: checking a qty-1 unit moves it', async () => {
     const user = userEvent.setup()
     await start(user, false)

@@ -439,8 +439,11 @@ export function useInventoryScreen(gigId: string | null) {
     const holds = latest && latest.status !== RETURNED_STATUS && latest.status !== selectedMode.resultingStatus
       ? Math.max(1, Number((latest as any).quantity ?? line) || 1)
       : 0;
+    // Outside Unload the pieces already in (or flagged for) maintenance are not taken, as in a whole-kit tick (E8).
+    const count = holds || (selectedMode.resultingStatus === RETURNED_STATUS ? line : line - inventoryTrackingService.getLotLineMaintenance(packingList, assetId));
+    if (count <= 0) { toast('Nothing at home to take'); return; }
     await guardPack(kitId, assetId, async () => {
-      await scanLot(kitId, assetId, holds || line, selectedMode.resultingStatus);
+      await scanLot(kitId, assetId, count, selectedMode.resultingStatus);
       toast.success('Item checked');
     });
   }, [guardPack, packingList, scanLot, selectedMode]);
