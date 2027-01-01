@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { desiredPrepEvents, planPrepSync, prepEventId, reconcilePrepEvents, type LedgerRow, type DesiredPrepEvent } from './prepCalendarEvents';
+import { desiredPrepEvents, planPrepSync, prepEventId, reconcilePrepEvents, removePrepEventsForAllUsers, type LedgerRow, type DesiredPrepEvent } from './prepCalendarEvents';
 import { prepCalendarItems } from '../../../../../src/utils/prepCalendarItems';
 
 // #513: a Prep entry outside its gig's own start and end is its own Google Calendar event, "<gig> · <entry>", for each connected
@@ -147,5 +147,65 @@ describe('reconcilePrepEvents (Google is mocked)', () => {
     const out = await run(fetchFn, { create: [want('a')], remove: [row('r')] }, logs);
     const everything = JSON.stringify({ logs, out });
     expect(everything).not.toMatch(/tok-secret-123|Bearer|Authorization|refresh/i);
+  });
+});
+
+// Forge's dev test of #662: deleting a gig removes its Prep events from EVERY connected person's calendar (each with their own
+// connection), not only the person who deleted it; a person whose connection is gone does not block the others.
+describe('removePrepEventsForAllUsers (Google is mocked)', () => {
+  const reply = (status: number) => ({ ok: status >= 200 && status < 300, status, json: async () => ({}), body: { cancel: async () => {} } }) as any;
+  const row = (id: string): LedgerRow => ({ entry_id: id, google_event_id: prepEventId(id), content_hash: 'h', sync_status: 'synced' });
+  const byUser = new Map([['user-a', [row('e1'), row('e2')]], ['user-b', [row('e1'), row('e3')]]]);
+  const connection = (user: string) => ({ accessToken: `token-of-${user}-secret`, calendarId: `cal-${user}@example.test` });
+
+  it('deletes each person\'s events from their own calendar with their own token', async () => {
+    const calls: { user: string; url: string; auth: string }[] = [];
+    const fetchFn = vi.fn(async (url: string, init: any) => {
+      calls.push({ user: /token-of-(user-[ab])/.exec(init.headers.Authorization)![1], url, auth: init.headers.Authorization });
+      return reply(204);
+    });
+    const out = await removePrepEventsForAllUsers({ rowsByUser: byUser, connectionFor: async (u) => connection(u), fetchFn });
+    expect(calls).toHaveLength(4);
+    for (const c of calls) expect(c.url).toContain(`cal-${c.user}%40example.test`);
+    expect(calls.filter((c) => c.user === 'user-a').map((c) => c.url.split('/events/')[1])).toEqual([prepEventId('e1'), prepEventId('e2')]);
+    expect(out.removed).toEqual({ 'user-a': ['e1', 'e2'], 'user-b': ['e1', 'e3'] });
+    expect(out.skipped).toEqual([]);
+  });
+
+  it('a person with no connection (revoked or gone) is skipped and logged without the token; the others still go', async () => {
+    const logs: { event: string; data: Record<string, unknown> }[] = [];
+    const fetchFn = vi.fn(async () => reply(204));
+    const out = await removePrepEventsForAllUsers({
+      rowsByUser: byUser,
+      connectionFor: async (u) => { if (u === 'user-a') throw new Error('revoked'); return connection(u); },
+      fetchFn, log: (event, data) => logs.push({ event, data }),
+    });
+    expect(out.removed).toEqual({ 'user-b': ['e1', 'e3'] });
+    expect(out.skipped).toEqual(['user-a']);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(logs)).not.toContain('secret');
+    expect(logs.map((l) => l.event)).toContain('calendar.prep_remove_skipped');
+  });
+
+  it('a person with no calendar chosen is skipped', async () => {
+    const fetchFn = vi.fn(async () => reply(204));
+    const out = await removePrepEventsForAllUsers({ rowsByUser: byUser, connectionFor: async () => null, fetchFn });
+    expect(out.skipped).toEqual(['user-a', 'user-b']);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('Google asking to slow down (429) or failing (5xx) stops that person only', async () => {
+    const fetchFn = vi.fn(async (_url: string, init: any) => (init.headers.Authorization.includes('user-a') ? reply(429) : reply(204)));
+    const out = await removePrepEventsForAllUsers({ rowsByUser: byUser, connectionFor: async (u) => connection(u), fetchFn });
+    expect(out.removed).toEqual({ 'user-b': ['e1', 'e3'] });
+    expect(out.stopped).toEqual(['user-a']);
+    // user-a: one call, then no more for that person
+    expect(fetchFn.mock.calls.filter((c: any[]) => c[1].headers.Authorization.includes('user-a'))).toHaveLength(1);
+  });
+
+  it('an event already gone (404, 410) counts as removed', async () => {
+    const fetchFn = vi.fn(async () => reply(410));
+    const out = await removePrepEventsForAllUsers({ rowsByUser: new Map([['user-a', [row('e1')]]]), connectionFor: async (u) => connection(u), fetchFn });
+    expect(out.removed).toEqual({ 'user-a': ['e1'] });
   });
 });
