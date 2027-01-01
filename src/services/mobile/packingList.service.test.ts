@@ -181,11 +181,24 @@ describe('packingListService.fetchGigPackingList', () => {
     const byId = Object.fromEntries((result.written_off as any[]).map((w) => [w.id, w.quantity]))
     expect(byId).toEqual({ 'lot-9': 4, 'miss-1': 2, 'miss-2': 1 })
     expect((result.written_off as any[])).toHaveLength(3)
-    // the newest row is the one that counts
-    const later = { ...tableResponses, activity_log: { data: [{ ...logRows[0], quantity: '3' }, { ...logRows[1], quantity: '5' }], error: null } }
-    vi.mocked(createClient).mockReturnValue(createSupabaseMock(later, { data: [], error: null }) as any)
-    const again = await packingListService.fetchGigPackingList('gig-1')
-    expect((again.written_off as any[]).find((w) => w.id === 'lot-9').quantity).toBe(5)
+  })
+
+  it('when a record has two log rows, the newest one says how many', async () => {
+    const row = (created_at: string, quantity: string) => ({ entity_id: 'lot-9', created_at, quantity, item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' })
+    const tableResponses: Record<string, any> = {
+      gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: 'RACK-1', is_container: false } }], error: null },
+      kits: { data: [], error: null },
+      kit_flattened_cache: { data: [], error: null },
+      activity_log: { data: [row('2027-01-01T11:00:00Z', '5'), row('2027-01-01T10:00:00Z', '3')], error: null },
+      assets: { data: [{ id: 'lot-9', status: 'Missing' }], error: null },
+      inventory_tracking: { data: [], error: null },
+      gigs: { data: { title: 'Test Gig' }, error: null },
+    }
+    const { createClient } = await import('../../utils/supabase/client')
+    vi.mocked(createClient).mockReturnValue(createSupabaseMock(tableResponses, { data: [], error: null }) as any)
+    const { packingListService } = await import('./packingList.service')
+    const result = await packingListService.fetchGigPackingList('gig-1')
+    expect((result.written_off as any[])).toEqual([{ id: 'lot-9', item_id: 'item-9', kit_id: 'rack', lot_id: 'lot-9', quantity: 5 }])
   })
 
   it('returns hierarchy edges and per-kit direct (non-flattened) assets, for rendering a true nested tree', async () => {
