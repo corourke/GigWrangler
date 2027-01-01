@@ -1,3 +1,4 @@
+import { useAfterFirstPaint } from '../hooks/useAfterFirstPaint';
 import { lazy, ReactNode, Suspense } from 'react';
 import {
   Routes,
@@ -88,6 +89,7 @@ function useOrgScope() {
 /** Mobile chrome (header + bottom nav) wrapping the active mobile screen. */
 function MobileShell({ active, children }: { active: string; children: ReactNode }) {
   const { organizations, userRole, user, selectedOrganization } = useAuth();
+  const saveAheadReady = useAfterFirstPaint();
   const nav = useNav();
   const navigate = useNavigate();
   const onNavigate = (route: string) => {
@@ -107,7 +109,8 @@ function MobileShell({ active, children }: { active: string; children: ReactNode
       userRole={userRole}
     >
       {/* Today's day-of-show sheets are saved on the phone from any screen, not only Today (§3e). */}
-      {hasTodayTab(userRole) && (
+      {/* Started once the screen has drawn and the browser is idle, so it does not compete with the screen's first requests (#453). */}
+      {hasTodayTab(userRole) && saveAheadReady && (
         <Suspense fallback={null}>
           <SaveTodaySheetsAhead userId={user?.id} orgId={selectedOrganization?.id} role={userRole} />
         </Suspense>
