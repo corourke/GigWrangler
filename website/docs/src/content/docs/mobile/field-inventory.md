@@ -60,8 +60,10 @@ its sheet instead.
 
 Gear without tags, such as cables and stands, is kept in lots. Tap a lot's line, and
 the whole line is checked off: everything it calls for, or what the kit already holds
-from an earlier step (in **Unload**, everything that went out comes back). Scanning a
-lot's tag does the same. There's no number to enter.
+from an earlier step (in **Unload**, everything that went out comes back). Outside
+**Unload**, pieces of the lot that are in maintenance, or flagged for it, aren't taken;
+if none are at home, it says "Nothing at home to take". Scanning a lot's tag does the
+same. There's no number to enter.
 
 To take out or bring back only part of a line, use [Exceptions](#taking-out-only-some).
 A line with only some done shows how many, such as "6 / 8", and stays unchecked until
