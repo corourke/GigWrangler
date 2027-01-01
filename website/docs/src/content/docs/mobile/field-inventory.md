@@ -82,21 +82,30 @@ kit or a box calls for. Outside **Unload**, tap **Exceptions**, beside the **Loc
 and Admins): "Tap a line to take out only some of it." appears, and a container's lines
 are listed so you can reach them (a plain kit's lines are always listed). The button reads **Done** while this is on.
 
-Tap an "any" line, in a kit or a box, and a counter opens with the item's name and **How many**, such as
-"Line calls for 11; 4 already counted". Use **One fewer** and **One more**, or type the
-number: it's the total taken out so far, so it starts at what's already out and can't go
-below it. Tap **Confirm** (or **Cancel**). Only the difference is written, taken from
-the item's oldest lots first, and the kit or box itself isn't checked off.
+Tap an "any" line or a lot's line, in a kit or a box, and **Exceptions:** *item* opens,
+with a note such as "Line calls for 11; 4 already counted". Split the line three ways:
 
-You see, for example, "XLR Cable, 50 ft: 4 of 11", and the line shows "Any · 4 / 11";
-the kit's "N of M" count updates too. If there isn't enough at
-home, it says so, such as "XLR Cable, 50 ft: 3 short. Scan tagged ones to fill the
-rest." When the line is full you see "Item checked". Checking off the whole kit or box later
-tops the line up to what it calls for; the 4 already out stay.
+- **Take**: what goes out now.
+- **Maintenance**: what goes for repair instead. When you flag more, **Maintenance
+  location**, **Expected back** and **Note** appear.
+- **Remain**: what stays behind. In **Pack-Out** it "stays in the warehouse"; in
+  **Load Truck**, **Load-In** and **Load-Out** it "stays where it is".
 
-A lot's line opens its usual [counter](#counting-pieces), now inside a container too, and
-a unit is still checked off with a tap. Taking out fewer than you already have, or
-bringing back only some outside **Unload**, isn't possible yet.
+Use the **One fewer** and **One more** buttons beside each. **Take** and
+**Maintenance** are totals so far: they start at what's already counted or flagged and
+can't go lower. A line sums it up, such as "4 take · 1 maintenance · 6 remain (11 in
+all)" (a part that's 0 is left out). **Apply** works once something has changed; tap it,
+or **Cancel**.
+
+Only the difference is written, taken from the item's oldest lots first. **Remain**
+writes nothing, and the kit or box itself isn't checked off. You see the summary, and the
+line shows, for example, "Any · 4 / 11"; the kit's "N of M" count updates too. If there
+isn't enough at home, it says so, such as "XLR Cable, 50 ft: 3 short. Scan tagged ones
+to fill the rest." Checking off the whole kit or box later tops the line up to what it
+calls for; what's already out stays.
+
+A unit is still checked off with a tap. Taking out fewer than you already have, marking
+pieces missing, or bringing back only some outside **Unload** isn't possible yet.
 
 ## Before you pack
 
