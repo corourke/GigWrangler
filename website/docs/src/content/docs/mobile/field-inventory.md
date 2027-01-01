@@ -78,11 +78,11 @@ An "any" line asks for a number of any units of an item, such as
 ## Taking out only some
 
 Sometimes you take only part of a line, such as 4 of the 11 cables an "any" line in a
-cable box calls for. Outside **Unload**, tap **Exceptions** at the top (Staff, Managers
+kit or a box calls for. Outside **Unload**, tap **Exceptions** at the top (Staff, Managers
 and Admins): "Tap a line to take out only some of it." appears, and a container's lines
-are listed so you can reach them. The button reads **Done** while this is on.
+are listed so you can reach them (a plain kit's lines are always listed). The button reads **Done** while this is on.
 
-Tap an "any" line, and a counter opens with the item's name and **How many**, such as
+Tap an "any" line, in a kit or a box, and a counter opens with the item's name and **How many**, such as
 "Line calls for 11; 4 already counted". Use **One fewer** and **One more**, or type the
 number: it's the total taken out so far, so it starts at what's already out and can't go
 below it. Tap **Confirm** (or **Cancel**). Only the difference is written, taken from
