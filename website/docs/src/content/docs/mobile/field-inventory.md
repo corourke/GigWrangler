@@ -105,7 +105,12 @@ first (the older lot if two are level). When you take some and send some to
 maintenance, the maintenance pieces go first, from a lot with nothing out at this gig,
 so they go in at once. **Remain**
 writes nothing, and the kit or box itself isn't checked off. You see the summary, and the
-line shows, for example, "Any · 4 / 11"; the kit's "N of M" count updates too. If there
+line shows, for example, "Any · 4 / 11"; the kit's "N of M" count updates too. When some
+are taken and some are going to maintenance, the line adds the maintenance count, such
+as "Any · 8 / 11" and "3 maintenance". The line is done once what's taken and what's in
+maintenance add up to what it calls for, as long as at least one piece is taken:
+maintenance alone never checks a line off. The totals at the top, the kit's count and
+the box's check follow the same rule. If there
 isn't enough at home, it says so, such as "XLR Cable, 50 ft: 3 short. Scan tagged ones
 to fill the rest." Checking off the whole kit or box later tops the line up to what it
 calls for; what's already out stays.
