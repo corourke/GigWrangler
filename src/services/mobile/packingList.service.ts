@@ -179,34 +179,39 @@ export const packingListService = {
 
     // Pieces written off as Missing from a checkout mode for this gig count toward that line (X3b). Only the numbers and ids the count
     // needs are read (no note, no one's name), and only while the Missing record is still Missing: an undo removes it.
-    let writtenOff: { id: string; item_id: string | null; kit_id: string | null; lot_id: string; quantity: number }[] | null = null;
+    // Write-offs made at Unload carry no "from"; they are read into their own list, only so an Unload line can say "N missing".
+    type WrittenOff = { id: string; item_id: string | null; kit_id: string | null; lot_id: string; quantity: number };
+    let writtenOff: WrittenOff[] | null = null;
+    let writtenOffUnload: WrittenOff[] | null = null;
     try {
       const { data: logRows, error: logError } = await (supabase.from('activity_log') as any)
         .select('entity_id, occurred_at, quantity:context->>quantity, item_id:context->>item_id, kit_id:context->>kit_id, split_from:context->>split_from, source:context->>from')
         .eq('gig_id', gigId)
-        .eq('event_type', 'asset.written_off')
-        .eq('context->>from', 'checkout');
+        .eq('event_type', 'asset.written_off');
       if (logError) throw logError;
       // One row per record, the newest: a whole lot written off, undone and written off again is the same record in the log twice.
       const newestFirst = ((logRows || []) as any[])
-        .filter((r) => r.source === 'checkout' && r.entity_id)
+        .filter((r) => r.entity_id)
         .sort((a, b) => String(b.occurred_at ?? '').localeCompare(String(a.occurred_at ?? '')));
       const seenRecords = new Set<string>();
-      const fromCheckout = newestFirst.filter((r) => (seenRecords.has(r.entity_id) ? false : (seenRecords.add(r.entity_id), true)));
-      const ids = [...new Set<string>(fromCheckout.map((r) => r.entity_id))];
+      const newestPerRecord = newestFirst.filter((r) => (seenRecords.has(r.entity_id) ? false : (seenRecords.add(r.entity_id), true)));
+      const ids = [...new Set<string>(newestPerRecord.map((r) => r.entity_id))];
       let stillMissing = new Set<string>();
       if (ids.length > 0) {
         const { data: missing, error: missingError } = await supabase.from('assets').select('id').in('id', ids).eq('status', 'Missing');
         if (missingError) throw missingError;
         stillMissing = new Set(((missing || []) as any[]).map((m) => m.id as string));
       }
-      writtenOff = fromCheckout.filter((r) => stillMissing.has(r.entity_id)).map((r) => ({
+      const stillMissingRows = newestPerRecord.filter((r) => stillMissing.has(r.entity_id));
+      const asWrittenOff = (r: any): WrittenOff => ({
         id: r.entity_id as string,
         item_id: r.item_id ?? null,
         kit_id: r.kit_id ?? null,
         lot_id: (r.split_from ?? r.entity_id) as string,
         quantity: Math.max(1, Number(r.quantity ?? 1) || 1),
-      }));
+      });
+      writtenOff = stillMissingRows.filter((r) => r.source === 'checkout').map(asWrittenOff);
+      writtenOffUnload = stillMissingRows.filter((r) => r.source !== 'checkout').map(asWrittenOff);
     } catch (logReadError) {
       // Additive: a failed read keeps what the device already had (below).
       if (import.meta.env.DEV) console.warn('[TRACE] packing list: written-off pieces not read', logReadError);
@@ -441,6 +446,7 @@ export const packingListService = {
       lot_places: lotPlaces,
       maintenance_split: maintenanceSplit,
       written_off: writtenOff ?? (cached as any)?.written_off ?? [],
+      written_off_unload: writtenOffUnload ?? (cached as any)?.written_off_unload ?? [],
       last_records: lastRecords,
       extra_assets: extraAssets,
       tracking: mergedTracking,

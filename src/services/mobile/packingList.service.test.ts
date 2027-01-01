@@ -160,6 +160,32 @@ describe('packingListService.fetchGigPackingList', () => {
     expect(logSelect).not.toMatch(/created_at/)
   })
 
+  // E10: an Unload line shows "N missing" too. An Unload write-off carries no "from" in the log; it is read into its own list, so it
+  // never counts toward a checkout line (the done rule reads `written_off` only).
+  it('carries the pieces written off at Unload for this gig separately, still Missing', async () => {
+    const logRows = [
+      { entity_id: 'miss-2', occurred_at: '2027-01-01T10:00:00Z', quantity: '1', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: null },
+      { entity_id: 'miss-3', occurred_at: '2027-01-01T10:00:00Z', quantity: '4', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: null }, // undone since
+      { entity_id: 'miss-1', occurred_at: '2027-01-01T10:00:00Z', quantity: '2', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
+    ]
+    const tableResponses: Record<string, any> = {
+      gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: 'RACK-1', is_container: false } }], error: null },
+      kits: { data: [], error: null },
+      kit_flattened_cache: { data: [], error: null },
+      activity_log: { data: logRows, error: null },
+      assets: { data: [{ id: 'miss-1', status: 'Missing' }, { id: 'miss-2', status: 'Missing' }], error: null },
+      inventory_tracking: { data: [], error: null },
+      gigs: { data: { title: 'Test Gig' }, error: null },
+    }
+    const { createClient } = await import('../../utils/supabase/client')
+    const supabase = createSupabaseMock(tableResponses, { data: [], error: null })
+    vi.mocked(createClient).mockReturnValue(supabase as any)
+    const { packingListService } = await import('./packingList.service')
+    const result = await packingListService.fetchGigPackingList('gig-1')
+    expect(result.written_off_unload).toEqual([{ id: 'miss-2', item_id: 'item-1', kit_id: 'rack', lot_id: 'lot-1', quantity: 1 }])
+    expect((result.written_off as any[]).map((w) => w.id)).toEqual(['miss-1'])
+  })
+
   // Forge's dev test of #668: write a whole lot off, undo it, write it off again: the same record is Missing twice in the log.
   it('counts a record written off, undone and written off again once, and different partial write-offs separately', async () => {
     const logRows = [
