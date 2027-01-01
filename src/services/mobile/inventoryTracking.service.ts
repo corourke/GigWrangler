@@ -308,13 +308,14 @@ const lotsAtHome = (packingList: any, slot: AnySlot, gigId: string): { id: strin
  * make up the rest, most at home first (pickLots). Tagged units are never picked: they're
  * scanned one by one.
  */
-const planAnyFills = (packingList: any, slot: AnySlot, status: string, gigId: string) => {
+const planAnyFills = (packingList: any, slot: AnySlot, status: string, gigId: string, opts: { countMaintenance?: boolean } = {}) => {
   const tracking: TrackingRecord[] = packingList?.tracking || [];
   const records: any[] = packingList?.item_records?.[slot.item_id] || [];
   const latestOf = (r: any) => getLatestTrackingRecord(tracking, slot.kit_id, r.id);
   const countOf = (row: TrackingRecord) => Math.max(1, Number(row.quantity ?? 1) || 1);
 
-  let need = slot.quantity - getAnySlotDone(packingList, slot, status);
+  // A whole-line tick stops at taken + missing + maintenance; the Exceptions sheet asks for its own Take total, planned against what is taken.
+  let need = slot.quantity - (opts.countMaintenance === false ? getAnySlotFilled(packingList, slot, status) : getAnySlotDone(packingList, slot, status));
   if (need <= 0) return { fills: [] as { asset_id: string; quantity: number }[], short: 0, fromHome: [] as { asset_id: string; quantity: number }[] };
 
   const next = new Map<string, number>();
@@ -819,7 +820,16 @@ export const inventoryTrackingService = {
     const entries: TrackingRecord[] = assetId
       ? [buildEntry(kitId, assetId, quantity ?? 1)]
       : !kitId ? [] : [
-          ...getCascadeTargets(packingList, kitId).map((target) => buildEntry(target.kit_id, target.asset_id, target.quantity)),
+          // A lot line records the pieces outside maintenance, not the whole line (outside Unload).
+          ...getCascadeTargets(packingList, kitId)
+            .map((target) => ({
+              target,
+              n: target.asset_id && target.quantity > 1 && countsMaintenance(status)
+                ? target.quantity - getLotLineMaintenance(packingList, target.asset_id)
+                : target.quantity,
+            }))
+            .filter(({ n }) => n > 0)
+            .map(({ target, n }) => buildEntry(target.kit_id, target.asset_id, n)),
           ...getAnySlots(packingList, kitId).flatMap((slot) =>
             getAnySlotFills(packingList, slot, status, gigId).fills.map((f) => buildEntry(slot.kit_id, f.asset_id, f.quantity))),
         ];
