@@ -96,7 +96,7 @@ describe('AuthContext Hang Reproduction', () => {
 
   it('should resolve and set loading to false when user data is fetched', async () => {
     const mockData = {
-      profile: { id: 'user-1', email: 'test@example.com' },
+      profile: { id: 'user-1', email: 'test@example.com', user_status: 'active' },
       organizations: []
     };
     
@@ -130,7 +130,7 @@ describe('AuthContext Hang Reproduction', () => {
     localStorage.setItem('selectedOrganizationId', 'org-2');
 
     const mockData = {
-      profile: { id: 'user-1', email: 'test@example.com' },
+      profile: { id: 'user-1', email: 'test@example.com', user_status: 'active' },
       organizations: [
         { organization: org1, role: 'Admin' },
         { organization: org2, role: 'Viewer' },
@@ -166,7 +166,7 @@ describe('AuthContext Hang Reproduction', () => {
     localStorage.setItem('selectedOrganizationId', 'org-stale');
 
     const mockData = {
-      profile: { id: 'user-1', email: 'test@example.com' },
+      profile: { id: 'user-1', email: 'test@example.com', user_status: 'active' },
       organizations: [
         { organization: org1, role: 'Admin' },
         { organization: org2, role: 'Viewer' },
@@ -233,7 +233,7 @@ describe('AuthContext Hang Reproduction', () => {
 
       const org = { id: 'org-1', name: 'Org One' };
       (userService.getCompleteUserData as any).mockResolvedValueOnce({
-        profile: { id: 'user-1', email: 'test@example.com' },
+        profile: { id: 'user-1', email: 'test@example.com', user_status: 'active' },
         organizations: [{ organization: org, role: 'Admin' }],
       });
       mockSupabase.auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null });
@@ -242,7 +242,7 @@ describe('AuthContext Hang Reproduction', () => {
       });
 
       expect(result.current.profileLoadError).toBeNull();
-      expect(result.current.user).toEqual({ id: 'user-1', email: 'test@example.com' });
+      expect(result.current.user).toEqual({ id: 'user-1', email: 'test@example.com', user_status: 'active' });
       expect(result.current.selectedOrganization?.id).toBe('org-1');
     });
 
@@ -250,7 +250,7 @@ describe('AuthContext Hang Reproduction', () => {
       const getHandler = captureAuthHandler();
       const org = { id: 'org-1', name: 'Org One' };
       (userService.getCompleteUserData as any).mockResolvedValueOnce({
-        profile: { id: 'user-1', email: 'test@example.com' },
+        profile: { id: 'user-1', email: 'test@example.com', user_status: 'active' },
         organizations: [{ organization: org, role: 'Admin' }],
       });
 
@@ -267,7 +267,7 @@ describe('AuthContext Hang Reproduction', () => {
       });
 
       expect(userService.createUserProfile).not.toHaveBeenCalled();
-      expect(result.current.user).toEqual({ id: 'user-1', email: 'test@example.com' });
+      expect(result.current.user).toEqual({ id: 'user-1', email: 'test@example.com', user_status: 'active' });
       expect(result.current.organizations).toHaveLength(1);
       expect(result.current.selectedOrganization?.id).toBe('org-1');
     });
@@ -324,7 +324,7 @@ describe('AuthContext Hang Reproduction', () => {
       it('every successful load saves the account for next time', async () => {
         const getHandler = captureAuthHandler();
         (userService.getCompleteUserData as any).mockResolvedValueOnce({
-          profile: { id: 'user-1', first_name: 'Sam', last_name: 'Lee', email: 'sam@example.test' },
+          profile: { id: 'user-1', first_name: 'Sam', last_name: 'Lee', email: 'sam@example.test', user_status: 'active' },
           organizations: [{ user_id: 'user-1', organization_id: 'org-1', role: 'Admin', joined_at: 'x', organization: org }],
         });
         await signIn(getHandler);
@@ -334,7 +334,7 @@ describe('AuthContext Hang Reproduction', () => {
 
     it('still creates a profile for a genuinely new user', async () => {
       const getHandler = captureAuthHandler();
-      (userService.getCompleteUserData as any).mockResolvedValueOnce({ profile: null, organizations: [] });
+      (userService.getCompleteUserData as any).mockResolvedValue({ profile: null, organizations: [] });
       (userService.createUserProfile as any).mockResolvedValueOnce({ id: 'user-1', email: 'new@example.com' });
 
       const { result } = renderHook(() => useAuth(), { wrapper });
@@ -622,7 +622,9 @@ describe('AuthContext: a temporary password', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
     await act(async () => { authChangeHandler('SIGNED_IN', { user: { id: 'user-1' } }); });
     await vi.waitFor(() => expect(result.current.twoFactorPending).toBe(true), { timeout: 1000 });
-    expect(userService.getCompleteUserData).not.toHaveBeenCalled();
+    // The data may have been asked for alongside the check (#453), but none of it is used until the code is in.
+    expect(result.current.user).toBeNull();
+    expect(claimOfflineStore).not.toHaveBeenCalled();
     // The code is in: the client now holds the code-verified session, which the reload reads.
     (createClient as any)().auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null });
     await act(async () => { result.current.twoFactorVerified(); });
@@ -635,7 +637,9 @@ describe('AuthContext: a temporary password', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
     await act(async () => { authChangeHandler('SIGNED_IN', { user: { id: 'user-1' } }); });
     await vi.waitFor(() => expect(result.current.twoFactorSetupRequired).toBe(true), { timeout: 1000 });
-    expect(userService.getCompleteUserData).not.toHaveBeenCalled();
+    // The data may have been asked for alongside the check (#453), but none of it is used.
+    expect(result.current.user).toBeNull();
+    expect(claimOfflineStore).not.toHaveBeenCalled();
   });
 
   it('reminds an Admin in the grace period who has no authenticator (#361)', async () => {

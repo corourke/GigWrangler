@@ -77,11 +77,11 @@ describe('faster sign-in load (#453)', () => {
     await act(async () => { check.resolve(ALLOWED); });
   });
 
-  it('an allowed person: loaded once, with the same result, the account saved, the offline copy claimed', async () => {
+  it('an allowed, already active person: loaded once, with the same result, the account saved, the offline copy claimed; nothing to convert', async () => {
     const hook = await signIn();
     await settled(hook);
     expect(getData).toHaveBeenCalledTimes(1);
-    expect(convertPendingToActive).toHaveBeenCalledTimes(1);
+    expect(convertPendingToActive).not.toHaveBeenCalled();
     expect(hook.result.current.user).toEqual(expect.objectContaining({ first_name: 'Sam' }));
     expect(hook.result.current.selectedOrganization?.id).toBe('org-1');
     expect(claimOfflineStore).toHaveBeenCalledWith('user-1');

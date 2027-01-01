@@ -83,21 +83,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setMustChangePassword((session.user as any).app_metadata?.must_change_password === true);
         setPasswordChosen((session.user as any).app_metadata?.password_chosen === true);
 
+        // Faster sign-in load (#453): the person's data is asked for together with the two-factor check, not after it. What comes
+        // back is used only once the check lets this person through; until then it is neither shown, saved nor claimed, and if
+        // a code or setup is needed it is thrown away.
+        type UserData = Awaited<ReturnType<typeof getCompleteUserData>>;
+        const early: Promise<UserData> = getCompleteUserData(session.user.id);
+        early.catch(() => {}); // a refusal here is read below, only when the answer is used
+
         // Two-factor sign-in (#361): a session that hasn't entered the code, or an Admin past the
         // grace period with no authenticator, does that first. Until then the database returns
         // nothing to this session, so nothing else is loaded.
+        let allowedThrough = false;
         try {
           const twoFactor = await getTwoFactorStatus();
           setTwoFactorPending(twoFactor.needsCode);
           setTwoFactorSetupRequired(twoFactor.setupRequired);
           setTwoFactorReminderUntil(reminderUntil(twoFactor));
           if (twoFactor.needsCode || twoFactor.setupRequired) return;
+          allowedThrough = true;
         } catch (e) {
           if (import.meta.env.DEV) console.warn('[TRACE] AuthContext: Error reading two-factor status:', e);
         }
 
+        // Only an answer that came after a clear two-factor check is used; otherwise the data is asked for again below, as before.
+        let earlyData: UserData | null = null;
+        let earlyError: unknown = null;
+        let earlyFailed = false;
+        if (allowedThrough) {
+          try { earlyData = await early; } catch (e) { earlyFailed = true; earlyError = e; }
+        }
+        // Someone already active needs no conversion (it would change nothing), so their data is already the answer.
+        const reuseEarly = earlyData?.profile?.user_status === 'active';
+
         // Ensure pending user is converted to active (e.g. after accepting invitation)
-        if (session.user.email) {
+        if (!reuseEarly && session.user.email) {
           try {
             await convertPendingToActive(session.user.email, session.user.id);
           } catch (e) {
@@ -110,10 +129,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Fetch complete user data in one single secure RPC call
         if (import.meta.env.DEV) console.log('[TRACE] AuthContext: Fetching complete user data...');
-        let completeUserData: Awaited<ReturnType<typeof getCompleteUserData>>;
+        let completeUserData: UserData;
         let fromSaved = false;
         try {
-          completeUserData = await getCompleteUserData(session.user.id);
+          if (reuseEarly) {
+            completeUserData = earlyData as UserData;
+          } else if (earlyFailed) {
+            throw earlyError; // the one request failed: as it did when it was asked for after the check
+          } else {
+            // A converted person's data is read again; so is any answer not used above.
+            completeUserData = await getCompleteUserData(session.user.id);
+          }
         } catch (loadError: any) {
           // A failed request is not a new user (#94): keep whatever is loaded,
           // don't create a profile, and let RequireAuth offer a retry.
