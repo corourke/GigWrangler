@@ -56,8 +56,15 @@ describe('classifyGig', () => {
     expect(classifyGig(gig({ gigStatus: 'Cancelled', contractAmount: 0, outstandingRevenue: 0, dueRevenue: 0, profit: 0 }), now)).toBeNull();
   });
 
-  it('keeps a cancelled gig that still has money owed', () => {
-    expect(classifyGig(gig({ gigStatus: 'Cancelled', contractAmount: 0, outstandingRevenue: 0, dueRevenue: 0, paymentsToMake: 150, paymentsDue: 150 }), now)).toBe('needs-attention');
+  it('never puts a cancelled gig in Needs attention, whatever is owed either way (Cameron, 1 Jan)', () => {
+    expect(classifyGig(gig({ gigStatus: 'Cancelled', contractAmount: 0, outstandingRevenue: 0, dueRevenue: 0, paymentsToMake: 150, paymentsDue: 150 }), now)).not.toBe('needs-attention');
+    expect(classifyGig(gig({ gigStatus: 'Cancelled', dueRevenue: 4200, outstandingRevenue: 4200, received: 0 }), now)).not.toBe('needs-attention');
+  });
+
+  it('leaves out a cancelled gig whose only money is owed, and lists one where money actually moved as Settled', () => {
+    expect(classifyGig(gig({ gigStatus: 'Cancelled', dueRevenue: 4200, outstandingRevenue: 4200, received: 0, actualCosts: 0, paymentsToMake: 1200, paymentsDue: 1200 }), now)).toBeNull();
+    expect(classifyGig(gig({ gigStatus: 'Cancelled', dueRevenue: 4200, outstandingRevenue: 4200, received: 800 }), now)).toBe('settled');
+    expect(classifyGig(gig({ gigStatus: 'Cancelled', received: 0, actualCosts: 300, paymentsToMake: 900, paymentsDue: 900 }), now)).toBe('settled');
   });
 });
 
@@ -65,6 +72,9 @@ describe('gigStatusText', () => {
   it('combines the money-in badge with what you owe', () => {
     expect(gigStatusText(gig({ paymentsToMake: 600 }))).toBe('Payment due · You owe $600');
     expect(gigStatusText(gig({ paymentsToMake: 200, paymentsDue: 200 }))).toBe('Payment due · You owe $200 now');
+  });
+  it('says nothing of a payment due or overdue on a cancelled gig', () => {
+    expect(gigStatusText(gig({ gigStatus: 'Cancelled', paymentsToMake: 200, paymentsDue: 200 }))).toBe('Cancelled');
   });
   it('says when a completed gig has no money in', () => {
     expect(gigStatusText(gig({ contractAmount: 0, moneyInBadge: null }))).toBe('No money in recorded');
