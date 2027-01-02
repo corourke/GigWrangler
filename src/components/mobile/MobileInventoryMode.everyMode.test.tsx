@@ -318,14 +318,17 @@ describe('the header at 320px with a long gig name', () => {
     vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => l as any)
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
     const name = await screen.findByText(l.gig_title)
-    expect(name.className).toMatch(/\bmin-w-0\b/)
-    expect(name.className).toMatch(/\bflex-1\b/)
-    expect(name.className).toMatch(/break-words/)
-    const count = screen.getByText(/\/ \d+ pieces?/)
-    expect(count.className).toMatch(/\bshrink-0\b/)
-    expect(count.className).toMatch(/whitespace-nowrap/)
-    // the text column may shrink; the Scan button never does
-    expect(name.closest('div.min-w-0')!.className).toMatch(/\bflex-1\b/)
-    expect(screen.getByRole('button', { name: /Scan/ }).className).toMatch(/\bshrink-0\b/)
+    // the name wraps (never cut off) inside a column that may shrink
+    expect(name.className).not.toMatch(/truncate|whitespace-nowrap|text-ellipsis/)
+    expect(name.parentElement!.className).toMatch(/break-words/)
+    const column = name.closest('div.min-w-0') as HTMLElement
+    expect(column.className).toMatch(/\bflex-1\b/)
+    // the count is never split, and sits in the same column (it follows the name; it cannot reach the buttons)
+    const count = within(column).getByText(/\/ \d+ pieces?/)
+    expect(count.parentElement!.className).toMatch(/whitespace-nowrap/) // the dot and the count never split
+    // the buttons never shrink, and stay outside the text column
+    const scan = screen.getByRole('button', { name: /Scan/ })
+    expect(scan.className).toMatch(/\bshrink-0\b/)
+    expect(column.contains(scan)).toBe(false)
   })
 })

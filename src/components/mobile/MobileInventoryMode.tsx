@@ -229,14 +229,15 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     <>
       <div className="flex flex-col">
         <div className="sticky top-0 z-40 border-b border-border shadow-sm" style={{ backgroundColor: 'var(--background)' }}>
-          <div className="px-4 py-3 flex items-center justify-between">
-            <div className="min-w-0">
+          <div className="px-4 py-3 flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
               <h1 className="text-lg font-bold truncate">Inventory Mode</h1>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="font-medium break-words [overflow-wrap:anywhere]" style={{ color: '#0284c7' }}>{gigTitle || (loadingFirst ? 'Loading gig…' : 'Select a gig')}</span>
-                <span>·</span>
-                <span>{loadingFirst ? 'Loading…' : `${stats.done} / ${plural(stats.total, 'piece')}`}</span>
-                {isOffline && <OfflineBadge />}
+              {/* Inline flow (as mockup B): a long gig name wraps across the column's full width and the count follows it, never split. */}
+              <div className="text-xs text-muted-foreground break-words [overflow-wrap:anywhere]">
+                <span className="font-medium" style={{ color: '#0284c7' }}>{gigTitle || (loadingFirst ? 'Loading gig…' : 'Select a gig')}</span>
+                {' '}
+                <span className="whitespace-nowrap">· <span>{loadingFirst ? 'Loading…' : `${stats.done} / ${plural(stats.total, 'piece')}`}</span></span>
+                {isOffline && <> <OfflineBadge /></>}
               </div>
               {(waitingCount > 0 || unsentCount > 0) && (
                 <div className="mt-0.5 flex items-center gap-2 text-[11px]">
@@ -246,8 +247,9 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 </div>
               )}
             </div>
+            <div className="flex max-w-[50%] shrink-0 flex-wrap items-center justify-end gap-2">
             <button
-              className="flex items-center gap-2 px-4 h-11 rounded-full text-sm font-medium shadow-lg active:scale-95 transition-transform"
+              className="shrink-0 flex items-center gap-2 px-4 h-11 rounded-full text-sm font-medium shadow-lg active:scale-95 transition-transform"
               style={{ backgroundColor: '#0284c7', color: '#ffffff' }}
               onClick={() => setIsScannerOpen(true)}
             >
@@ -256,24 +258,25 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
             </button>
             {canAddHere ? (
               <button
-                className="ml-2 flex items-center px-3 h-11 rounded-full text-sm font-medium border border-border active:scale-95 transition-transform"
+                className="shrink-0 flex items-center px-3 h-11 rounded-full text-sm font-medium border border-border active:scale-95 transition-transform"
                 onClick={() => setAddSearch('')}
               >
                 + Add
               </button>
             ) : orgInactive && selectedMode.allowsAdHoc ? (
-              <span className="ml-2 text-xs text-muted-foreground">Inactive on this gig: nothing can be added.</span>
+              <span className="text-xs text-muted-foreground">Inactive on this gig: nothing can be added.</span>
             ) : null}
             {canEditList ? (
               <button
-                className="ml-2 flex items-center px-3 h-11 rounded-full text-sm font-medium border border-border active:scale-95 transition-transform"
+                className="shrink-0 flex items-center px-3 h-11 rounded-full text-sm font-medium border border-border active:scale-95 transition-transform"
                 onClick={() => setEditListOpen(true)}
               >
                 Edit List
               </button>
             ) : orgInactive && canManage(userRole) ? (
-              <span className="ml-2 text-xs text-muted-foreground">Your organization is inactive on this gig.</span>
+              <span className="text-xs text-muted-foreground">Your organization is inactive on this gig.</span>
             ) : null}
+            </div>
           </div>
 
           <div className="px-4 pb-3 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
