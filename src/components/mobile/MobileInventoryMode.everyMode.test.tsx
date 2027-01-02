@@ -317,15 +317,14 @@ describe('the header at 320px with a long gig name', () => {
     vi.mocked(idbStore.getPackingList).mockImplementation(async () => l)
     vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => l as any)
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-    const name = await screen.findByText(l.gig_title)
-    // the name wraps (never cut off) inside a column that may shrink
+    // Header option 1: the name is the title (a heading) in a column that may shrink; the count sits under it, never split.
+    const name = await screen.findByRole('heading', { name: l.gig_title })
     expect(name.className).not.toMatch(/truncate|whitespace-nowrap|text-ellipsis/)
-    expect(name.parentElement!.className).toMatch(/break-words/)
+    expect(name.className).toMatch(/break-words/)
     const column = name.closest('div.min-w-0') as HTMLElement
     expect(column.className).toMatch(/\bflex-1\b/)
-    // the count is never split, and sits in the same column (it follows the name; it cannot reach the buttons)
     const count = within(column).getByText(/\/ \d+ pieces?/)
-    expect(count.parentElement!.className).toMatch(/whitespace-nowrap/) // the dot and the count never split
+    expect(count.className).toMatch(/whitespace-nowrap/)
     // the buttons never shrink, and stay outside the text column
     const scan = screen.getByRole('button', { name: /Scan/ })
     expect(scan.className).toMatch(/\bshrink-0\b/)

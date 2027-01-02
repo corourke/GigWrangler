@@ -158,8 +158,9 @@ describe('Unload exceptions', () => {
         expect(location.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // to its right
         const chip = screen.getByText(mode.label)
         expect(chip.compareDocumentPosition(location) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // chips stay above
-        expect(button.className).toMatch(/h-9/) // 36px
-        expect(button.className).toMatch(/px-2\.5/) // 10px sides
+        expect(button.className).toMatch(/\bh-11\b/) // a 44px touch target (header option 1)
+        expect((button.firstElementChild as HTMLElement).className).toMatch(/\bh-9\b/) // around a 36px button
+        expect((button.firstElementChild as HTMLElement).className).toMatch(/px-2\.5/) // 10px sides
       }
     })
 

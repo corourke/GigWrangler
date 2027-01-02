@@ -905,7 +905,7 @@ describe('MobileInventoryMode', () => {
 
     it.each(['load-in', 'load-out', 'unload'])('%s: an unlisted tag is refused, with nothing to add', async (modeId) => {
       await renderIn(modeId)
-      expect(screen.queryByRole('button', { name: '+ Add' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add equipment' })).not.toBeInTheDocument()
       await act(async () => { await scannerProps.onScan('CASE-1') })
       expect(screen.queryByText('Mic Case isn\'t on this gig.')).not.toBeInTheDocument()
       expect(scannerProps.error).toBe('CASE-1 isn\'t on this gig.')
@@ -930,7 +930,7 @@ describe('MobileInventoryMode', () => {
 
     it('"+ Add" finds kits and items by name; a lot is added with a count', async () => {
       const user = await renderIn()
-      await user.click(screen.getByRole('button', { name: '+ Add' }))
+      await user.click(screen.getByRole('button', { name: 'Add equipment' }))
       await user.type(screen.getByLabelText('Find equipment'), 'xlr')
       expect(screen.getByText('XLR Cable')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Add XLR Cable (lot of 20)' }))
@@ -940,7 +940,7 @@ describe('MobileInventoryMode', () => {
       await user.click(screen.getByRole('button', { name: 'Add to this gig' }))
       expect(inventoryTrackingService.submitScan).toHaveBeenCalledWith(expect.objectContaining({ kitId: null, assetId: 'lot-x', quantity: 3 }))
 
-      await user.click(screen.getByRole('button', { name: '+ Add' }))
+      await user.click(screen.getByRole('button', { name: 'Add equipment' }))
       await user.type(screen.getByLabelText('Find equipment'), 'mic')
       await user.click(screen.getByRole('button', { name: 'Add Mic Case' }))
       expect(inventoryTrackingService.addKitAtPackOut).toHaveBeenCalledWith(expect.objectContaining({ kit: index.kits[0] }))
@@ -958,7 +958,7 @@ describe('MobileInventoryMode', () => {
       vi.mocked(idbStore.getPackingList).mockImplementation(async () => list({ participants: participants(true) }))
       await renderIn()
       expect(await screen.findByText(/Inactive on this gig/)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: '+ Add' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add equipment' })).not.toBeInTheDocument()
       await act(async () => { await scannerProps.onScan('CASE-1') })
       expect(screen.queryByRole('button', { name: 'Add to this gig' })).not.toBeInTheDocument()
       expect(inventoryTrackingService.addKitAtPackOut).not.toHaveBeenCalled()
@@ -970,7 +970,7 @@ describe('MobileInventoryMode', () => {
       ] as any)
       vi.mocked(idbStore.getPackingList).mockImplementation(async () => list({ participants: participants(false) }))
       await renderIn()
-      expect(await screen.findByRole('button', { name: '+ Add' })).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: 'Add equipment' })).toBeInTheDocument()
       expect(screen.queryByText(/Inactive on this gig/)).not.toBeInTheDocument()
     })
 
@@ -981,7 +981,7 @@ describe('MobileInventoryMode', () => {
       auth.orgId = 'org-2'
       try {
         rerender(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-        expect(await screen.findByRole('button', { name: '+ Add' })).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: 'Add equipment' })).toBeInTheDocument()
       } finally {
         auth.orgId = 'org-1'
       }
@@ -994,7 +994,7 @@ describe('MobileInventoryMode', () => {
         kits: [...list().kits, { kit_id: 'case-1', added_at_pack_out: true, assigned_by: 'user-1', kit: { id: 'case-1', name: 'Mic Case', is_container: true, assets: [] } }],
       }))
       const user = await renderIn()
-      await user.click(screen.getByRole('button', { name: '+ Add' }))
+      await user.click(screen.getByRole('button', { name: 'Add equipment' }))
       await user.type(screen.getByLabelText('Find equipment'), 'mic')
       expect(screen.queryByRole('button', { name: 'Add Mic Case' })).not.toBeInTheDocument()
       const marked = screen.getByRole('button', { name: 'Mic Case is on this gig' })
@@ -1010,7 +1010,7 @@ describe('MobileInventoryMode', () => {
           assets: [{ asset_id: 'u9', quantity: 1, asset: { id: 'u9', manufacturer_model: 'K12 Speaker', tag_number: 'K12-9', quantity: 1, status: 'Active' } }] } }],
       }))
       const user = await renderIn()
-      await user.click(screen.getByRole('button', { name: '+ Add' }))
+      await user.click(screen.getByRole('button', { name: 'Add equipment' }))
       await user.type(screen.getByLabelText('Find equipment'), 'k12')
       expect(screen.queryByRole('button', { name: 'Add K12 Speaker (K12-9)' })).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Scan K12 Speaker (K12-9), on this gig' }))
@@ -1027,7 +1027,7 @@ describe('MobileInventoryMode', () => {
           direct_assets: [{ asset_id: 'lot-x', quantity: 10, asset: xlr }], assets: [{ asset_id: 'lot-x', quantity: 10, asset: xlr }] } }],
       }))
       const user = await renderIn()
-      await user.click(screen.getByRole('button', { name: '+ Add' }))
+      await user.click(screen.getByRole('button', { name: 'Add equipment' }))
       await user.type(screen.getByLabelText('Find equipment'), 'xlr')
       await user.click(screen.getByRole('button', { name: 'Scan XLR Cable (lot of 20), on this gig' }))
       expect(screen.queryByLabelText('How many')).not.toBeInTheDocument()
@@ -1053,7 +1053,7 @@ describe('MobileInventoryMode', () => {
         tracking: [{ id: 't1', gig_id: 'gig-1', kit_id: null, asset_id: 'lot-x', status: SCANNING_MODES[0].resultingStatus, quantity: 6, scanned_at: '2026-10-10T10:00:00.000Z', scanned_by: 'user-1' }],
       }))
       const user = await renderIn()
-      await user.click(screen.getByRole('button', { name: '+ Add' }))
+      await user.click(screen.getByRole('button', { name: 'Add equipment' }))
       await user.type(screen.getByLabelText('Find equipment'), 'xlr')
       await user.click(screen.getByRole('button', { name: 'Scan XLR Cable (lot of 20), on this gig' }))
       expect(screen.queryByLabelText('How many')).not.toBeInTheDocument()
@@ -1180,7 +1180,7 @@ describe('MobileInventoryMode', () => {
       auth.role = 'Viewer'
       try {
         await renderIn()
-        expect(screen.queryByRole('button', { name: '+ Add' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Add equipment' })).not.toBeInTheDocument()
         await act(async () => { await scannerProps.onScan('CASE-1') })
         expect(screen.queryByText('Mic Case isn\'t on this gig.')).not.toBeInTheDocument()
         expect(scannerProps.error).toBe('CASE-1 isn\'t on this gig.')
@@ -1423,7 +1423,9 @@ describe('MobileInventoryMode: Edit List', () => {
     withPlan()
     const user = userEvent.setup()
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-    await user.click(await screen.findByRole('button', { name: 'Edit List' }))
+    // Header option 1: Edit List is in the ⋮ menu.
+    await user.click(await screen.findByRole('button', { name: 'More actions' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit List' }))
     expect(await screen.findByText('EditList stub')).toBeInTheDocument()
   })
   it.each(['Staff', 'Viewer'])('%s does not see Edit List', async (role) => {
@@ -1431,12 +1433,14 @@ describe('MobileInventoryMode: Edit List', () => {
     withPlan()
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
     await screen.findByText('Inventory Mode')
-    expect(screen.queryByRole('button', { name: 'Edit List' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Edit List')).not.toBeInTheDocument()
   })
   it('an organization that is Inactive on the gig has no Edit List, and is told why', async () => {
     withPlan([{ organization_id: 'org-1', inactive: true }])
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
     expect(await screen.findByText('Your organization is inactive on this gig.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Edit List' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Edit List')).not.toBeInTheDocument()
   })
 })

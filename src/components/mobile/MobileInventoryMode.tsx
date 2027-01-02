@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Card, CardContent } from '../ui/card';
-import { Barcode, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench, Cloud } from 'lucide-react';
+import { Barcode, EllipsisVertical, Plus, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench, Cloud } from 'lucide-react';
 import { RETURNED_STATUS, SCANNING_MODES } from '../../config/inventoryWorkflow';
 import { inventoryTrackingService } from '../../services/mobile/inventoryTracking.service';
 import { MobileBarcodeScanner } from './MobileBarcodeScanner';
@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { cn } from '../ui/utils';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { TrackingStatusBadge } from '../inventory/TrackingStatusBadge';
 import { plural } from '../../utils/plural';
 import { useInventoryScreen } from './inventory/useInventoryScreen';
@@ -228,79 +229,92 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
   return (
     <>
       <div className="flex flex-col">
-        <div className="sticky top-0 z-40 border-b border-border shadow-sm" style={{ backgroundColor: 'var(--background)' }}>
-          <div className="px-4 py-3 flex items-center justify-between gap-2">
+        {/* Header option 1, "Tidy toolbar" (Cameron's pick; mockup/header/option1.html): the gig name is the title with the count under it,
+            Scan, + and a ⋮ menu (Edit List) beside it; the mode buttons; the Location row with Exceptions. Every control has a 44px target. */}
+        <div className="sticky top-0 z-40 border-b border-border shadow-sm pt-1.5 pb-1" style={{ backgroundColor: 'var(--background)' }}>
+          <h1 className="sr-only">Inventory Mode</h1>
+          <div className="flex min-h-11 items-center gap-2 pl-4 pr-2">
             <div className="min-w-0 flex-1">
-              <h1 className="text-lg font-bold truncate">Inventory Mode</h1>
-              {/* Inline flow (as mockup B): a long gig name wraps across the column's full width and the count follows it, never split. */}
-              <div className="text-xs text-muted-foreground break-words [overflow-wrap:anywhere]">
-                <span className="font-medium" style={{ color: '#0284c7' }}>{gigTitle || (loadingFirst ? 'Loading gig…' : 'Select a gig')}</span>
-                {' '}
-                <span className="whitespace-nowrap">· <span>{loadingFirst ? 'Loading…' : `${stats.done} / ${plural(stats.total, 'piece')}`}</span></span>
-                {isOffline && <> <OfflineBadge /></>}
+              <h2 className="text-sm leading-[18px] font-bold break-words [overflow-wrap:anywhere]">{gigTitle || (loadingFirst ? 'Loading gig…' : 'Select a gig')}</h2>
+              <div className="flex flex-wrap items-center gap-x-1.5 text-xs leading-4 text-muted-foreground">
+                <span className="whitespace-nowrap">{loadingFirst ? 'Loading…' : `${stats.done} / ${plural(stats.total, 'piece')}`}</span>
+                {isOffline && <OfflineBadge />}
               </div>
               {(waitingCount > 0 || unsentCount > 0) && (
-                <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px]">
                   {waitingCount > 0 && <span className="text-muted-foreground">{`${waitingCount} waiting to send`}</span>}
                   {unsentCount > 0 && <span className="font-medium text-red-700">{`${unsentCount} couldn't send`}</span>}
                   {onOpenPending && <button type="button" className="font-semibold text-sky-700 underline" onClick={onOpenPending}>Review</button>}
                 </div>
               )}
             </div>
-            <div className="flex max-w-[50%] shrink-0 flex-wrap items-center justify-end gap-2">
-            <button
-              className="shrink-0 flex items-center gap-2 px-4 h-11 rounded-full text-sm font-medium shadow-lg active:scale-95 transition-transform"
-              style={{ backgroundColor: '#0284c7', color: '#ffffff' }}
-              onClick={() => setIsScannerOpen(true)}
-            >
-              <Barcode className="w-4 h-4" />
-              Scan
-            </button>
-            {canAddHere ? (
+            <div className="flex shrink-0 items-center gap-1">
               <button
-                className="shrink-0 flex items-center px-3 h-11 rounded-full text-sm font-medium border border-border active:scale-95 transition-transform"
-                onClick={() => setAddSearch('')}
+                className="shrink-0 flex items-center justify-center gap-2 px-3 min-[360px]:px-4 h-11 rounded-full text-sm font-medium active:scale-95 transition-transform"
+                style={{ backgroundColor: '#0284c7', color: '#ffffff' }}
+                onClick={() => setIsScannerOpen(true)}
               >
-                + Add
+                <Barcode className="hidden min-[360px]:block w-4 h-4" aria-hidden="true" />
+                Scan
               </button>
-            ) : orgInactive && selectedMode.allowsAdHoc ? (
-              <span className="text-xs text-muted-foreground">Inactive on this gig: nothing can be added.</span>
-            ) : null}
-            {canEditList ? (
-              <button
-                className="shrink-0 flex items-center px-3 h-11 rounded-full text-sm font-medium border border-border active:scale-95 transition-transform"
-                onClick={() => setEditListOpen(true)}
-              >
-                Edit List
-              </button>
-            ) : orgInactive && canManage(userRole) ? (
-              <span className="text-xs text-muted-foreground">Your organization is inactive on this gig.</span>
-            ) : null}
+              {canAddHere ? (
+                <button
+                  aria-label="Add equipment"
+                  className="shrink-0 grid place-items-center h-11 w-11 rounded-full border border-border active:scale-95 transition-transform"
+                  onClick={() => setAddSearch('')}
+                >
+                  <Plus className="w-5 h-5" aria-hidden="true" />
+                </button>
+              ) : null}
+              {canEditList ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button aria-label="More actions" className="shrink-0 grid place-items-center h-11 w-11 rounded-full active:scale-95 transition-transform">
+                      <EllipsisVertical className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-[168px]">
+                    <DropdownMenuItem className="min-h-11 text-[15px]" onSelect={() => setEditListOpen(true)}>Edit List</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
             </div>
           </div>
+          {orgInactive && (selectedMode.allowsAdHoc || canManage(userRole)) ? (
+            <div className="px-4 text-xs text-muted-foreground">
+              {selectedMode.allowsAdHoc ? <p>Inactive on this gig: nothing can be added.</p> : null}
+              {canManage(userRole) ? <p>Your organization is inactive on this gig.</p> : null}
+            </div>
+          ) : null}
 
-          <div className="px-4 pb-3 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+          {/* One tap per mode, as today; each has a 44px target around a 32px chip. */}
+          <div className="px-4 flex gap-1.5 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
             {SCANNING_MODES.map((mode) => {
               const isSelected = selectedMode.id === mode.id;
               return (
                 <button
                   key={mode.id}
-                  className="rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all active:scale-95 border"
-                  style={
-                    isSelected
-                      ? { backgroundColor: '#0284c7', color: '#ffffff', borderColor: '#0284c7' }
-                      : { backgroundColor: 'transparent', color: 'inherit', borderColor: 'var(--border)' }
-                  }
+                  className="shrink-0 flex min-h-11 items-center active:scale-95 transition-all"
+                  aria-pressed={isSelected}
                   onClick={() => handleModeSelect(mode)}
                 >
-                  {mode.label}
+                  <span
+                    className="flex h-8 items-center rounded-md border px-3 text-xs font-medium whitespace-nowrap"
+                    style={
+                      isSelected
+                        ? { backgroundColor: '#0284c7', color: '#ffffff', borderColor: '#0284c7' }
+                        : { backgroundColor: 'transparent', color: 'inherit', borderColor: 'var(--border)' }
+                    }
+                  >
+                    {mode.label}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          <div className="px-4 pb-3">
-            <div className="flex items-center gap-2">
+          <div className="px-4">
+            <div className="flex min-h-11 items-center gap-2">
               <input
                 type="text"
                 list="location-suggestions"
@@ -311,9 +325,18 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 aria-label="Current location"
               />
               {canUseExceptions ? (
-                <Button variant={exceptionsOn ? 'default' : 'outline'} className="h-9 px-2.5 text-[13px] shrink-0" aria-pressed={exceptionsOn} onClick={() => setExceptionsMode(!exceptionsMode)}>
-                  {exceptionsOn ? 'Done' : 'Exceptions'}
-                </Button>
+                <button
+                  type="button"
+                  className="shrink-0 flex h-11 items-center"
+                  aria-pressed={exceptionsOn}
+                  onClick={() => setExceptionsMode(!exceptionsMode)}
+                >
+                  <span
+                    className={cn('flex h-9 min-w-11 items-center justify-center rounded-lg border px-2.5 text-[13px] font-medium', exceptionsOn ? 'border-[#0284c7] bg-[#0284c7] text-white' : 'border-border')}
+                  >
+                    {exceptionsOn ? 'Done' : 'Exceptions'}
+                  </span>
+                </button>
               ) : null}
             </div>
             <datalist id="location-suggestions">
@@ -321,7 +344,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 <option key={label} value={label} />
               ))}
             </datalist>
-            {canUseExceptions && exceptionsOn ? <p className="mt-1.5 text-xs text-muted-foreground">Tap a line to handle part of it.</p> : null}
+            {canUseExceptions && exceptionsOn ? <p className="pb-1 text-xs text-muted-foreground">Tap a line to handle part of it.</p> : null}
           </div>
         </div>
 
@@ -497,7 +520,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                     </Card>
 
                     {isExpanded ? (
-                      <div className="ml-10 pl-4 pt-1 space-y-1.5">
+                      <div className="ml-5 pl-2 pt-1 space-y-1.5">
                         {expandedAssets.map((assetAssignment: any) => {
                           const asset = assetAssignment.asset || {};
                           const assetId = assetAssignment.asset_id || asset.id || assetAssignment.id;
