@@ -12,14 +12,15 @@ what's packed, what's on the truck and what hasn't come back.
 To open it, go to the gig and select **Packing List**, or tap **Scanning** in the
 bottom bar. The screen lists the gig's kits with everything in them. At the top is the
 gig's name, with how many pieces are done under it, such as "12 / 89 pieces". Beside
-the name are **Scan**, a round **+** for adding equipment, and, for Admins and Managers,
-a **⋮** menu with **Edit List**.
+the name are **Scan** and a **⋮** menu. The menu holds **Add item** (in **Pack-Out** and
+**Load Truck**) and, for Admins and Managers, **Edit List**; when there's nothing in it
+for you, there's no **⋮**.
 
 On a computer, open **Equipment → Out on gigs** and select **Track a gig**: the same
 screen opens in a window. Without a camera, type the tag under **Scan** and press Enter
 or select **Submit**. Esc closes the scanner and leaves the window open.
 
-![The Scanning screen in Pack-Out: the gig's name with "0 / 64 pieces", Scan and +, the step buttons, the location with Exceptions, and a kit with its lines](../../../assets/screenshots/mobile/field-inventory-pack-out.png)
+![The Scanning screen in Pack-Out: the gig's name with "0 / 64 pieces", Scan and the ⋮ menu, the step buttons, the location with Exceptions, and a kit with its lines](../../../assets/screenshots/mobile/field-inventory-pack-out.png)
 
 ## Choosing the step
 
@@ -94,7 +95,7 @@ checking off whole lines.
 Tap a line that isn't done, in a kit or a box, and **Exceptions:** *item* opens, with a
 note such as "Line calls for 11; 4 already counted". That's any line: an "any" line, a
 lot, or a single unit. Tapping the line or its circle both open it, and scanning a lot's
-tag or adding it with **+** does too. Nothing moves until you apply the sheet.
+tag or adding it with **⋮ → Add item** does too. Nothing moves until you apply the sheet.
 Checking off a kit or box itself still moves all of it, and a line that's done still
 unchecks with a tap. Split the line:
 

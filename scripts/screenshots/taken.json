@@ -546,7 +546,7 @@
     ],
     "anchor": "2026-12-15",
     "taken": "2027-01-02",
-    "appCommit": "71b7e75b"
+    "appCommit": "2cdcc35a"
   },
   "mobile/field-inventory-pack-out": {
     "page": "mobile/field-inventory.md",
@@ -557,7 +557,7 @@
     ],
     "anchor": "2026-12-15",
     "taken": "2027-01-02",
-    "appCommit": "71b7e75b"
+    "appCommit": "2cdcc35a"
   },
   "reference/access-requests-moderator-queue": {
     "page": "reference/access-requests-and-moderation.md",

@@ -26,7 +26,7 @@ Scan the tag of a kit, unit or lot that isn't on the gig.
 
 ## Adding by name
 
-1. Tap the round **+** beside the gig's name at the top.
+1. Tap **⋮** beside the gig's name at the top, then **Add item**.
 2. Enter a kit, item or lot name. Results are grouped under **Kits** and **Items**.
 3. Tap the one you want. For a lot, enter how many.
 
@@ -70,9 +70,11 @@ afterwards.
 ## Changing a gig's list
 
 Admins and Managers can also change what a gig is planned to take, from the Scanning
-screen: tap **⋮** beside the gig's name, then **Edit List**. (If your organization is
-Inactive on the gig, there's no **⋮**, and you see "Your organization is inactive on
-this gig." under the name instead.) Staff don't have it; they keep **+**.
+screen: tap **⋮** beside the gig's name, then **Edit List** (below **Add item** in
+**Pack-Out** and **Load Truck**). If your organization is Inactive on the gig, neither is
+in the menu, so there's no **⋮**, and you see "Your organization is inactive on this
+gig." under the name instead. Staff don't have **Edit List**; their **⋮** holds only
+**Add item**.
 
 **Edit List** has two parts:
 

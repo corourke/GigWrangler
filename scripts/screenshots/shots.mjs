@@ -980,7 +980,8 @@ export const shots = [
     prepare: async (page, ctx) => {
       await page.goto(`${ctx.base}/inventory?gig=${HARVEST_GALA}`);
       await page.getByRole('button', { name: 'Scan', exact: true }).waitFor();
-      await page.getByRole('button', { name: 'Add equipment' }).click();
+      await page.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: 'Add item' }).click();
       await page.getByPlaceholder('Kit, item or lot name').fill('Case');
       await page.getByText('Items', { exact: true }).last().waitFor();
       await page.waitForTimeout(800);
