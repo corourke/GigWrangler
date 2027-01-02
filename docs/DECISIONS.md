@@ -21,6 +21,8 @@
 
 ## Cameron's product decisions (newest first)
 
+**2027-01-01: Phone Inventory Mode header (#676): Option 1, "Tidy toolbar"** (mockup/header/option1.png, spec docs/specs/exceptions-every-mode/mockup/header/RATIONALE.md). The gig name is the title; Scan and + beside it; Edit List in a menu (44 px target); mode buttons unchanged; "Inventory Mode" words dropped (screen readers still get the title). Also: the indent of unit/lot lines under a kit is cut to about half of today's (Cameron, 6:15 PM).
+
 **2027-01-01: "N maintenance" on a line.** An Any line shows all of the item's pieces in Maintenance (any gig), the same number as the sheet's floor. Cameron first chose "only this gig's", then, told it needs a database change to record which gig sent a piece, chose "keep showing the total".
 
 **2027-01-01: New gig button.** Staff do not see a New gig button (phone gig list, and anywhere else it shows). Brief for a fresh engineer: hide the control for roles that cannot create gigs, and make sure the route behind it agrees with the same role rule (test first, demo data, neutral PR text).
