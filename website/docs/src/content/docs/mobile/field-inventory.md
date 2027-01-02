@@ -10,14 +10,16 @@ the venue and back. Scan each tag, or tap a line to count it, and everyone can s
 what's packed, what's on the truck and what hasn't come back.
 
 To open it, go to the gig and select **Packing List**, or tap **Scanning** in the
-bottom bar. The screen lists the gig's kits with everything in them. Its header
-shows how many pieces are done, such as "12 / 89 pieces".
+bottom bar. The screen lists the gig's kits with everything in them. At the top is the
+gig's name, with how many pieces are done under it, such as "12 / 89 pieces". Beside
+the name are **Scan**, a round **+** for adding equipment, and, for Admins and Managers,
+a **⋮** menu with **Edit List**.
 
 On a computer, open **Equipment → Out on gigs** and select **Track a gig**: the same
 screen opens in a window. Without a camera, type the tag under **Scan** and press Enter
 or select **Submit**. Esc closes the scanner and leaves the window open.
 
-![The Scanning screen in Pack-Out: the step buttons, the location, and a kit with its lines](../../../assets/screenshots/mobile/field-inventory-pack-out.png)
+![The Scanning screen in Pack-Out: the gig's name with "0 / 64 pieces", Scan and +, the step buttons, the location with Exceptions, and a kit with its lines](../../../assets/screenshots/mobile/field-inventory-pack-out.png)
 
 ## Choosing the step
 
@@ -36,7 +38,7 @@ you scan.
 
 ## Scanning tags
 
-Tap **Scan** and point the camera at a tag. If there's no camera, enter the tag under
+Tap **Scan**, beside the gig's name, and point the camera at a tag. If there's no camera, enter the tag under
 "Enter a tag number manually" and tap **Submit**.
 
 - **A unit's tag** checks off that unit.
@@ -92,7 +94,7 @@ checking off whole lines.
 Tap a line that isn't done, in a kit or a box, and **Exceptions:** *item* opens, with a
 note such as "Line calls for 11; 4 already counted". That's any line: an "any" line, a
 lot, or a single unit. Tapping the line or its circle both open it, and scanning a lot's
-tag or picking it from **+ Add** does too. Nothing moves until you apply the sheet.
+tag or adding it with **+** does too. Nothing moves until you apply the sheet.
 Checking off a kit or box itself still moves all of it, and a line that's done still
 unchecks with a tap. Split the line:
 

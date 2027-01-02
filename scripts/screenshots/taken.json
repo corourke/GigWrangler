@@ -544,9 +544,9 @@
       "src/components/mobile/MobileInventoryMode.tsx",
       "src/services/mobile/orgIndex.service.ts"
     ],
-    "anchor": "2026-10-07",
-    "taken": "2026-10-11",
-    "appCommit": "9a5f41f"
+    "anchor": "2026-12-15",
+    "taken": "2027-01-02",
+    "appCommit": "71b7e75b"
   },
   "mobile/field-inventory-pack-out": {
     "page": "mobile/field-inventory.md",
@@ -555,9 +555,9 @@
       "src/components/mobile/MobileInventoryMode.tsx",
       "src/config/inventoryWorkflow.ts"
     ],
-    "anchor": "2026-10-07",
-    "taken": "2026-10-11",
-    "appCommit": "9a5f41f"
+    "anchor": "2026-12-15",
+    "taken": "2027-01-02",
+    "appCommit": "71b7e75b"
   },
   "reference/access-requests-moderator-queue": {
     "page": "reference/access-requests-and-moderation.md",

@@ -12,7 +12,7 @@ kit. You can add equipment to a gig while you pack, from the
 Admins, Managers and Staff can add equipment in the **Pack-Out** and **Load Truck**
 steps. If your organization is
 [Inactive](/gigs/participating-organizations/#what-inactive-means) on the gig, nothing
-can be added.
+can be added, and the screen says "Inactive on this gig: nothing can be added."
 
 ## Adding by scanning
 
@@ -26,7 +26,7 @@ Scan the tag of a kit, unit or lot that isn't on the gig.
 
 ## Adding by name
 
-1. Tap **+ Add**.
+1. Tap the round **+** beside the gig's name at the top.
 2. Enter a kit, item or lot name. Results are grouped under **Kits** and **Items**.
 3. Tap the one you want. For a lot, enter how many.
 
@@ -70,8 +70,9 @@ afterwards.
 ## Changing a gig's list
 
 Admins and Managers can also change what a gig is planned to take, from the Scanning
-screen: tap **Edit List**. (If your organization is Inactive on the gig, you see "Your
-organization is inactive on this gig." instead.) Staff don't have it; they keep **+ Add**.
+screen: tap **⋮** beside the gig's name, then **Edit List**. (If your organization is
+Inactive on the gig, there's no **⋮**, and you see "Your organization is inactive on
+this gig." under the name instead.) Staff don't have it; they keep **+**.
 
 **Edit List** has two parts:
 
