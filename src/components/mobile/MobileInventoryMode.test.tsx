@@ -1451,8 +1451,14 @@ describe('MobileInventoryMode: Edit List', () => {
     withPlan()
     render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
     await screen.findByText('Inventory Mode')
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+    // Staff may have the ⋮ menu (Add item in Pack-Out); it never holds Edit List. A Viewer has no menu.
+    const more = screen.queryByRole('button', { name: 'More actions' })
+    if (more) {
+      await userEvent.setup().click(more)
+      expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent)).not.toContain('Edit List')
+    }
     expect(screen.queryByText('Edit List')).not.toBeInTheDocument()
+    if (role === 'Viewer') expect(more).toBeNull()
   })
   it('an organization that is Inactive on the gig has no Edit List, and is told why', async () => {
     withPlan([{ organization_id: 'org-1', inactive: true }])

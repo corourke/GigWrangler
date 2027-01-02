@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Card, CardContent } from '../ui/card';
-import { Barcode, EllipsisVertical, Plus, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench, Cloud } from 'lucide-react';
+import { Barcode, EllipsisVertical, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench, Cloud } from 'lucide-react';
 import { RETURNED_STATUS, SCANNING_MODES } from '../../config/inventoryWorkflow';
 import { inventoryTrackingService } from '../../services/mobile/inventoryTracking.service';
 import { MobileBarcodeScanner } from './MobileBarcodeScanner';
@@ -230,7 +230,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     <>
       <div className="flex flex-col">
         {/* Header option 1, "Tidy toolbar" (Cameron's pick; mockup/header/option1.html): the gig name is the title with the count under it,
-            Scan, + and a ⋮ menu (Edit List) beside it; the mode buttons; the Location row with Exceptions. Every control has a 44px target. */}
+            Scan and a ⋮ menu (Add item, Edit List) beside it; the mode buttons; the Location row with Exceptions. Every control has a 44px target. */}
         <div className="sticky top-0 z-40 border-b border-border shadow-sm pt-1.5 pb-1" style={{ backgroundColor: 'var(--background)' }}>
           <h1 className="sr-only">Inventory Mode</h1>
           <div className="flex min-h-11 items-center gap-2 pl-4 pr-2">
@@ -257,16 +257,9 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 <Barcode className="hidden min-[360px]:block w-4 h-4" aria-hidden="true" />
                 Scan
               </button>
-              {canAddHere ? (
-                <button
-                  aria-label="Add equipment"
-                  className="shrink-0 grid place-items-center h-11 w-11 rounded-full border border-border active:scale-95 transition-transform"
-                  onClick={() => setAddSearch('')}
-                >
-                  <Plus className="w-5 h-5" aria-hidden="true" />
-                </button>
-              ) : null}
-              {canEditList ? (
+              {/* Add item (Pack-Out and Load Truck) and Edit List (Admin and Manager) share the ⋮ menu, so every role sees the same
+                  header; the menu shows only when it has an item (Staff outside Pack-Out and Load Truck have none). */}
+              {canAddHere || canEditList ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button aria-label="More actions" className="shrink-0 grid place-items-center h-11 w-11 rounded-full active:scale-95 transition-transform">
@@ -274,7 +267,8 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="min-w-[168px]">
-                    <DropdownMenuItem className="min-h-11 text-[15px]" onSelect={() => setEditListOpen(true)}>Edit List</DropdownMenuItem>
+                    {canAddHere ? <DropdownMenuItem className="min-h-11 text-[15px]" onSelect={() => setAddSearch('')}>Add item</DropdownMenuItem> : null}
+                    {canEditList ? <DropdownMenuItem className="min-h-11 text-[15px]" onSelect={() => setEditListOpen(true)}>Edit List</DropdownMenuItem> : null}
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : null}
