@@ -357,29 +357,47 @@ describe('the header (option 1)', () => {
     expect(title.className).toMatch(/\bsr-only\b/)
   })
 
-  it('Admin: Scan, + (Add equipment) and a ⋮ menu; Edit List is only inside the menu', async () => {
+  const menuItems = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
+    return screen.findAllByRole('menuitem')
+  }
+
+  it('Admin in Pack-Out: Scan and a ⋮ menu only; the menu holds Add item, then Edit List, each a 44px target', async () => {
     const user = await show('Admin')
     expect(screen.getByRole('button', { name: /Scan/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add equipment' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add equipment' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit List' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
-    const item = await screen.findByRole('menuitem', { name: 'Edit List' })
-    expect(item.className).toMatch(/min-h-11|h-11/)
-    await user.click(item)
+    const items = await menuItems(user)
+    expect(items.map((i) => i.textContent)).toEqual(['Add item', 'Edit List'])
+    for (const item of items) expect(item.className).toMatch(/\bmin-h-11\b/)
+    await user.click(items[0])
+    expect(await screen.findByLabelText('Find equipment')).toBeInTheDocument()
+  })
+
+  it('Admin: Edit List from the menu opens the list editor', async () => {
+    const user = await show('Admin')
+    await menuItems(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Edit List' }))
     expect(await screen.findByText('EditList stub')).toBeInTheDocument()
   })
 
-  it('Staff: Scan and +, but no ⋮ menu and no Edit List', async () => {
-    await show('Staff')
+  it('Staff in Pack-Out: the same header; the menu holds only Add item', async () => {
+    const user = await show('Staff')
     expect(screen.getByRole('button', { name: /Scan/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add equipment' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Edit List')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add equipment' })).not.toBeInTheDocument()
+    const items = await menuItems(user)
+    expect(items.map((i) => i.textContent)).toEqual(['Add item'])
   })
 
-  it('+ shows only in Pack-Out and Load Truck', async () => {
-    await show('Admin', 'Load-In')
-    expect(screen.queryByRole('button', { name: 'Add equipment' })).not.toBeInTheDocument()
+  it('Staff outside Pack-Out and Load Truck: no ⋮ at all (it would be empty)', async () => {
+    await show('Staff', 'Load-In')
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+  })
+
+  it('Admin outside Pack-Out and Load Truck: the menu holds only Edit List', async () => {
+    const user = await show('Admin', 'Load-In')
+    const items = await menuItems(user)
+    expect(items.map((i) => i.textContent)).toEqual(['Edit List'])
   })
 
   it('the mode buttons and the Exceptions button have 44px touch targets', async () => {
