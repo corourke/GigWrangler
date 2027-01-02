@@ -306,3 +306,26 @@ describe('what a line says about maintenance and missing', () => {
     expect(within(any).getByText('3 missing')).toBeInTheDocument()
   })
 })
+
+// Acceptance 7 (320px): a long gig name wraps inside its own column; the piece count and the Scan button keep their own space.
+describe('the header at 320px with a long gig name', () => {
+  it('lets the name shrink and wrap, and keeps the count and the buttons from being pushed', async () => {
+    vi.clearAllMocks()
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    const l = { ...list(), gig_title: 'A Very Long Gig Name For The Annual Summer Charity Showcase And Awards Evening' } as any
+    vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: l.gig_title }])
+    vi.mocked(idbStore.getPackingList).mockImplementation(async () => l)
+    vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => l as any)
+    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+    const name = await screen.findByText(l.gig_title)
+    expect(name.className).toMatch(/\bmin-w-0\b/)
+    expect(name.className).toMatch(/\bflex-1\b/)
+    expect(name.className).toMatch(/break-words/)
+    const count = screen.getByText(/\/ \d+ pieces?/)
+    expect(count.className).toMatch(/\bshrink-0\b/)
+    expect(count.className).toMatch(/whitespace-nowrap/)
+    // the text column may shrink; the Scan button never does
+    expect(name.closest('div.min-w-0')!.className).toMatch(/\bflex-1\b/)
+    expect(screen.getByRole('button', { name: /Scan/ }).className).toMatch(/\bshrink-0\b/)
+  })
+})
