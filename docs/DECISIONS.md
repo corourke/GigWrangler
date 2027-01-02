@@ -50,6 +50,12 @@ See [WORK_PLAN.md](../WORK_PLAN.md) §2 and the spec's section 6. Today: the Rem
 
 ## Open work (snapshot 2027-01-01; WORK_PLAN.md is the live board)
 
+**Queue after #676 (one fresh Opus engineer at a time, in this order unless Cameron reorders):**
+1. Two-factor switch (spec: specs/two-factor-dev-switch/SPEC.md, needs Cameron's OK first).
+2. Demo data refresh, one PR to `scripts/seed-demo.sql` (and `seed-demo.sh` if needed), no spec (Cameron, 6:56 PM): dates around today (a few past and settled, one today or tomorrow, several upcoming), computed from the run date so they do not go stale; numbers consistent (crew, kits and gear counts, invoices and payments, tax-year figures); matches the current schema and features (Gear and Kit changes, loose items, Exceptions, Prep schedule entries); no orphan rows; every gig title season-neutral (no holiday or time-of-year names, also check venues, notes and kit names); keep the four demo logins and the org name. Note: the user-guide screenshot script freezes the browser clock to the seed's anchor date, so keep the anchor argument and make the default "today"; the coordinator re-runs the seed on dev after merge.
+3. Gig list speed (specs/gig-list-speed/SPEC.md): F1, F2, G.
+4. The gig's own calendar event when a gig is deleted; hide New gig from Staff; the sign-in screen's pending-to-active call; the equipment notes rename.
+
 **In flight (18:15 UTC):** one fresh engineer owns the Exceptions feature (plan approved; decided beyond the spec, listed in its PR: a barcode scan of a lot with Exceptions off moves the whole line and with it on opens the sheet; a kit or box header checkbox keeps the plain whole-kit move). It supersedes PR #668 (which has the Missing counter and the already-applied dev migration `20261228300000`; prod lacks it). The Engineering Lead finishes #662 only. Next fresh-engineer briefs, one at a time: the gig's own calendar event when a gig is deleted; hold the phone's Today-sheet pre-saving until the list has drawn (#453); the sign-in screen's pending-to-active call; hide New gig from Staff; lean gig columns (#453 D); the equipment notes rename. Held: starting the gigs request from the saved organization at boot (#453 B; needs written conditions first).
 
 Exceptions in every mode (spec above; includes the write-off log read and undo fix, PR #668); Prep entries on Google Calendar (#662, #513); gig list speed (#453: steps in flight); the gig's own calendar event when a gig is deleted; a held-scans banner; the equipment notes rename.
