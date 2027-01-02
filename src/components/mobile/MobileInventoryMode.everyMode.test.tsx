@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test/renderWithQuery'
 import userEvent from '@testing-library/user-event'
@@ -330,5 +330,78 @@ describe('the header at 320px with a long gig name', () => {
     const scan = screen.getByRole('button', { name: /Scan/ })
     expect(scan.className).toMatch(/\bshrink-0\b/)
     expect(column.contains(scan)).toBe(false)
+  })
+})
+
+// Header option 1 ("Tidy toolbar", Cameron's pick, mockup/header/option1.html): the gig name is the title with the count under it;
+// Scan, + and a ⋮ menu beside it; Edit List lives in the menu (Admin and Manager); no visible "Inventory Mode" words.
+describe('the header (option 1)', () => {
+  const show = async (role: string, modeLabel?: string) => {
+    vi.clearAllMocks()
+    auth.role = role
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    vi.mocked(idbStore.getGigs).mockResolvedValue([{ id: 'gig-1', title: 'Show Day' }])
+    vi.mocked(idbStore.getPackingList).mockImplementation(async () => list())
+    vi.mocked(packingListService.fetchGigPackingList).mockImplementation(async () => list() as any)
+    const user = userEvent.setup()
+    render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
+    await screen.findByText('Stage Box')
+    if (modeLabel) await user.click(screen.getByRole('button', { name: modeLabel }))
+    return user
+  }
+  afterEach(() => { auth.role = 'Admin' })
+
+  it('the gig name is the title (a heading), the words "Inventory Mode" are for screen readers only', async () => {
+    await show('Admin')
+    expect(screen.getByRole('heading', { name: 'Show Day' })).toBeInTheDocument()
+    const title = screen.getByText('Inventory Mode')
+    expect(title.className).toMatch(/\bsr-only\b/)
+  })
+
+  it('Admin: Scan, + (Add equipment) and a ⋮ menu; Edit List is only inside the menu', async () => {
+    const user = await show('Admin')
+    expect(screen.getByRole('button', { name: /Scan/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add equipment' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit List' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
+    const item = await screen.findByRole('menuitem', { name: 'Edit List' })
+    expect(item.className).toMatch(/min-h-11|h-11/)
+    await user.click(item)
+    expect(await screen.findByText('EditList stub')).toBeInTheDocument()
+  })
+
+  it('Staff: Scan and +, but no ⋮ menu and no Edit List', async () => {
+    await show('Staff')
+    expect(screen.getByRole('button', { name: /Scan/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add equipment' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Edit List')).not.toBeInTheDocument()
+  })
+
+  it('+ shows only in Pack-Out and Load Truck', async () => {
+    await show('Admin', 'Load-In')
+    expect(screen.queryByRole('button', { name: 'Add equipment' })).not.toBeInTheDocument()
+  })
+
+  it('the mode buttons and the Exceptions button have 44px touch targets', async () => {
+    await show('Admin')
+    for (const m of SCANNING_MODES) expect(screen.getByRole('button', { name: m.label }).className).toMatch(/\bmin-h-11\b|\bh-11\b/)
+    expect(screen.getByRole('button', { name: 'Exceptions' }).className).toMatch(/\bmin-h-11\b|\bh-11\b/)
+  })
+
+  it('the title column may shrink (min-w-0 flex-1) and the name wraps', async () => {
+    await show('Admin')
+    const name = screen.getByRole('heading', { name: 'Show Day' })
+    expect(name.className).toMatch(/break-words|\[overflow-wrap:anywhere\]/)
+    expect(name.className).not.toMatch(/truncate|whitespace-nowrap/)
+    expect((name.closest('div.min-w-0') as HTMLElement).className).toMatch(/\bflex-1\b/)
+  })
+
+  it('a kit\'s lines are indented about half as far as before (28px, not 56px)', async () => {
+    await show('Admin')
+    const lines = screen.getByText("10' XLR").closest('div.space-y-1\\.5') as HTMLElement
+    expect(lines.className).toMatch(/\bml-5\b/)
+    expect(lines.className).toMatch(/\bpl-2\b/)
+    expect(lines.className).not.toMatch(/\bml-10\b|\bpl-4\b/)
   })
 })
