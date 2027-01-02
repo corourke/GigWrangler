@@ -12,7 +12,7 @@ kit. You can add equipment to a gig while you pack, from the
 Admins, Managers and Staff can add equipment in the **Pack-Out** and **Load Truck**
 steps. If your organization is
 [Inactive](/gigs/participating-organizations/#what-inactive-means) on the gig, nothing
-can be added.
+can be added, and the screen says "Inactive on this gig: nothing can be added."
 
 ## Adding by scanning
 
@@ -26,7 +26,7 @@ Scan the tag of a kit, unit or lot that isn't on the gig.
 
 ## Adding by name
 
-1. Tap **+ Add**.
+1. Tap **⋮** beside the gig's name at the top, then **Add item**.
 2. Enter a kit, item or lot name. Results are grouped under **Kits** and **Items**.
 3. Tap the one you want. For a lot, enter how many.
 
@@ -34,7 +34,9 @@ Something already on the gig is marked "on this gig":
 
 - **A kit** is greyed out. It's on the gig already, so you can't add it again.
 - **A unit** is scanned, just as if you'd scanned its tag.
-- **A lot** that's a line in one of the gig's kits opens the counter. A lot you added
+- **A lot** that's a line in one of the gig's kits checks off the whole line, as its tag
+  would; while [Exceptions](/mobile/field-inventory/#taking-out-only-some) is on, it
+  opens the line's sheet instead. A lot you added
   at pack-out is scanned with the number you added.
 
 ![Add to this gig: a search for "Case" with Kits and Items results, each marked "on this gig"](../../../assets/screenshots/mobile/adding-at-pack-out-search.png)
@@ -68,8 +70,11 @@ afterwards.
 ## Changing a gig's list
 
 Admins and Managers can also change what a gig is planned to take, from the Scanning
-screen: tap **Edit List**. (If your organization is Inactive on the gig, you see "Your
-organization is inactive on this gig." instead.) Staff don't have it; they keep **+ Add**.
+screen: tap **⋮** beside the gig's name, then **Edit List** (below **Add item** in
+**Pack-Out** and **Load Truck**). If your organization is Inactive on the gig, neither is
+in the menu, so there's no **⋮**, and you see "Your organization is inactive on this
+gig." under the name instead. Staff don't have **Edit List**; their **⋮** holds only
+**Add item**.
 
 **Edit List** has two parts:
 

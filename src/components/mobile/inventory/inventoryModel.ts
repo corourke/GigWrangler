@@ -96,22 +96,20 @@ export type AnySlot = { kit_id: string; item_id: string; item_name: string; quan
 /** Added to a note when it sends the item to Maintenance (Cameron, 10-10). */
 export const SENT_TO_MAINTENANCE = 'Sent to Maintenance.';
 
-/** A lot line being counted (#185): `start` is what the kit holds now, or the full line. */
-export type CounterState = { kitId: string; assetId: string; name: string; line: number; start: number; count: number };
-
 /** What the Exceptions sheet outside Unload is about: one "any" line, or one lot line, and what is already counted or flagged. */
 export type CheckoutSheetState = {
   name: string;
   total: number;
   floorTake: number;
   floorMaintenance: number;
+  /** Already written off as missing from this mode for this gig. */
+  floorMissing?: number;
   /** Pieces still at home that could be taken or flagged. */
   home: number;
   target: { kind: 'any'; slot: AnySlot } | { kind: 'lot'; kitId: string; assetId: string };
 };
 
 /** Fewer came back on Unload than went out: what happens to the rest (#185). */
-export type ShortReturnState = { kitId: string; assetId: string; name: string; stillOut: number };
 
 export const personName = (person?: { first_name?: string | null; last_name?: string | null; email?: string | null } | null) =>
   (person ? [person.first_name, person.last_name].filter(Boolean).join(' ').trim() || person.email || '' : '');

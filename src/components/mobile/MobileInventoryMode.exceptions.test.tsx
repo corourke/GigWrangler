@@ -158,8 +158,9 @@ describe('Unload exceptions', () => {
         expect(location.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // to its right
         const chip = screen.getByText(mode.label)
         expect(chip.compareDocumentPosition(location) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // chips stay above
-        expect(button.className).toMatch(/h-9/) // 36px
-        expect(button.className).toMatch(/px-2\.5/) // 10px sides
+        expect(button.className).toMatch(/\bh-11\b/) // a 44px touch target (header option 1)
+        expect((button.firstElementChild as HTMLElement).className).toMatch(/\bh-9\b/) // around a 36px button
+        expect((button.firstElementChild as HTMLElement).className).toMatch(/px-2\.5/) // 10px sides
       }
     })
 
@@ -495,15 +496,6 @@ describe('Unload exceptions', () => {
       await more(user, dialog, 'To maintenance')
       await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
       await vi.waitFor(() => expect(inventoryTrackingService.sendToMaintenance).toHaveBeenCalledWith(expect.objectContaining({ assetId: 'k12', quantity: 1 })))
-    })
-
-    it('the lot counter offers the same sheet: "Some didn\'t come back?"', async () => {
-      const user = userEvent.setup()
-      render(<MobileInventoryMode gigId="gig-1" onSelectGig={vi.fn()} />)
-      await user.click(await screen.findByText(UNLOAD.label))
-      await user.click(await screen.findByRole('button', { name: 'Check XLR Cable' }))
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: "Some didn't come back?" }))
-      expect(await screen.findByRole('dialog', { name: 'Exceptions: XLR Cable' })).toBeInTheDocument()
     })
   })
 

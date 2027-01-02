@@ -176,6 +176,35 @@ describe('the checkout split (Take, Maintenance, Remain)', () => {
     expect(checkoutSummary(split(4, 0), 10)).toBe('4 take · 6 remain (10 in all)')
     expect(checkoutSummary(split(0, 0), 10)).toBe('0 take · 10 remain (10 in all)')
   })
+
+  // X3b: Missing is a third total. It can't go below what this gig already wrote off, and shares the pieces at home with the others.
+  describe('with Missing', () => {
+    const three = (take: number, maintenance: number, missing: number): CheckoutSplit => ({ take, maintenance, missing })
+
+    it('Remain is what is neither taken, missing nor in maintenance', () => {
+      expect(checkoutRemain(three(4, 1, 2), 10)).toBe(3)
+    })
+
+    it('Missing raises and lowers; the counts add up to the line and never pass what is at home', () => {
+      const l = limits({ floorMissing: 1, limit: 8 })
+      expect(adjustCheckout(three(0, 0, 1), 'missing', 3, l)).toEqual({ take: 0, maintenance: 0, missing: 3 })
+      expect(adjustCheckout(three(0, 0, 1), 'missing', 0, l)).toEqual({ take: 0, maintenance: 0, missing: 1 }) // not below what was written off
+      expect(adjustCheckout(three(4, 1, 1), 'missing', 9, l)).toEqual({ take: 4, maintenance: 1, missing: 3 }) // only 8 in all
+      expect(adjustCheckout(three(4, 1, 1), 'take', 9, l)).toEqual({ take: 6, maintenance: 1, missing: 1 })
+      expect(adjustCheckout(three(4, 1, 1), 'maintenance', 9, l)).toEqual({ take: 4, maintenance: 3, missing: 1 })
+    })
+
+    it('Remain moves Take first, then Maintenance, then Missing, each down to its floor', () => {
+      const l = limits({ floorMissing: 1 })
+      expect(adjustCheckout(three(3, 2, 2), 'remain', 5, l)).toEqual({ take: 1, maintenance: 2, missing: 2 })
+      expect(adjustCheckout(three(1, 2, 2), 'remain', 9, l)).toEqual({ take: 0, maintenance: 0, missing: 1 })
+    })
+
+    it('reads as one line, Missing after Maintenance, only when there is some', () => {
+      expect(checkoutSummary(three(4, 1, 2), 10)).toBe('4 take · 1 maintenance · 2 missing · 3 remain (10 in all)')
+      expect(checkoutSummary(three(4, 0, 0), 10)).toBe('4 take · 6 remain (10 in all)')
+    })
+  })
 })
 
 describe('anySlotMaintenance: what an "any" line already has in maintenance (#660)', () => {

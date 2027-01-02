@@ -70,3 +70,19 @@ SELECT rls_test.expect('A call without the flag is the same as before',
   rls_test.run('a_manager', format('SELECT public.write_off_pieces(%L, 1, NULL, NULL, 0, %L)', rls_test.u('co_lot3'), 'lost')), 1);
 SELECT rls_test.expect('There is one write_off_pieces function, not two',
   (SELECT count(*)::int FROM pg_proc WHERE proname = 'write_off_pieces' AND pronamespace = 'public'::regnamespace), 1);
+
+-- 6. The log says where the write-off came from, and which item (X3b) ---------------------------------------------
+SELECT rls_test.expect('A checkout write-off is logged as from the checkout mode, with its item',
+  (SELECT count(*)::int FROM activity_log WHERE event_type = 'asset.written_off' AND entity_type = 'asset' AND gig_id = rls_test.u('gig')
+     AND context->>'from' = 'checkout' AND (context->>'quantity')::numeric = 2
+     AND context->>'item_id' = (SELECT equipment_item_id::text FROM assets WHERE id = rls_test.u('co_lot'))), 1);
+SELECT rls_test.expect('An Unload write-off carries no "from" but names its item',
+  (SELECT count(*)::int FROM activity_log WHERE event_type = 'asset.written_off' AND gig_id = rls_test.u('gig')
+     AND NOT (context ? 'from') AND context->>'item_id' IS NOT NULL), 1);
+-- Anyone in the organization on the gig can read those rows (the phone does, as Staff or Viewer); another organization cannot.
+SELECT rls_test.expect('Staff of the organization can read the gig''s write-off rows',
+  rls_test.visible(rls_test.u('a_staff'), 'public.activity_log', $$event_type = 'asset.written_off' AND context->>'from' = 'checkout'$$), 2); -- the lot's and the unit's
+SELECT rls_test.expect('A viewer of the organization can too',
+  rls_test.visible(rls_test.u('a_viewer'), 'public.activity_log', $$event_type = 'asset.written_off' AND context->>'from' = 'checkout'$$), 2);
+SELECT rls_test.expect('Another organization cannot',
+  rls_test.visible(rls_test.u('b_admin'), 'public.activity_log', $$event_type = 'asset.written_off' AND context->>'from' = 'checkout'$$), 0);

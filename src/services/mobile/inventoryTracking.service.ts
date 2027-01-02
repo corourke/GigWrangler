@@ -249,11 +249,25 @@ const getAnySlotMaintenance = (packingList: any, slot: AnySlot): number => {
   return n;
 };
 
+/** Pieces of this item written off as Missing from a checkout mode for this gig, under the line's kit (X3b). */
+const getAnySlotMissing = (packingList: any, slot: AnySlot, atUnload = false): number =>
+  ((packingList?.[atUnload ? 'written_off_unload' : 'written_off'] || []) as { item_id: string | null; kit_id: string | null; quantity: number }[])
+    .filter((w) => w.item_id === slot.item_id && w.kit_id === slot.kit_id)
+    .reduce((n, w) => n + Math.max(0, Number(w.quantity) || 0), 0);
+
+/** Pieces written off as Missing from a checkout mode for this gig from this lot, under the line's kit. */
+const getLotLineMissing = (packingList: any, kitId: string, assetId: string, atUnload = false): number =>
+  ((packingList?.[atUnload ? 'written_off_unload' : 'written_off'] || []) as { lot_id: string; kit_id: string | null; quantity: number }[])
+    .filter((w) => w.lot_id === assetId && w.kit_id === kitId)
+    .reduce((n, w) => n + Math.max(0, Number(w.quantity) || 0), 0);
+
 /** An "any" line's pieces that are done in `status`: taken, plus in or flagged for maintenance outside Unload; never past the line. */
 const getAnySlotDone = (packingList: any, slot: AnySlot, status: string): number => {
   const taken = getAnySlotFilled(packingList, slot, status);
   // A line with nothing taken of its own is never done: maintenance from elsewhere must not pack it (X4, option C).
-  return Math.min(slot.quantity, taken + (taken > 0 && countsMaintenance(status) ? getAnySlotMaintenance(packingList, slot) : 0));
+  if (!countsMaintenance(status)) return Math.min(slot.quantity, taken);
+  // Missing is this gig's own, so it counts on its own; maintenance only once something is taken.
+  return Math.min(slot.quantity, taken + getAnySlotMissing(packingList, slot) + (taken > 0 ? getAnySlotMaintenance(packingList, slot) : 0));
 };
 
 /** The unit or lot record behind a line, wherever the packing list carries it. */
@@ -277,7 +291,9 @@ const getLotLineMaintenance = (packingList: any, assetId: string): number => {
 /** A lot line's pieces done in `status`: what its newest row says is there, plus maintenance outside Unload; never past the line. */
 const getLotLineDone = (packingList: any, kitId: string, assetId: string, line: number, status: string): number => {
   const here = piecesIn(getLatestTrackingRecord(packingList?.tracking || [], kitId, assetId), status, line);
-  return Math.min(line, here + (here > 0 && line > 1 && countsMaintenance(status) ? getLotLineMaintenance(packingList, assetId) : 0));
+  if (!countsMaintenance(status)) return Math.min(line, here);
+  return Math.min(line, here + getLotLineMissing(packingList, kitId, assetId)
+    + (here > 0 && line > 1 ? getLotLineMaintenance(packingList, assetId) : 0));
 };
 
 /** Every record that could be filling the kit's "any" lines (#185): the items' units and lots, under each line's kit. */
@@ -690,8 +706,11 @@ export const inventoryTrackingService = {
   getAnySlotFilled,
   getAnySlotDone,
   getAnySlotMaintenance,
+  getAnySlotMissing,
+  getLotLineMissing,
   getLotLineDone,
   getLotLineMaintenance,
+  findLineRecord,
   getAnySlotFills,
   planAnyFills,
   lotsAtHome,

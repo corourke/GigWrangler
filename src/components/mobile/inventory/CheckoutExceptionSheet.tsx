@@ -12,6 +12,10 @@ interface Props {
   /** What Remain says: where the pieces that are not taken stay. */
   remainHint: string;
   canMaintenance: boolean;
+  /** Admin or Manager, online: the write-off refuses anyone else, and it is not queued. */
+  canMissing: boolean;
+  /** An Admin or Manager without a connection: Missing waits until they are online. */
+  missingNeedsConnection?: boolean;
   onClose: () => void;
   onApply: (split: CheckoutSplit, details: ExceptionDetails) => Promise<void>;
 }
@@ -21,13 +25,13 @@ interface Props {
  * totals that start at what is already counted or flagged and cannot go lower, and together cannot pass what is left at home.
  * Remain writes nothing. Apply hands the totals to the screen, which writes only the difference.
  */
-export function CheckoutExceptionSheet({ state, remainHint, canMaintenance, onClose, onApply }: Props) {
-  const [split, setSplit] = useState<CheckoutSplit>({ take: 0, maintenance: 0 });
+export function CheckoutExceptionSheet({ state, remainHint, canMaintenance, canMissing, missingNeedsConnection, onClose, onApply }: Props) {
+  const [split, setSplit] = useState<CheckoutSplit>({ take: 0, maintenance: 0, missing: 0 });
   const [details, setDetails] = useState<ExceptionDetails>({ note: '', location: '', expectedBack: '' });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (state) { setSplit({ take: state.floorTake, maintenance: state.floorMaintenance }); setDetails({ note: '', location: '', expectedBack: '' }); }
+    if (state) { setSplit({ take: state.floorTake, maintenance: state.floorMaintenance, missing: state.floorMissing ?? 0 }); setDetails({ note: '', location: '', expectedBack: '' }); }
   }, [state]);
 
   const total = state?.total ?? 0;
@@ -35,11 +39,12 @@ export function CheckoutExceptionSheet({ state, remainHint, canMaintenance, onCl
     total,
     floorTake: state?.floorTake ?? 0,
     floorMaintenance: state?.floorMaintenance ?? 0,
-    limit: Math.min(total, (state?.floorTake ?? 0) + (state?.floorMaintenance ?? 0) + (state?.home ?? 0)),
+    floorMissing: state?.floorMissing ?? 0,
+    limit: Math.min(total, (state?.floorTake ?? 0) + (state?.floorMaintenance ?? 0) + (state?.floorMissing ?? 0) + (state?.home ?? 0)),
   };
   const remain = checkoutRemain(split, total);
-  const changed = split.take !== limits.floorTake || split.maintenance !== limits.floorMaintenance;
-  const change = (field: 'take' | 'maintenance' | 'remain', n: number) => setSplit((s) => adjustCheckout(s, field, n, limits));
+  const changed = split.take !== limits.floorTake || split.maintenance !== limits.floorMaintenance || (split.missing ?? 0) !== limits.floorMissing;
+  const change = (field: 'take' | 'maintenance' | 'missing' | 'remain', n: number) => setSplit((s) => adjustCheckout(s, field, n, limits));
   const run = async () => { setBusy(true); try { await onApply(split, details); } finally { setBusy(false); } };
 
   return (
@@ -51,11 +56,16 @@ export function CheckoutExceptionSheet({ state, remainHint, canMaintenance, onCl
         <div className="min-h-0 space-y-3 overflow-y-auto">
           <p className="text-sm font-medium">{`Line calls for ${total}; ${limits.floorTake} already counted`}</p>
           <div className="space-y-3">
-            <Stepper field="Take" hint="goes out now" value={split.take} min={limits.floorTake} max={limits.limit - split.maintenance} onChange={(n) => change('take', n)} />
-            {canMaintenance ? (
-              <Stepper field="Maintenance" hint="goes to repair" value={split.maintenance} min={limits.floorMaintenance} max={limits.limit - split.take} onChange={(n) => change('maintenance', n)} />
+            <Stepper field="Take" hint="goes out now" value={split.take} min={limits.floorTake} max={limits.limit - split.maintenance - (split.missing ?? 0)} onChange={(n) => change('take', n)} />
+            {canMissing ? (
+              <Stepper field="Missing" hint="written off" value={split.missing ?? 0} min={limits.floorMissing} max={limits.limit - split.take - split.maintenance} onChange={(n) => change('missing', n)} />
+            ) : missingNeedsConnection ? (
+              <p className="text-xs text-muted-foreground">Missing needs a connection.</p>
             ) : null}
-            <Stepper field="Remain" hint={remainHint} value={remain} min={total - limits.limit} max={total - limits.floorTake - limits.floorMaintenance} onChange={(n) => change('remain', n)} />
+            {canMaintenance ? (
+              <Stepper field="Maintenance" hint="goes to repair" value={split.maintenance} min={limits.floorMaintenance} max={limits.limit - split.take - (split.missing ?? 0)} onChange={(n) => change('maintenance', n)} />
+            ) : null}
+            <Stepper field="Remain" hint={remainHint} value={remain} min={total - limits.limit} max={total - limits.floorTake - limits.floorMaintenance - limits.floorMissing} onChange={(n) => change('remain', n)} />
             {split.maintenance > limits.floorMaintenance && canMaintenance ? (
               <div className="space-y-2">
                 <div className="space-y-1">

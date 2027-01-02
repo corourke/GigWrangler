@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Card, CardContent } from '../ui/card';
-import { Barcode, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench, Cloud } from 'lucide-react';
+import { Barcode, EllipsisVertical, ChevronDown, CheckCircle2, Circle, Search, AlertTriangle, ChevronUp, FileText, Wrench, Cloud } from 'lucide-react';
 import { RETURNED_STATUS, SCANNING_MODES } from '../../config/inventoryWorkflow';
 import { inventoryTrackingService } from '../../services/mobile/inventoryTracking.service';
 import { MobileBarcodeScanner } from './MobileBarcodeScanner';
@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { cn } from '../ui/utils';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { TrackingStatusBadge } from '../inventory/TrackingStatusBadge';
 import { plural } from '../../utils/plural';
 import { useInventoryScreen } from './inventory/useInventoryScreen';
@@ -29,6 +30,9 @@ function WaitingMarker() {
     </span>
   );
 }
+
+// Mockup B: a light-blue fill with a blue border marks a line that opens its sheet.
+const HIGHLIGHT = 'cursor-pointer bg-sky-50 border-sky-400 rounded-[14px]';
 
 export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInventoryModeProps) {
   const screen = useInventoryScreen(gigId);
@@ -62,10 +66,9 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     userRole,
     toggleKit,
     openNoteDialog,
-    guardPack,
     handleManualToggle,
     handleKitToggle,
-    openCounter,
+    checkWholeLine,
     handleAnyToggle,
     exceptionCandidates,
     openException,
@@ -78,8 +81,8 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
     handleScan,
   } = screen;
 
-  // Exceptions (#598): a button in the header, in every mode. On Unload it turns on a mode where a tap on a line opens its sheet;
-  // in the others it shows a container's lines and a tap on an "any" line asks how many to take out (Take out only some).
+  // Exceptions (#598): a button in the header, in every mode, with one behavior: every line is highlighted and a tap on it (body or
+  // checkbox) opens its sheet. Off, a check is plain and moves the whole line. Unload's sheet keeps its own labels.
   const exceptionsOn = exceptionsMode && canUseExceptions;
   const problemsOn = exceptionsOn && selectedMode.resultingStatus === RETURNED_STATUS;
   const takeSomeOn = exceptionsOn && selectedMode.resultingStatus !== RETURNED_STATUS;
@@ -226,76 +229,86 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
   return (
     <>
       <div className="flex flex-col">
-        <div className="sticky top-0 z-40 border-b border-border shadow-sm" style={{ backgroundColor: 'var(--background)', opacity: 0.97 }}>
-          <div className="px-4 py-3 flex items-center justify-between">
-            <div className="min-w-0">
-              <h1 className="text-lg font-bold truncate">Inventory Mode</h1>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="font-medium truncate" style={{ color: '#0284c7' }}>{gigTitle || (loadingFirst ? 'Loading gig…' : 'Select a gig')}</span>
-                <span>·</span>
-                <span>{loadingFirst ? 'Loading…' : `${stats.done} / ${plural(stats.total, 'piece')}`}</span>
+        {/* Header option 1, "Tidy toolbar" (Cameron's pick; mockup/header/option1.html): the gig name is the title with the count under it,
+            Scan and a ⋮ menu (Add item, Edit List) beside it; the mode buttons; the Location row with Exceptions. Every control has a 44px target. */}
+        <div className="sticky top-0 z-40 border-b border-border shadow-sm pt-1.5 pb-1" style={{ backgroundColor: 'var(--background)' }}>
+          <h1 className="sr-only">Inventory Mode</h1>
+          <div className="flex min-h-11 items-center gap-2 pl-4 pr-2">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm leading-[18px] font-bold break-words [overflow-wrap:anywhere]">{gigTitle || (loadingFirst ? 'Loading gig…' : 'Select a gig')}</h2>
+              <div className="flex flex-wrap items-center gap-x-1.5 text-xs leading-4 text-muted-foreground">
+                <span className="whitespace-nowrap">{loadingFirst ? 'Loading…' : `${stats.done} / ${plural(stats.total, 'piece')}`}</span>
                 {isOffline && <OfflineBadge />}
               </div>
               {(waitingCount > 0 || unsentCount > 0) && (
-                <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px]">
                   {waitingCount > 0 && <span className="text-muted-foreground">{`${waitingCount} waiting to send`}</span>}
                   {unsentCount > 0 && <span className="font-medium text-red-700">{`${unsentCount} couldn't send`}</span>}
                   {onOpenPending && <button type="button" className="font-semibold text-sky-700 underline" onClick={onOpenPending}>Review</button>}
                 </div>
               )}
             </div>
-            <button
-              className="flex items-center gap-2 px-4 h-11 rounded-full text-sm font-medium shadow-lg active:scale-95 transition-transform"
-              style={{ backgroundColor: '#0284c7', color: '#ffffff' }}
-              onClick={() => setIsScannerOpen(true)}
-            >
-              <Barcode className="w-4 h-4" />
-              Scan
-            </button>
-            {canAddHere ? (
+            <div className="flex shrink-0 items-center gap-1">
               <button
-                className="ml-2 flex items-center px-3 h-11 rounded-full text-sm font-medium border border-border active:scale-95 transition-transform"
-                onClick={() => setAddSearch('')}
+                className="shrink-0 flex items-center justify-center gap-2 px-3 min-[360px]:px-4 h-11 rounded-full text-sm font-medium active:scale-95 transition-transform"
+                style={{ backgroundColor: '#0284c7', color: '#ffffff' }}
+                onClick={() => setIsScannerOpen(true)}
               >
-                + Add
+                <Barcode className="hidden min-[360px]:block w-4 h-4" aria-hidden="true" />
+                Scan
               </button>
-            ) : orgInactive && selectedMode.allowsAdHoc ? (
-              <span className="ml-2 text-xs text-muted-foreground">Inactive on this gig: nothing can be added.</span>
-            ) : null}
-            {canEditList ? (
-              <button
-                className="ml-2 flex items-center px-3 h-11 rounded-full text-sm font-medium border border-border active:scale-95 transition-transform"
-                onClick={() => setEditListOpen(true)}
-              >
-                Edit List
-              </button>
-            ) : orgInactive && canManage(userRole) ? (
-              <span className="ml-2 text-xs text-muted-foreground">Your organization is inactive on this gig.</span>
-            ) : null}
+              {/* Add item (Pack-Out and Load Truck) and Edit List (Admin and Manager) share the ⋮ menu, so every role sees the same
+                  header; the menu shows only when it has an item (Staff outside Pack-Out and Load Truck have none). */}
+              {canAddHere || canEditList ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button aria-label="More actions" className="shrink-0 grid place-items-center h-11 w-11 rounded-full active:scale-95 transition-transform">
+                      <EllipsisVertical className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-[168px]">
+                    {canAddHere ? <DropdownMenuItem className="min-h-11 text-[15px]" onSelect={() => setAddSearch('')}>Add item</DropdownMenuItem> : null}
+                    {canEditList ? <DropdownMenuItem className="min-h-11 text-[15px]" onSelect={() => setEditListOpen(true)}>Edit List</DropdownMenuItem> : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </div>
           </div>
+          {orgInactive && (selectedMode.allowsAdHoc || canManage(userRole)) ? (
+            <div className="px-4 text-xs text-muted-foreground">
+              {selectedMode.allowsAdHoc ? <p>Inactive on this gig: nothing can be added.</p> : null}
+              {canManage(userRole) ? <p>Your organization is inactive on this gig.</p> : null}
+            </div>
+          ) : null}
 
-          <div className="px-4 pb-3 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+          {/* One tap per mode, as today; each has a 44px target around a 32px chip. */}
+          <div className="px-4 flex gap-1.5 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
             {SCANNING_MODES.map((mode) => {
               const isSelected = selectedMode.id === mode.id;
               return (
                 <button
                   key={mode.id}
-                  className="rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all active:scale-95 border"
-                  style={
-                    isSelected
-                      ? { backgroundColor: '#0284c7', color: '#ffffff', borderColor: '#0284c7' }
-                      : { backgroundColor: 'transparent', color: 'inherit', borderColor: 'var(--border)' }
-                  }
+                  className="shrink-0 flex min-h-11 items-center active:scale-95 transition-all"
+                  aria-pressed={isSelected}
                   onClick={() => handleModeSelect(mode)}
                 >
-                  {mode.label}
+                  <span
+                    className="flex h-8 items-center rounded-md border px-3 text-xs font-medium whitespace-nowrap"
+                    style={
+                      isSelected
+                        ? { backgroundColor: '#0284c7', color: '#ffffff', borderColor: '#0284c7' }
+                        : { backgroundColor: 'transparent', color: 'inherit', borderColor: 'var(--border)' }
+                    }
+                  >
+                    {mode.label}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          <div className="px-4 pb-3">
-            <div className="flex items-center gap-2">
+          <div className="px-4">
+            <div className="flex min-h-11 items-center gap-2">
               <input
                 type="text"
                 list="location-suggestions"
@@ -306,9 +319,18 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 aria-label="Current location"
               />
               {canUseExceptions ? (
-                <Button variant={exceptionsOn ? 'default' : 'outline'} className="h-9 px-2.5 text-[13px] shrink-0" aria-pressed={exceptionsOn} onClick={() => setExceptionsMode(!exceptionsMode)}>
-                  {exceptionsOn ? 'Done' : 'Exceptions'}
-                </Button>
+                <button
+                  type="button"
+                  className="shrink-0 flex h-11 items-center"
+                  aria-pressed={exceptionsOn}
+                  onClick={() => setExceptionsMode(!exceptionsMode)}
+                >
+                  <span
+                    className={cn('flex h-9 min-w-11 items-center justify-center rounded-lg border px-2.5 text-[13px] font-medium', exceptionsOn ? 'border-[#0284c7] bg-[#0284c7] text-white' : 'border-border')}
+                  >
+                    {exceptionsOn ? 'Done' : 'Exceptions'}
+                  </span>
+                </button>
               ) : null}
             </div>
             <datalist id="location-suggestions">
@@ -316,7 +338,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                 <option key={label} value={label} />
               ))}
             </datalist>
-            {canUseExceptions && exceptionsOn ? <p className="mt-1.5 text-xs text-muted-foreground">{problemsOn ? 'Tap a line to handle part of it.' : 'Tap a line to take out only some of it.'}</p> : null}
+            {canUseExceptions && exceptionsOn ? <p className="pb-1 text-xs text-muted-foreground">Tap a line to handle part of it.</p> : null}
           </div>
         </div>
 
@@ -358,7 +380,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                     >
                       {checked ? <CheckCircle2 className="w-5 h-5 text-emerald-500" /> : <Circle className="w-5 h-5 text-muted-foreground" />}
                     </button>
-                    <span className="flex-1 truncate">{l.name} · {l.quantity}</span>
+                    <span className="flex-1 break-words [overflow-wrap:anywhere]">{l.name} · {l.quantity}</span>
                     <TrackingStatusBadge status={l.status} />
                   </div>
                 );
@@ -442,7 +464,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                               onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleKit(kit.id); } },
                             })}
                           >
-                            <h3 className="font-bold text-sm leading-tight truncate">{kit.name}</h3>
+                            <h3 className="font-bold text-sm leading-tight break-words [overflow-wrap:anywhere]">{kit.name}</h3>
                             <div className="flex items-center gap-2 mt-1 flex-wrap">
                               <Badge variant="outline" className="text-[10px] py-0 h-4 px-1.5 font-normal">Kit</Badge>
                               <TrackingStatusBadge status={kitTracking?.status} />
@@ -492,7 +514,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                     </Card>
 
                     {isExpanded ? (
-                      <div className="ml-10 pl-4 pt-1 space-y-1.5">
+                      <div className="ml-5 pl-2 pt-1 space-y-1.5">
                         {expandedAssets.map((assetAssignment: any) => {
                           const asset = assetAssignment.asset || {};
                           const assetId = assetAssignment.asset_id || asset.id || assetAssignment.id;
@@ -508,9 +530,15 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           const piecesHere = assetTracking?.status === selectedMode.resultingStatus
                             ? Number((assetTracking as any).quantity ?? line) || line
                             : 0;
+                          // Missing written off from this mode, or at Unload (its own list: never part of a checkout line's count).
+                          const lotMissing = packingList ? inventoryTrackingService.getLotLineMissing(packingList, trackKitId, assetId, selectedMode.resultingStatus === RETURNED_STATUS) : 0;
+                          const lotMaintenance = packingList && selectedMode.resultingStatus !== RETURNED_STATUS
+                            ? Math.min(Math.max(0, line - piecesHere), Math.max(0, Number(packingList?.maintenance_split?.[assetId] ?? 0) || 0))
+                            : 0;
                           const isAssetChecked = inventoryTrackingService.getLotLineDone(packingList, trackKitId, assetId, line, selectedMode.resultingStatus) >= line;
                           // Unload only, and only while pieces are still out: a way to say some did not come back (#598).
                           const writtenOff = isRetired(asset);
+                          const checkoutSheetOn = takeSomeOn && !writtenOff && !isAssetChecked;
                           const problemCandidates = problemsOn && !writtenOff && !isAssetChecked
                             ? exceptionCandidates(trackKitId, [{ id: assetId, quantity: asset.quantity ?? line, tag_number: assetTag }], assetName)
                             : [];
@@ -518,28 +546,32 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           return (
                             <div
                               key={assetId}
-                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isAssetChecked ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', problemCandidates.length > 0 && 'cursor-pointer ring-1 ring-sky-300')}
-                              {...(problemCandidates.length > 0 ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(trackKitId, assetName, problemCandidates); } } : {})}
+                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isAssetChecked ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', (problemCandidates.length > 0 || checkoutSheetOn) && HIGHLIGHT)}
+                              {...(problemCandidates.length > 0
+                                ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(trackKitId, assetName, problemCandidates); } }
+                                : checkoutSheetOn
+                                  ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openLotExceptions(trackKitId, asset, assetId, assetName, line); } }
+                                  : {})}
                             >
                               <button
                                 aria-label={`${isAssetChecked ? 'Uncheck' : 'Check'} ${assetName}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                                onClick={() => (takeSomeOn && isLotLine && !isAssetChecked
-                                  ? openLotExceptions(trackKitId, asset, assetId, assetName, line)
-                                  : isLotLine && !isAssetChecked
-                                    ? guardPack(trackKitId, assetId, async () => openCounter(trackKitId, assetId, assetName, line))
-                                    : handleManualToggle(trackKitId, assetId))}
+                                onClick={() => (isLotLine && !isAssetChecked
+                                  ? checkWholeLine(trackKitId, assetId, line)
+                                  : handleManualToggle(trackKitId, assetId))}
                               >
                                 <div className={cn(isAssetChecked ? 'text-emerald-500' : 'text-muted-foreground')}>
                                   {isAssetChecked ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
                                 </div>
                               </button>
                               <div className="flex-1 min-w-0 py-2.5 pr-2.5">
-                                <p className="font-medium leading-tight truncate">{assetName}</p>
+                                <p className="font-medium leading-tight break-words [overflow-wrap:anywhere]">{assetName}</p>
                                 <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                   <span className="text-[10px] text-muted-foreground">
                                     {isLotLine && piecesHere > 0 && piecesHere < line ? `${piecesHere} / ${line}` : `Qty: ${line}`}
                                   </span>
+                                  {lotMissing > 0 ? <span className="text-[10px] text-destructive">{`${lotMissing} missing`}</span> : null}
+                                  {lotMaintenance > 0 ? <span className="text-[10px] text-amber-700">{`${lotMaintenance} maintenance`}</span> : null}
                                   <TrackingStatusBadge status={writtenOff ? 'Missing' : assetTracking?.status} />
                                   {(assetTracking as any)?.pending && <WaitingMarker />}
                                   {asset?.status === 'Maintenance' ? (
@@ -600,7 +632,7 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                                   </div>
                                 </button>
                                 <div className="flex-1 min-w-0 py-2.5 pr-2.5">
-                                  <p className="font-medium leading-tight truncate">{label}</p>
+                                  <p className="font-medium leading-tight break-words [overflow-wrap:anywhere]">{label}</p>
                                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                     <span className="text-[10px] text-muted-foreground">
                                       Extra
@@ -615,10 +647,11 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           const filled = packingList ? inventoryTrackingService.getAnySlotFilled(packingList, slot, selectedMode.resultingStatus) : 0;
                           const done = packingList ? inventoryTrackingService.getAnySlotDone(packingList, slot, selectedMode.resultingStatus) : 0;
                           const isFull = done >= slot.quantity;
-                          // Outside Unload the line also says what is in or flagged for maintenance, once some of it is taken (X4).
-                          const inMaintenance = packingList && filled > 0 && selectedMode.resultingStatus !== RETURNED_STATUS
+                          // Outside Unload the line says what is in or flagged for maintenance (E10), taken or not; completeness still needs something taken (X4).
+                          const inMaintenance = packingList && selectedMode.resultingStatus !== RETURNED_STATUS
                             ? Math.min(inventoryTrackingService.getAnySlotMaintenance(packingList, slot), Math.max(0, slot.quantity - filled))
                             : 0;
+                          const missingHere = packingList ? inventoryTrackingService.getAnySlotMissing(packingList, slot, selectedMode.resultingStatus === RETURNED_STATUS) : 0;
                           const slotCandidates = problemsOn && !isFull
                             ? exceptionCandidates(slot.kit_id, packingList?.item_records?.[slot.item_id] || [], slot.item_name)
                             : [];
@@ -626,23 +659,28 @@ export default function MobileInventoryMode({ gigId, onOpenPending }: MobileInve
                           return (
                             <div
                               key={`any-${slot.item_id}`}
-                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isFull ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', slotCandidates.length > 0 && 'cursor-pointer ring-1 ring-sky-300')}
-                              {...(slotCandidates.length > 0 ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(slot.kit_id, slot.item_name, slotCandidates); } } : {})}
+                              className={cn('flex items-stretch rounded-lg border text-sm transition-all', isFull ? 'bg-emerald-50/50 border-emerald-100' : 'bg-muted/20 border-border/50', (slotCandidates.length > 0 || (takeSomeOn && !isFull)) && HIGHLIGHT)}
+                              {...(slotCandidates.length > 0
+                                ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openException(slot.kit_id, slot.item_name, slotCandidates); } }
+                                : takeSomeOn && !isFull
+                                  ? { onClickCapture: (event: React.MouseEvent) => { event.stopPropagation(); openAnyExceptions(slot); } }
+                                  : {})}
                             >
                               <button
                                 aria-label={`${isFull ? 'Uncheck' : 'Check'} ${slot.item_name}`}
                                 className="w-10 flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                                onClick={() => (takeSomeOn && !isFull ? openAnyExceptions(slot) : void handleAnyToggle(slot))}
+                                onClick={() => void handleAnyToggle(slot)}
                               >
                                 <div className={cn(isFull ? 'text-emerald-500' : 'text-muted-foreground')}>
                                   {isFull ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
                                 </div>
                               </button>
                               <div className="flex-1 min-w-0 py-2.5 pr-2.5">
-                                <p className="font-medium leading-tight truncate">{slot.item_name}</p>
+                                <p className="font-medium leading-tight break-words [overflow-wrap:anywhere]">{slot.item_name}</p>
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="text-[10px] text-muted-foreground">Any · {Math.min(filled, slot.quantity)} / {slot.quantity}</span>
                                   {handled.left > 0 ? <span className="text-[10px] text-amber-700">{`${handled.left} left at the gig`}</span> : null}
+                                  {missingHere > 0 ? <span className="text-[10px] text-destructive">{`${missingHere} missing`}</span> : null}
                                   {inMaintenance > 0
                                     ? <span className="text-[10px] text-amber-700">{`${inMaintenance} maintenance`}</span>
                                     : handled.maintenance > 0 ? <span className="text-[10px] text-amber-700">{`${handled.maintenance} to maintenance`}</span> : null}

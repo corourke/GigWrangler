@@ -10,14 +10,17 @@ the venue and back. Scan each tag, or tap a line to count it, and everyone can s
 what's packed, what's on the truck and what hasn't come back.
 
 To open it, go to the gig and select **Packing List**, or tap **Scanning** in the
-bottom bar. The screen lists the gig's kits with everything in them. Its header
-shows how many pieces are done, such as "12 / 89 pieces".
+bottom bar. The screen lists the gig's kits with everything in them. At the top is the
+gig's name, with how many pieces are done under it, such as "12 / 89 pieces". Beside
+the name are **Scan** and a **⋮** menu. The menu holds **Add item** (in **Pack-Out** and
+**Load Truck**) and, for Admins and Managers, **Edit List**; when there's nothing in it
+for you, there's no **⋮**.
 
 On a computer, open **Equipment → Out on gigs** and select **Track a gig**: the same
 screen opens in a window. Without a camera, type the tag under **Scan** and press Enter
 or select **Submit**. Esc closes the scanner and leaves the window open.
 
-![The Scanning screen in Pack-Out: the step buttons, the location, and a kit with its lines](../../../assets/screenshots/mobile/field-inventory-pack-out.png)
+![The Scanning screen in Pack-Out: the gig's name with "0 / 64 pieces", Scan and the ⋮ menu, the step buttons, the location with Exceptions, and a kit with its lines](../../../assets/screenshots/mobile/field-inventory-pack-out.png)
 
 ## Choosing the step
 
@@ -36,7 +39,7 @@ you scan.
 
 ## Scanning tags
 
-Tap **Scan** and point the camera at a tag. If there's no camera, enter the tag under
+Tap **Scan**, beside the gig's name, and point the camera at a tag. If there's no camera, enter the tag under
 "Enter a tag number manually" and tap **Submit**.
 
 - **A unit's tag** checks off that unit.
@@ -53,17 +56,21 @@ A tag that isn't on the gig shows "… isn't on this gig." In **Pack-Out** and
 [Adding equipment at pack-out](/mobile/adding-at-pack-out/).
 
 You can also tap a unit's circle to check it off by hand, and tap it again to undo.
+While [Exceptions](#taking-out-only-some) is on, tapping a line that isn't done opens
+its sheet instead.
 
 ## Counting pieces
 
-Gear without tags, such as cables and stands, is counted. Tap the line's circle, and a
-counter opens. It starts at what the kit already holds from an earlier step (in
-**Unload**, what went out), or at the number the kit calls for if nothing's been
-counted yet. Use **−** and **+**, or type the number, and tap **Confirm**. Scanning a
-lot's tag opens the same counter.
+Gear without tags, such as cables and stands, is kept in lots. Tap a lot's line, and
+the whole line is checked off: everything it calls for, or what the kit already holds
+from an earlier step (in **Unload**, everything that went out comes back). Outside
+**Unload**, pieces of the lot that are in maintenance, or flagged for it, aren't taken;
+if none are at home, it says "Nothing at home to take". Scanning a lot's tag does the
+same. There's no number to enter.
 
-If you pack fewer than the line calls for, the line shows how many, such as
-"6 / 8", and stays unchecked until the rest are packed.
+To take out or bring back only part of a line, use [Exceptions](#taking-out-only-some).
+A line with only some done shows how many, such as "6 / 8", and stays unchecked until
+the rest are done.
 
 ## "Any" lines
 
@@ -78,45 +85,60 @@ An "any" line asks for a number of any units of an item, such as
 ## Taking out only some
 
 Sometimes you take only part of a line, such as 4 of the 11 cables an "any" line in a
-kit or a box calls for. Outside **Unload**, tap **Exceptions**, beside the **Location** box at the top (Staff, Managers
-and Admins): "Tap a line to take out only some of it." appears, and a container's lines
-are listed so you can reach them (a plain kit's lines are always listed). The button reads **Done** while this is on.
+kit or a box calls for. In **Pack-Out**, **Load Truck**, **Load-In** and **Load-Out**,
+tap **Exceptions**, beside the **Location** box at the top (Staff, Managers and Admins):
+"Tap a line to handle part of it." appears, every line that isn't done is shaded light
+blue with a blue border, and a container's lines are listed so you can reach them (a plain kit's lines
+are always listed). The button reads **Done** while this is on; tap it to go back to
+checking off whole lines.
 
-Tap an "any" line or a lot's line, in a kit or a box, and **Exceptions:** *item* opens,
-with a note such as "Line calls for 11; 4 already counted". Split the line three ways:
+Tap a line that isn't done, in a kit or a box, and **Exceptions:** *item* opens, with a
+note such as "Line calls for 11; 4 already counted". That's any line: an "any" line, a
+lot, or a single unit. Tapping the line or its circle both open it, and scanning a lot's
+tag or adding it with **⋮ → Add item** does too. Nothing moves until you apply the sheet.
+Checking off a kit or box itself still moves all of it, and a line that's done still
+unchecks with a tap. Split the line:
 
 - **Take**: what goes out now.
+- **Missing** ("written off"): what's lost. Only Admins and Managers see it, and it needs
+  a connection ("Missing needs a connection.").
 - **Maintenance**: what goes for repair instead. When you flag more, **Maintenance
   location**, **Expected back** and **Note** appear.
 - **Remain**: what stays behind. In **Pack-Out** it "stays in the warehouse"; in
   **Load Truck**, **Load-In** and **Load-Out** it "stays where it is".
 
 Use the **One fewer** and **One more** buttons beside each, or type a number (it settles
-on the nearest allowed number when you leave the box). **Take** and **Maintenance** are
-totals so far: **Take** starts at what's already counted, and **Maintenance** at what's
-already in maintenance or flagged for it, including pieces of the item sent for repair
-from elsewhere, since they aren't there to take. Neither can go lower, and **Take**
-can't go past what's left at home after those. A line sums it up, such as "4 take · 1 maintenance · 6 remain (11 in
-all)" (a part that's 0 is left out). **Apply** works once something has changed; tap it,
-or **Cancel**.
+on the nearest allowed number when you leave the box). **Take**, **Maintenance** and
+**Missing** are totals so far: **Take** starts at what's already counted, and
+**Maintenance** at what's already in maintenance or flagged for it, including pieces of
+the item sent for repair from elsewhere, since they aren't there to take. None of them
+can go lower; to take back a write-off, [undo it](/equipment/assigning-to-a-gig/#undoing-a-write-off)
+as usual. **Take** can't go past what's left at home after those. A line sums it up,
+such as "4 take · 1 maintenance · 2 missing · 3 remain (10 in all)" (a part that's 0 is
+left out). **Apply** works once something has changed; tap it, or **Cancel**.
 
-Only the difference is written. Pieces are taken from the lot with the most at home
-first (the older lot if two are level). When you take some and send some to
-maintenance, the maintenance pieces go first, from a lot with nothing out at this gig,
-so they go in at once. **Remain**
-writes nothing, and the kit or box itself isn't checked off. You see the summary, and the
-line shows, for example, "Any · 4 / 11"; the kit's "N of M" count updates too. When some
-are taken and some are going to maintenance, the line adds the maintenance count, such
-as "Any · 8 / 11" and "3 maintenance". The line is done once what's taken and what's in
-maintenance add up to what it calls for, as long as at least one piece is taken:
-maintenance alone never checks a line off. The totals at the top, the kit's count and
-the box's check follow the same rule. If there
-isn't enough at home, it says so, such as "XLR Cable, 50 ft: 3 short. Scan tagged ones
-to fill the rest." Checking off the whole kit or box later tops the line up to what it
-calls for; what's already out stays.
+Only the difference is written, in this order: missing pieces are written off at once
+from the lots still at home (marked **Missing**, as from the gig's Not returned list),
+then the maintenance pieces go, from a lot with nothing out at this gig so they go in at
+once, then the pieces taken, from the lot with the most at home first (the older lot if
+two are level). If the write-off is refused, nothing else is changed: "Could not mark
+them missing. Nothing else was changed." **Remain** writes nothing, and the kit or box
+itself isn't checked off. Pieces written off here are recorded against this gig. If you
+undo the write-off, they drop off the line again; writing them off a second time counts
+them once.
 
-A unit is still checked off with a tap. Taking out fewer than you already have, marking
-pieces missing, or bringing back only some outside **Unload** isn't possible yet.
+You see the summary, and the line shows, for example, "Any · 4 / 11"; the kit's "N of
+M" count updates too. The line also says what else was done, such as "Any · 8 / 10",
+"1 missing" and "1 maintenance". A lot's line shows them the same way, and a line whose
+pieces were only sent to maintenance reads "1 maintenance" even with nothing taken. The line is done once what's taken, in maintenance and missing add up to
+what it calls for. Maintenance alone never checks a line off, because those pieces may
+be in maintenance from another gig, but pieces marked missing here count on their own. The totals at the top, the kit's count and the box's check
+follow the same rule. If there isn't enough at home, it says so, such as "XLR Cable, 50
+ft: 3 short. Scan tagged ones to fill the rest." Checking off the whole kit or box later
+tops the line up to what it calls for; what's already out stays.
+
+Taking out fewer than you already have, or bringing back only some outside **Unload**,
+isn't possible yet.
 
 ## Before you pack
 
@@ -131,23 +153,19 @@ page in **Equipment → Items**.
 
 ## Bringing equipment back
 
-In **Unload**, scan or count everything that came back.
-
-When you count fewer than went out, GigWrangler asks about the rest:
-
-- **Leave at the gig:** they're shown as **Not Returned** until they come back.
-- **Mark missing:** they're written off. Only Admins and Managers see this, and it
-  needs a connection.
+In **Unload**, scan or check off everything that came back. Checking a line brings
+back all of it that went out. For anything that didn't come back, use **Exceptions**,
+below.
 
 ### When not everything came back
 
-Tapping an "any" line's or a unit's check still brings everything back at once; on a lot,
-tap **Confirm** in its counter. When some pieces didn't
+Checking off a line, a unit, a box or a kit still brings everything on it back at
+once. When some pieces didn't
 come back, or need repair, tap **Exceptions**, beside the **Location** box at the top
 (Staff, Managers and Admins; Viewers don't have it). "Tap a line to handle part of
-it." appears, and lines with pieces still out get a light outline: tap one to
-open its sheet. The button reads **Done** while this is on; tap it to go back to normal
-unloading. On a lot's counter, **Some didn't come back?** opens the same sheet.
+it." appears, and lines with pieces still out are shaded light blue with a blue border: tap one to
+open its sheet. Scanning a lot's tag opens it too. The button reads **Done** while this
+is on; tap it to go back to normal unloading.
 
 **Exceptions:** *item* shows how many are "still out at the gig", and splits them (on a
 small screen the sheet scrolls, and **Apply** and **Cancel** stay in view):
@@ -170,8 +188,8 @@ wrong. **Apply** waits until each kind adds up, such as "Missing: 1 of 2 chosen"
 
 Tap **Apply**. Marking pieces missing asks first: "Mark 1 missing? This writes it off and
 can't be undone here." Tap **Mark missing**, or **Go back**. Afterwards an "any" line
-shows how many came back, such as "Any · 9 / 11", and "2 left at the gig" or "1 to
-maintenance". Sending to maintenance works offline and is sent later; marking missing
+shows how many came back, such as "Any · 9 / 11", and "2 left at the gig", "1 missing"
+or "1 to maintenance"; a lot's line shows "1 missing" the same way. Sending to maintenance works offline and is sent later; marking missing
 doesn't. If marking missing fails, you see "Could not mark them missing. Try again, or
 leave them at the gig.", and nothing else on that line is marked back.
 

@@ -124,6 +124,112 @@ describe('packingListService.fetchGigPackingList', () => {
     expect(result.maintenance_split).toEqual({ 'lot-1': 1 });
   });
 
+  // X3b: pieces written off as Missing from a checkout mode count toward that line. Read from the gig's own log rows, never the
+  // notes or who did it, and only while the Missing record is still Missing (an undo removes it).
+  it('carries the pieces written off from a checkout mode for this gig, still Missing, with no notes or names', async () => {
+    const logRows = [
+      { entity_id: 'miss-1', quantity: '2', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
+      { entity_id: 'lot-9', quantity: '1', item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' },
+      { entity_id: 'miss-2', quantity: '1', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: null }, // Unload: never counts
+      { entity_id: 'miss-3', quantity: '4', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' }, // undone since
+    ]
+    const tableResponses: Record<string, any> = {
+      gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: 'RACK-1', is_container: false } }], error: null },
+      kits: { data: [], error: null },
+      kit_flattened_cache: { data: [], error: null },
+      activity_log: { data: logRows, error: null },
+      // the assets query answers for every asset read: only these are still Missing
+      assets: { data: [{ id: 'miss-1', status: 'Missing' }, { id: 'lot-9', status: 'Missing' }], error: null },
+      inventory_tracking: { data: [], error: null },
+      gigs: { data: { title: 'Test Gig' }, error: null },
+    }
+    const { createClient } = await import('../../utils/supabase/client')
+    const supabase = createSupabaseMock(tableResponses, { data: [], error: null })
+    vi.mocked(createClient).mockReturnValue(supabase as any)
+    const { packingListService } = await import('./packingList.service')
+    const result = await packingListService.fetchGigPackingList('gig-1')
+    expect(result.written_off).toEqual([
+      { id: 'miss-1', item_id: 'item-1', kit_id: 'rack', lot_id: 'lot-1', quantity: 2 },
+      { id: 'lot-9', item_id: 'item-9', kit_id: 'rack', lot_id: 'lot-9', quantity: 1 },
+    ])
+    // Only the fields the count needs are asked for: no note, no actor.
+    const logSelect = (supabase.from as any).mock.results[(supabase.from as any).mock.calls.findIndex((c: any[]) => c[0] === 'activity_log')].value.select.mock.calls[0][0] as string
+    expect(logSelect).not.toMatch(/note|actor|context\)|\*/)
+    // activity_log has occurred_at, not created_at (a select of a missing column fails the whole read).
+    expect(logSelect).toMatch(/\boccurred_at\b/)
+    expect(logSelect).not.toMatch(/created_at/)
+  })
+
+  // E10: an Unload line shows "N missing" too. An Unload write-off carries no "from" in the log; it is read into its own list, so it
+  // never counts toward a checkout line (the done rule reads `written_off` only).
+  it('carries the pieces written off at Unload for this gig separately, still Missing', async () => {
+    const logRows = [
+      { entity_id: 'miss-2', occurred_at: '2027-01-01T10:00:00Z', quantity: '1', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: null },
+      { entity_id: 'miss-3', occurred_at: '2027-01-01T10:00:00Z', quantity: '4', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: null }, // undone since
+      { entity_id: 'miss-1', occurred_at: '2027-01-01T10:00:00Z', quantity: '2', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
+    ]
+    const tableResponses: Record<string, any> = {
+      gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: 'RACK-1', is_container: false } }], error: null },
+      kits: { data: [], error: null },
+      kit_flattened_cache: { data: [], error: null },
+      activity_log: { data: logRows, error: null },
+      assets: { data: [{ id: 'miss-1', status: 'Missing' }, { id: 'miss-2', status: 'Missing' }], error: null },
+      inventory_tracking: { data: [], error: null },
+      gigs: { data: { title: 'Test Gig' }, error: null },
+    }
+    const { createClient } = await import('../../utils/supabase/client')
+    const supabase = createSupabaseMock(tableResponses, { data: [], error: null })
+    vi.mocked(createClient).mockReturnValue(supabase as any)
+    const { packingListService } = await import('./packingList.service')
+    const result = await packingListService.fetchGigPackingList('gig-1')
+    expect(result.written_off_unload).toEqual([{ id: 'miss-2', item_id: 'item-1', kit_id: 'rack', lot_id: 'lot-1', quantity: 1 }])
+    expect((result.written_off as any[]).map((w) => w.id)).toEqual(['miss-1'])
+  })
+
+  // Forge's dev test of #668: write a whole lot off, undo it, write it off again: the same record is Missing twice in the log.
+  it('counts a record written off, undone and written off again once, and different partial write-offs separately', async () => {
+    const logRows = [
+      { entity_id: 'lot-9', occurred_at: '2027-01-01T10:00:00Z', quantity: '4', item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' }, // first write-off (later undone)
+      { entity_id: 'lot-9', occurred_at: '2027-01-01T11:00:00Z', quantity: '4', item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' }, // the same lot again
+      { entity_id: 'miss-1', occurred_at: '2027-01-01T10:30:00Z', quantity: '2', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
+      { entity_id: 'miss-2', occurred_at: '2027-01-01T10:40:00Z', quantity: '1', item_id: 'item-1', kit_id: 'rack', split_from: 'lot-1', source: 'checkout' },
+    ]
+    const tableResponses: Record<string, any> = {
+      gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: 'RACK-1', is_container: false } }], error: null },
+      kits: { data: [], error: null },
+      kit_flattened_cache: { data: [], error: null },
+      activity_log: { data: [...logRows].reverse(), error: null }, // the server may answer in any order
+      assets: { data: [{ id: 'lot-9', status: 'Missing' }, { id: 'miss-1', status: 'Missing' }, { id: 'miss-2', status: 'Missing' }], error: null },
+      inventory_tracking: { data: [], error: null },
+      gigs: { data: { title: 'Test Gig' }, error: null },
+    }
+    const { createClient } = await import('../../utils/supabase/client')
+    vi.mocked(createClient).mockReturnValue(createSupabaseMock(tableResponses, { data: [], error: null }) as any)
+    const { packingListService } = await import('./packingList.service')
+    const result = await packingListService.fetchGigPackingList('gig-1')
+    const byId = Object.fromEntries((result.written_off as any[]).map((w) => [w.id, w.quantity]))
+    expect(byId).toEqual({ 'lot-9': 4, 'miss-1': 2, 'miss-2': 1 })
+    expect((result.written_off as any[])).toHaveLength(3)
+  })
+
+  it('when a record has two log rows, the newest one says how many', async () => {
+    const row = (occurred_at: string, quantity: string) => ({ entity_id: 'lot-9', occurred_at, quantity, item_id: 'item-9', kit_id: 'rack', split_from: null, source: 'checkout' })
+    const tableResponses: Record<string, any> = {
+      gig_kit_assignments: { data: [{ kit_id: 'rack', notes: null, kit: { id: 'rack', name: 'Rack', tag_number: 'RACK-1', is_container: false } }], error: null },
+      kits: { data: [], error: null },
+      kit_flattened_cache: { data: [], error: null },
+      activity_log: { data: [row('2027-01-01T11:00:00Z', '5'), row('2027-01-01T10:00:00Z', '3')], error: null },
+      assets: { data: [{ id: 'lot-9', status: 'Missing' }], error: null },
+      inventory_tracking: { data: [], error: null },
+      gigs: { data: { title: 'Test Gig' }, error: null },
+    }
+    const { createClient } = await import('../../utils/supabase/client')
+    vi.mocked(createClient).mockReturnValue(createSupabaseMock(tableResponses, { data: [], error: null }) as any)
+    const { packingListService } = await import('./packingList.service')
+    const result = await packingListService.fetchGigPackingList('gig-1')
+    expect((result.written_off as any[])).toEqual([{ id: 'lot-9', item_id: 'item-9', kit_id: 'rack', lot_id: 'lot-9', quantity: 5 }])
+  })
+
   it('returns hierarchy edges and per-kit direct (non-flattened) assets, for rendering a true nested tree', async () => {
     // "Rack" (not a container) directly contains both "Mic Case" (a nested
     // sub-kit) and its own direct asset "Cable Snake" — the tree view needs

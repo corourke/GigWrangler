@@ -964,7 +964,7 @@ export const shots = [
       // A gig with nothing scanned yet: the seed's Harvest Gala scans sit under the top
       // kit, so its nested kits' counters would read 0 beside checked lines.
       await page.goto(`${ctx.base}/inventory?gig=${SONGWRITER_SHOWCASE}`);
-      await page.getByText('Inventory Mode').waitFor();
+      await page.getByRole('button', { name: 'Scan', exact: true }).waitFor();
       await page.getByText(/pieces Checked Out/).first().waitFor();
       await page.waitForTimeout(1000);
     },
@@ -979,8 +979,9 @@ export const shots = [
     // Opens the search only; nothing is added.
     prepare: async (page, ctx) => {
       await page.goto(`${ctx.base}/inventory?gig=${HARVEST_GALA}`);
-      await page.getByText('Inventory Mode').waitFor();
-      await page.getByRole('button', { name: '+ Add' }).click();
+      await page.getByRole('button', { name: 'Scan', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: 'Add item' }).click();
       await page.getByPlaceholder('Kit, item or lot name').fill('Case');
       await page.getByText('Items', { exact: true }).last().waitFor();
       await page.waitForTimeout(800);
