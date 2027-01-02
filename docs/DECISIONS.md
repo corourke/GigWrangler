@@ -6,6 +6,7 @@
 
 ## Standing rules
 
+- **Models (Cameron, 2027-01-01 2:08 PM):** engineering (the Engineering Lead and every feature engineer) runs on **Opus at default effort, not high**. Start new engineers with `model: opus` and no effort override. One engineer at a time, briefed spec-first to cut rework rounds; watch the five-hour usage limits and tell Cameron in #assistants before a limit is about to stop work.
 - **Spec first (from 2027-01-01).** Each feature has one spec in Cameron's words plus the mockup under `docs/specs/<feature>/`. The PR cites it and lists anything it does beyond the spec. If the spec does not cover something, ask before improvising. Forge tests against the spec, not only the PR's claims, and sends Cameron phone screenshots before any UI change merges.
 - **One fresh engineer per feature**, started from a short brief (the spec, the mockup, the acceptance tests), one engineer at a time so usage stays spread across each 5-hour window; dropped when the PR merges. Coordinator, Engineering Lead and Docs Lead save their standing rules, decisions and open work to the repo and compact weekly or when a session gets large.
 - Plan approval before code; a failing test before a fix; never edit a committed migration (new migration files only).
